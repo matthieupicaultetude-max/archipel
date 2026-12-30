@@ -462,7 +462,7 @@ vue: v => { vue = v; ouvert = null; liste = ""; delete form["co-x"]; delete form
   pirate: r => ouvrir({ pirate: r }), voirpirate: r => { const x = M.lieu(S, r); if (!x) return "Ces pirates ont disparu"; ACTIONS.vue("carte"); Scene.montrer("carte"); const p = Scene.place(x); Scene.allerA(p.x, p.y, .9); ouvrir({ pirate: r }); },
   pirates: () => { const r = M.appelerPirates(S, cite()); if (r) return r; ouvrir({ page: "pirates" }); },
   essayer: r => { const x = M.lieu(S, r); if (!x) return "Ces pirates ont disparu"; ACTIONS.vider(); for (const [u, n] of compte(x.unites)) form["sm-d-" + u] = n; form["sm-mur"] = x.mur || 0; const t = F.inserer("mer"); if (r[0] === "b") for (const u in U) if (!M.abordable(u)) delete form["sm-a-" + u]; ouvrir({ bat: "agora" }); return t; },
-  max: (id, n) => { form[id] = n; }, rappeler: i => M.rappeler(S, +i),
+  max: (id, n) => { form[id] = n; }, pas: (id, d, max) => { form[id] = String(Math.max(0, Math.min(+max, num(id) + +d))); }, rappeler: i => M.rappeler(S, +i),
   tribut: (v, i) => M.tribut(S, cite(), M.lieu(S, v), +i), agrandir: v => M.ameliorerVillage(S, cite(), M.lieu(S, v)),
   suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; sonner([523, 659, 784, 1047]); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
   etapeRecit: () => { // mène au bon endroit, tout préparé

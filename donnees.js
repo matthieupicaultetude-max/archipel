@@ -24,7 +24,7 @@ const DONNEES = {
     savoirParRecherche: 1,
     savoirTest: 20,                // offerts dans la ville de test
     achatOr: { or: 10, prix: 150 }, // prix : de chaque ressource
-    fileRecrutement: 5,
+    fileRecrutement: 7,            // comme dans Grepolis
     chance: 0.15,                  // hasard du combat : de -15 % à +15 %
     nuit: { debut: 0, fin: 6, bonus: 0.5 },
     rempartParNiveau: 0.05,        // bonus de défense par niveau

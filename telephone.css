@@ -57,3 +57,10 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 /* Sorts du temple, téléphone debout : texte sur toute la largeur, choix de la cible en dessous */
 .etroit .toile>.entete-s{position:static;width:100%!important;height:auto!important;padding:4px 10px 4px 4px}.etroit .entete-s.double{grid-template-columns:58px 1fr}.etroit .entete-s.double>div:last-child{grid-column:2}
 .etroit .rang-s{grid-template-columns:38px 1fr auto;gap:5px 10px}.etroit .rang-s .lancer{grid-column:1/-1}
+/* Caserne et port, téléphone debout : onglets sur plusieurs rangées, puis réglage, coût et caractéristiques l'un sous l'autre */
+.etroit .toile>.onglets-u{position:static;flex-wrap:wrap;width:100%;gap:4px}#ihm.etroit .onglets-u [aria-current]:not(.replier){padding-bottom:2px!important}
+.etroit .toile>.fiche-r{position:static;width:100%;height:auto;flex-direction:column;gap:8px;padding:10px}.etroit .fiche-r>div{width:100%}.etroit .fiche-r table{width:100%;font-size:14px}.etroit #panneau .fiche-r tr{height:36px}
+.etroit .regle{height:124px}.etroit .regle .port,.etroit .regle .port svg{width:120px;height:120px}.etroit .commande{grid-template-rows:32px 34px 34px;padding:8px}
+#ihm.etroit .borne{height:32px;line-height:32px;font-size:14px}#ihm.etroit .glisse .fl{width:32px;height:32px}.etroit .glisse .fl .pic{transform:none}#ihm.etroit #panneau .commande>input{width:84px;height:34px;font-size:16px}#ihm.etroit .valider{width:44px;height:34px;bottom:8px}#ihm.etroit .onglets-u .replier{width:32px;height:32px}
+.etroit #panneau .toile>.vide-r{position:static;width:100%!important}
+.etroit .file:has(.ordre){overflow-x:auto}
