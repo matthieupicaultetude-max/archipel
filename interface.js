@@ -316,22 +316,27 @@ function cibleTuto(e) { // le bouton à toucher maintenant, selon la fenêtre et
   return M.RES.some(r => num("dv-" + r)) ? '#panneau [data-act^="developper:"]' : '#panneau [data-act^="max:dv-b"]';
 }
 let cibleT = null, vuT = "", essaiVoix = null;
+// La réplique va toujours à son terme : tant que le conseiller parle, rien n'est montré, rien ne répond, et l'étape ne change pas.
+let voixFinie = "", mueteVue = "", suiteApres = "", mueteAvant = false; const cleVoix = e => `${e.v.id}:${e.i}`;
+Sons.quandFinie(() => { const e = M.etatTuto(S); if (e && !essaiVoix) { voixFinie = cleVoix(e); if (suiteApres === voixFinie && e.etape.bouton) { suiteApres = ""; ACTIONS.suiteTuto(); sauver(); } } rendre(); });
+for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { mueteAvant = Sons.muette; }, true); // le premier toucher réveille le son : il lance la réplique au lieu de la sauter
 function direTuto() { // la voix de l'étape affichée ; sur la page « Écouter les sons », celle que le joueur a choisie
   if (essaiVoix && ouvert?.page !== "sons") essaiVoix = null; const e = bloque || pause ? null : M.etatTuto(S);
-  Sons.dire(essaiVoix || (e ? String(e.i).padStart(2, "0") : null));
+  Sons.dire(essaiVoix || (e && cleVoix(e) !== voixFinie ? String(e.i).padStart(2, "0") : null));
 }
 function dessinerTuto() {
   if (!bloque && !pause) for (let i = 0; i < 20; i++) { // les étapes accomplies s'enchaînent
-    const e = M.etatTuto(S); if (!e?.fait) break; M.suivreTuto(S); if (e.etape.gain) avis(`Reçu : ${e.etape.gain.map((n, k) => n ? `${nb(n)} ${D.ressources[M.RES[k]].toLowerCase()}` : "").filter(Boolean).join(", ")}`); if (Date.now() - dernierSon > 600) { dernierSon = Date.now(); Sons.jouer("quete"); }
+    const e = M.etatTuto(S); if (!e?.fait || Sons.parle) break; M.suivreTuto(S); direTuto(); if (e.etape.gain) avis(`Reçu : ${e.etape.gain.map((n, k) => n ? `${nb(n)} ${D.ressources[M.RES[k]].toLowerCase()}` : "").filter(Boolean).join(", ")}`); if (Date.now() - dernierSon > 600) { dernierSon = Date.now(); Sons.jouer("quete"); }
   }
   if (!bloque && !pause && M.aiderTuto(S)) avis("Les anciens te font parvenir ce qui te manque");
   const e = M.etatTuto(S); if (!e) { poser("#h-tuto", ""); cibleT = null; return; }
-  if (e.etape.cle === "senat" && ouvert?.bat === "conseil") { S.tuto.senat = true; return dessinerTuto(); }
+  if (e.etape.cle === "senat" && ouvert?.bat === "conseil") { S.tuto.senat = true; if (!Sons.parle) return dessinerTuto(); }
+  direTuto(); const parle = Sons.parle;
   const x = e.etape, suivi = suiviTuto(e), court = ouvert || cercle;
-  poser("#h-tuto", `<article class="tuto ${court ? "court" : ""} ${x.bouton || x.bouton2 ? "a-bouton" : ""}"><span class="buste">${portraitRecit(TU.qui)}</span><div class="mots-t"><small>${NOMS_RECIT[TU.qui]}<span>${e.i} / ${e.n}</span></small><h3>${texteTuto(x.nom, e)}</h3><p class="dit-t">${texteTuto(x.dit, e)}</p>${x.info || suivi ? `<p class="but-t">${x.info ? `<b>${texteTuto(x.info, e)}</b>` : suivi}</p>` : ""}</div>
+  poser("#h-tuto", `<article class="tuto ${parle ? "parle" : ""} ${court ? "court" : ""} ${x.bouton || x.bouton2 ? "a-bouton" : ""}"><span class="buste">${portraitRecit(TU.qui)}</span><div class="mots-t"><small>${NOMS_RECIT[TU.qui]}<span>${e.i} / ${e.n}</span></small><h3>${texteTuto(x.nom, e)}</h3><p class="dit-t">${texteTuto(x.dit, e)}</p>${x.info || suivi ? `<p class="but-t">${x.info ? `<b>${texteTuto(x.info, e)}</b>` : suivi}</p>` : ""}</div>
     <div class="rang-t">${x.bouton ? btn("suiteTuto", x.bouton) : x.action ? btn(x.action, x.bouton2) : ""}</div></article>`);
   $("#ihm").style.setProperty("--tuto", Math.ceil($("#h-tuto").getBoundingClientRect().height / echelle()) + "px"); // hauteur laissée libre sous les fenêtres du téléphone
-  cibleT = cibleTuto(e); const cle = `${x.cle} ${cibleT} ${vue}`;
+  cibleT = parle ? null : cibleTuto(e); const cle = `${x.cle} ${cibleT} ${vue}`;
   if (cle !== vuT) { vuT = cle; const b = cibleT && $(cibleT); if (b) { // une seule fois : amène la cible à l'écran, puis laisse le joueur bouger
     if (b.closest("#panneau")) { const r = b.getBoundingClientRect(), p = $("#panneau").getBoundingClientRect(); if (r.top < p.top || r.bottom > p.bottom) b.scrollIntoView({ block: "center" }); }
     else if (cibleT.startsWith("#vue")) { if (vue === "carte") { if (!cercle) degager(e.v); } else { const r = b.getBoundingClientRect(), X = r.left + r.width / 2, Y = r.top + r.height / 2; if (X < innerWidth * (couche() ? .28 : .12) || X > innerWidth * (couche() ? .5 : .8) || Y < innerHeight * .15 || Y > innerHeight * .6) Scene.viserBat(cibleT.match(/:(\w+)"/)[1]); } } } }
@@ -340,7 +345,9 @@ function dessinerTuto() {
 // Pendant le tutoriel, seuls répondent le bouton montré, les réglages de quantité de sa fenêtre, et ce qui permet de revenir ou de régler le jeu.
 const TOUJOURS_TUTO = ["suiteTuto", "accelererTuto", "fermer", "quitter", "reprendre", "vitesse", "zoom", "pref", "oter"], PAGES_LIBRES = ["reglages", "sons", "aide"];
 function permisTuto(b) {
-  const e = M.etatTuto(S); if (!e) return true; const act = b.dataset.act, [a, p] = act.split(":"), k = e.etape.cle, c = cibleTuto(e), v = e.v.id;
+  const e = M.etatTuto(S); if (!e) return true; const act = b.dataset.act, [a, p] = act.split(":"), k = e.etape.cle, c = cibleTuto(e), v = e.v.id, cleV = cleVoix(e);
+  const reglage = ["quitter", "reprendre", "vitesse", "zoom", "pref"].includes(a) || a === "page" && PAGES_LIBRES.includes(p) || b.closest("#fen") && PAGES_LIBRES.includes(ouvert?.page);
+  if (!reglage && (Sons.parle || Sons.muette && mueteVue !== cleV)) { if (Sons.muette) mueteVue = cleV; if (a === "suiteTuto" && mueteAvant) suiteApres = cleV; return false; }
   if (TOUJOURS_TUTO.includes(a) || a === "page" && PAGES_LIBRES.includes(p) || c && b.matches(c)) return true;
   if (b.closest("#fen") && PAGES_LIBRES.includes(ouvert?.page)) return true;
   if (act === "vue:cite" || act === "ile") return !ouvert; // aller et venir entre la ville et l'île
@@ -348,7 +355,7 @@ function permisTuto(b) {
   if (["attaque", "demande", "pillage", "ameliorer"].includes(k) && ouvert?.village === v) return ["pas", "max", "toutes"].includes(a);
   return false;
 }
-function refuserTuto() { vuT = ""; Sons.jouer("refus"); rendre(); $("#t-cible").getAnimations?.().forEach(a => a.id === "appel" && a.cancel()); const a = $("#t-cible").animate?.([{ scale: 1.5, filter: "brightness(1.6)" }, { scale: 1, filter: "none" }], { duration: 450, easing: "ease-out" }); if (a) a.id = "appel"; } // la vue revient sur la cible, et l'anneau attire l'œil
+function refuserTuto() { if (Sons.parle || Sons.muette) { rendre(); $("#h-tuto .buste")?.animate?.([{ scale: 1.12 }, { scale: 1 }], 300); return; } vuT = ""; Sons.jouer("refus"); rendre(); $("#t-cible").getAnimations?.().forEach(a => a.id === "appel" && a.cancel()); const a = $("#t-cible").animate?.([{ scale: 1.5, filter: "brightness(1.6)" }, { scale: 1, filter: "none" }], { duration: 450, easing: "ease-out" }); if (a) a.id = "appel"; } // la vue revient sur la cible, et l'anneau attire l'œil
 function viserTuto() { // anneau et flèche sur la cible, qui bouge avec la carte
   const z = $("#t-cible"), b = cibleT && !pause && !bloque ? $(cibleT) : null; if (!b || b.disabled) { z.hidden = true; return; }
   let r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2, sur = document.elementFromPoint(x, y), zone = b.closest("#fen,#vue,#h-tuto,#h-gauche");

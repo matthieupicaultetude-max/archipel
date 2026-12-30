@@ -460,7 +460,7 @@ const DONNEES = {
   // Le conseiller dit tout, sans jamais parler du jeu lui-même (ni bouton, ni clic) : l'anneau et la flèche montrent seuls quoi toucher. « dit » est le texte de la voix (voix/01.mp3 à 14.mp3, dans l'ordre) : garder les mêmes mots, sans valeur qui change. info : ce que l'étape donne, écrit sous le texte. {cite} dans « nom » : nom de la cité.
   tutoriel: {
     qui: "conseiller",
-    troupe: 8, garde: { epeiste: 1 }, trajet: 12, chantier: 8, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
+    troupe: 8, garde: { epeiste: 1 }, trajet: 12, chantier: 3, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
     etapes: [
       { cle: "accueil", nom: "Bienvenue à {cite}", dit: "Te voilà enfin. Cette cité est modeste, mais elle est à toi désormais. J'ai conseillé ton père, je te conseillerai aussi. Viens, le travail nous attend.", bouton: "Commencer" },
       { cle: "senat", nom: "Le Sénat", dit: "Voici le Sénat. Ici, les anciens débattent, et toi, tu décides. Rien ne se bâtit dans la cité sans ta parole." },

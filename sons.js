@@ -149,16 +149,19 @@ const Sons = (() => {
     if (pan && ctx.createStereoPanner) { f = ctx.createStereoPanner(); f.pan.value = pan; g.connect(f); } f.connect(vers); if (ech) { const e = ctx.createGain(); e.gain.value = ech * .5; f.connect(e).connect(echo); } s.start();
   }
   // Voix : une seule à la fois. dire(n) donne la réplique de l'écran affiché ; elle part dès que le navigateur l'autorise, une fois, et s'arrête quand n change.
-  let replique = null, dite = true, parole = null; const enregistres = {};
+  let replique = null, dite = true, parole = null, charge = 0, finie = () => {}; const enregistres = {};
   const enregistrement = n => enregistres[n] ||= (self.VOIX_EMBARQUEES ? Promise.resolve(Uint8Array.from(atob(VOIX_EMBARQUEES[n]), c => c.charCodeAt(0)).buffer) : fetch(`voix/${n}.mp3`).then(r => { if (!r.ok) throw new Error("voix " + n); return r.arrayBuffer(); }))
     .then(b => new Promise((oui, non) => ctx.decodeAudioData(b, oui, non))).catch(e => { delete enregistres[n]; throw e; });
   function taire() { if (!parole) return; const { s, g } = parole, t = ctx.currentTime; parole = null; g.gain.setTargetAtTime(0, t, .03); s.stop(t + .2); }
   function dire(n, encore) { if (typeof VOIX === "undefined" || !VOIX.includes(n)) n = null; if (n === replique && !encore) return parler(); taire(); replique = n; dite = !n; parler(); }
   function parler() {
-    if (dite || !ctx || ctx.state !== "running" || !reglage.actif || !reglage.voix) return; const n = replique; dite = true;
-    enregistrement(n).then(b => { if (replique !== n || parole) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g).connect(voix); s.onended = () => { if (parole?.s === s) parole = null; }; parole = { s, g, n }; s.start(ctx.currentTime + .5);
-      const suivante = VOIX[VOIX.indexOf(n) + 1]; if (suivante) enregistrement(suivante).catch(() => {}); }).catch(e => console.warn("Voix", e)); // la suivante est chargée d'avance
+    if (dite || !ctx || ctx.state !== "running" || !reglage.actif || !reglage.voix) return; const n = replique; dite = true; const jeton = charge = performance.now();
+    enregistrement(n).then(b => { if (charge === jeton) charge = 0; if (replique !== n || parole) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g).connect(voix); s.onended = () => { if (parole?.s === s) { parole = null; finie(n); } }; parole = { s, g, n }; s.start(ctx.currentTime + .5);
+      const suivante = VOIX[VOIX.indexOf(n) + 1]; if (suivante) enregistrement(suivante).catch(() => {}); }).catch(e => { if (charge === jeton) charge = 0; console.warn("Voix", e); }); // la suivante est chargée d'avance
   }
+  const audible = () => reglage.actif && reglage.voix > 0;
+  const parle = () => audible() && ctx?.state === "running" && !!(parole || charge && performance.now() - charge < 4000); // en train de parler, ou sur le point de le faire ; un fichier qui n'arrive pas ne retient personne
+  const muette = () => audible() && !dite && ctx?.state !== "running"; // réplique prête, mais le navigateur attend un premier toucher
   function jouer(nom, { v = 1, haut = 1 } = {}) {
     joues++; if (!reglage.actif || !reglage.effets || !RECETTES[nom]) return; const ici = performance.now(); if (ici - (dernier[nom] || -1e9) < 45) return; dernier[nom] = ici;
     const partir = () => lancer(son(nom), { v: v * (.92 + Math.random() * .16), ech: RECETTES[nom][2], haut: haut * (.95 + Math.random() * .1) });
@@ -172,7 +175,7 @@ const Sons = (() => {
     document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else if (reglage.actif) ctx.resume().then(appliquer).catch(() => {}); });
   }
   return {
-    jouer, dire, eveiller, get voix() { return parole?.n || null; }, fabriquer, force, RECETTES, SR, mer, get joues() { return joues; }, get etat() { return ctx?.state || "aucun"; },
+    jouer, dire, eveiller, get voix() { return parole?.n || null; }, get parle() { return parle(); }, get muette() { return muette(); }, quandFinie(f) { finie = f; }, fabriquer, force, RECETTES, SR, mer, get joues() { return joues; }, get etat() { return ctx?.state || "aucun"; },
     regler(r) { Object.assign(reglage, r); appliquer(); },
     decor(s) { if (s.carte === scene.carte && s.nuit === scene.nuit && s.chantier === scene.chantier) return; scene = s; appliquer(); },
   };
