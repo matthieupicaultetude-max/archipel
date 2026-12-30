@@ -818,7 +818,7 @@ const Moteur = (D => {
     for (let i = 0; i < 3; i++) creerBateau(S, pointMer(S)); return S.pirates;
   }
   const traque = (S, b) => S.trajets.some(m => m.vers === b.id && m.genre === "attaque"); // une flotte arrive : il l'attend à l'ancre
-  const pillable = (S, c) => !c.pnj && (S.t > S.protection || !!S.avantTest) && !(c.joueur && S.calme);
+  const pillable = (S, c) => !c.pnj && (S.t > S.protection || (!!S.avantTest && !S.aZero)) && !(c.joueur && S.calme);
   function annoncer(S, texte, alerte) { noter(S, "pirates", texte); S.signal++; if (alerte) S.alerte = (S.alerte || 0) + 1; }
   function appareiller(S, b, vise) { // un voyage : vers une cité au hasard, ou une simple promenade
     const Q = S.pirates, L = S.cites.filter(c => pillable(S, c) && !(Q.calmes[c.id] > S.t) && !Q.bateaux.some(x => x !== b && x.enRoute && x.cible === c.id));
@@ -1126,6 +1126,17 @@ const Moteur = (D => {
     remplir(S, c); if (!S.pirates.cites.length) ouvrirRepaires(S); if (S.recit.etape === 0) commencerRecit(S);
   }
 
+  function remettreAZero(S, c) { // réglages de test : la cité et ce que le joueur gagne reviennent au début ; le monde, les villages et ses autres cités restent
+    const neuve = creerCite({ ...D.cites[0], joueur: true }, c.id, S.t);
+    for (const k of ["niv", "res", "unites", "tech", "etude", "file", "forme", "coffre", "miliceFin", "dieu", "faveur", "fureur", "sorts"]) c[k] = neuve[k];
+    S.trajets = S.trajets.filter(m => m.de !== c.id); // ses troupes en route disparaissent avec les autres
+    for (const m of [...S.trajets]) if (m.genre === "attaque" && m.vers === String(c.id)) { S.trajets.splice(S.trajets.indexOf(m), 1); rentrer(S, m, m.unites, null); }
+    const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
+    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
+    const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite]; // le navire offert est parti avec la flotte : la quête reprend à sa première étape
+    if (x && x.pnj && chezMoi(S) === c) { x.unites = clone(RECIT.garde); S.recit = { ...neufRecit(), etape: 1, cite: x.id }; }
+  }
+
   // ---------- Parties enregistrées avant le temple et les dieux ----------
   function nouvellesRecherches(S, c) { // parties d'avant l'académie de Grepolis : chaque étude devient son équivalente
     if (S.avantTest && c.joueur && c.niv.academie === 25) { c.niv.academie = B.academie.max; c.tech = [...R.rechercheTest]; c.etude = null; c.file = c.file.filter(f => f.b !== "academie"); return; }
@@ -1211,6 +1222,6 @@ const Moteur = (D => {
   return { rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
-    heure, estNuit, jour, tribut, coutVillage, ameliorerVillage, mesurer, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remplir };
+    heure, estNuit, jour, tribut, coutVillage, ameliorerVillage, mesurer, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
 })(typeof DONNEES !== "undefined" ? DONNEES : require("./donnees.js"));
 if (typeof module !== "undefined") module.exports = Moteur;
