@@ -21,7 +21,7 @@ const Moteur = (D => {
   const coutBat = (b, n, c) => (palier(b, n)?.slice(0, 3) || D.prix[b][n - 1]).map(v => c && sait(c, "architecture") ? Math.round(v * E.prixBatiment) : v); // c : la cité qui paie
   const popBat = (b, n) => B[b].paliers ? B[b].pop * n : Math.round(B[b].pop * n ** 1.2);
   const partNiveau = (L, n) => L[Math.max(1, Math.min(L.length, n)) - 1]; // part de la durée qui reste à ce niveau de Sénat, de Caserne ou de Port
-  const tempsBat = (c, b, n) => Math.max(1, Math.round((palier(b, n)?.[3] ?? D.durees[b][n - 1]) / R.vitesseMonde * partNiveau(D.partSenat, c.niv.conseil) / D.partSenat[D.senatReference - 1] * (sait(c, "grue") ? E.dureeBatiment : 1)));
+  const tempsBat = (c, b, n) => Math.max(1, Math.round((palier(b, n)?.[3] ?? D.dureesDebut[b]?.[n - 1] ?? D.durees[b][n - 1]) / R.vitesseMonde * partNiveau(D.partSenat, c.niv.conseil) / D.partSenat[D.senatReference - 1] * (sait(c, "grue") ? E.dureeBatiment : 1)));
   const capacite = n => Math.round((600 + 350 * n ** 1.35) / 10) * 10;
   const capaciteDe = c => capacite(c.niv.entrepot) + (sait(c, "ceramique") ? E.entrepot : 0);
   const popFerme = n => Math.round(100 + 22 * n ** 1.35);
@@ -1051,10 +1051,24 @@ const Moteur = (D => {
   function queteFaite(S, id) { const w = D.voies.find(x => x.id === id), q = w?.quetes[rangQuete(S, w)]; if (!q || fermee(S, w)) return false; const m = mesurer(S, q); return m.v >= m.but; }
   function encaisserQuete(S, c, id) {
     if (!queteFaite(S, id)) return "Quête pas encore accomplie";
-    const w = D.voies.find(x => x.id === id), g = w.quetes[rangQuete(S, w)].gain; deposer(c, { b: g, p: g, a: g });
+    const w = D.voies.find(x => x.id === id), g = w.quetes[rangQuete(S, w)].gain; offrir(c, [g, g, g]);
     S.or = (S.or || 0) + R.orParQuete; S.savoir += R.savoirParQuete; S.quetes[id] = rangQuete(S, w) + 1; return null;
   }
   const bilanQuetes = S => ({ faites: D.voies.reduce((t, w) => t + rangQuete(S, w), 0), total: D.voies.reduce((t, w) => t + w.quetes.length, 0), pretes: D.voies.filter(w => queteFaite(S, w.id)).length });
+  const offrir = (c, g) => RES.forEach((r, i) => c.res[r] += g[i]); // récompense de quête : tout est reçu, même au-delà de l'entrepôt
+
+  // Quêtes de construction : une série par bâtiment à débloquer (D.series), sans point de savoir
+  function serieEnCours(S, w) {
+    const i = rangQuete(S, w), e = w.etapes[i]; if (!e) return { serie: w, i, q: null, fait: false };
+    const [nom, bat, but, gain, or = 0] = e, v = MESURES.bat(S, S.cites.filter(c => c.joueur), bat); return { serie: w, i, q: { nom, bat, gain, or }, v, but, fait: v >= but };
+  }
+  const seriesEnCours = S => D.series.map(w => serieEnCours(S, w));
+  const bilanSeries = S => { const L = seriesEnCours(S); return { faites: L.reduce((t, e) => t + e.i, 0), total: D.series.reduce((t, w) => t + w.etapes.length, 0), pretes: L.filter(e => e.fait).length }; };
+  function encaisserSerie(S, c, id) {
+    const w = D.series.find(x => x.id === id), e = w && serieEnCours(S, w); if (!e?.fait) return "Quête pas encore accomplie";
+    offrir(c, e.q.gain); S.or = (S.or || 0) + e.q.or; S.quetes[id] = e.i + 1; return null;
+  }
+  const finirSeries = S => { for (const w of D.series) S.quetes[w.id] = w.etapes.length; }; // ville de test : tout y est déjà bâti
 
   // ---------- Récit : la quête scénarisée de la première conquête ----------
   // S.recit : { etape : 0 avant, puis 1 à 6, 7 à la fin ; cite : numéro de la cité prise ; vu, breche : ce qui est accompli ; don : ville qui garde le navire de Poséidon ; base : niveaux de la cité à sa reprise ; montre : dernière page ouverte d'elle-même }
@@ -1079,7 +1093,7 @@ const Moteur = (D => {
   }
   function suivreRecit(S, c) { // passe à l'étape suivante et donne la récompense à la cité c
     const e = etatRecit(S); if (!e) return "Le récit est terminé"; if (!e.fait) return "Étape pas encore accomplie";
-    const { gain: g, savoir, or } = e.etape; deposer(c, { b: g, p: g, a: g }); S.savoir += savoir; S.or = (S.or || 0) + or;
+    const { gain: g, savoir, or } = e.etape; offrir(c, [g, g, g]); S.savoir += savoir; S.or = (S.or || 0) + or;
     if (e.etape.cle === "navire") { ajouter(e.base, { colon: 1 }); S.recit.don = e.base.id; ajouter(e.cite, RECIT.releve);
       for (const m of S.trajets.filter(m => m.genre === "retour" && m.de === e.base.id && m.vers === String(e.cite.id))) { S.trajets.splice(S.trajets.indexOf(m), 1); arriver(S, m); } // les troupes sont là pour l'assaut final
     } // offert même si la population est dépassée
@@ -1222,7 +1236,7 @@ const Moteur = (D => {
   // ---------- Ville de test : tout au maximum ----------
   function remplir(S, c) { const q = capaciteDe(c); for (const r of RES) c.res[r] = q; c.coffre = Math.max(c.coffre, 20000); S.or = Math.max(S.or || 0, 1000); S.savoir = Math.max(S.savoir || 0, R.savoirTest); for (const d in D.dieux) S.faveur[d] = R.faveur.max; S.fureur = R.fureurMax; }
   function villeTest(S, c) {
-    for (const b in B) c.niv[b] = B[b].max;
+    for (const b in B) c.niv[b] = B[b].max; finirSeries(S);
     Object.assign(c, { file: [], forme: [], etude: null, tech: [...R.rechercheTest] });
     for (const u in R.troupesTest) c.unites[u] = Math.max(c.unites[u] || 0, R.troupesTest[u]);
     remplir(S, c); if (!S.large) ouvrirLarge(S, false); if (S.marchand.cite === null) accosterMarchand(S); if (!S.pirates.cites.length) ouvrirRepaires(S); if (S.recit.etape === 0) commencerRecit(S);
@@ -1280,6 +1294,7 @@ const Moteur = (D => {
       S.savoir = S.avantTest ? R.savoirTest : 0; S.stats.etudes ??= somme2(c => c.tech.length);
       S.stats.chantiers ??= somme2(c => Object.values(c.niv).reduce((s, n) => s + n, 0));
     }
+    if (S.avantTest && !S.aZero && !S.quetes.s_caserne) finirSeries(S);
     S.faveur ||= {}; S.fureur ??= S.avantTest ? R.fureurMax : 0;
     if (S.magie !== 2) { // sorts d'avant les chiffres de Grepolis : ceux qui étaient en cours s'arrêtent
       for (const c of S.cites) c.sorts = []; for (const m of S.trajets) delete m.sorts;
@@ -1333,6 +1348,6 @@ const Moteur = (D => {
   return { partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
-    heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
+    heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
 })(typeof DONNEES !== "undefined" ? DONNEES : require("./donnees.js"));
 if (typeof module !== "undefined") module.exports = Moteur;

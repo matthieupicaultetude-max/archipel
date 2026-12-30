@@ -134,6 +134,8 @@ body{font-family:var(--texte)}
 #panneau .carte-quete h3{margin:7px 9px 0}#panneau .carte-quete p{margin:2px 9px 0;flex:1}.carte-quete .jauge.grande{margin:7px 9px 0;flex:none}
 #panneau .carte-quete .cout{margin:5px 9px 0;gap:3px 11px}.carte-quete .don{font-weight:700}
 .carte-quete footer{padding:5px 9px 7px}
+.conditions{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;margin:5px 9px 0}.conditions small{width:100%;font-size:11px;opacity:.8}.conditions span{padding:1px 6px;font-size:11px;font-weight:700;background:#f3dfae;border-radius:8px}.conditions .oui::before{content:"✓ "}
+.onglets-q small{font-weight:400;opacity:.85}.onglets-q .pret{display:inline-block;min-width:15px;height:15px;margin-left:5px;padding:0 3px;border-radius:8px;background:#b3261a;color:#fff;font:700 10px/15px var(--texte);text-align:center}
 
 #h-pirates{left:50%;top:84px;transform:translateX(-50%);z-index:2}#h-pirates button{display:flex;align-items:center;gap:7px;padding:3px 12px 3px 5px;background:#1d140be8;color:var(--jaune);border:1px solid #c98f2d;border-radius:3px;font:700 12px var(--texte);cursor:pointer;white-space:nowrap}#h-pirates button:hover{background:#3a2412}#h-pirates img{width:26px;height:26px}#h-pirates .alerte{border-color:#ff5a3a;color:#ffd9cc;background:#5a1410f0}
 

@@ -168,6 +168,18 @@ const DONNEES = {
     port: [95, 408, 956, 1749, 2794, 4097, 5664, 7497, 9601, 11979, 14780, 15671, 17762, 19271, 20790, 22320, 23859, 25407, 26964, 28529],
     temple: [200, 305, 310, 315, 320, 360, 1746, 3990, 8337, 17101, 29293, 41960, 53836, 66503, 79170, 85242, 91370, 97550, 103780, 110057, 116380, 122747, 129156, 135606, 142095],
   },
+  // Premiers niveaux, choisis pour ce jeu à la place de l'aide officielle : ni instantanés (Sénat, mines), ni trop longs (Caserne).
+  // Mêmes unités que durees ; au Sénat 1, diviser par 3,6 donne les secondes réelles. Ensuite, durees reprend la main.
+  dureesDebut: {
+    conseil: [53, 53, 125, 250, 430, 480, 600, 780],
+    scierie: [53, 53, 100, 190, 310, 400, 540, 760],
+    carriere: [53, 53, 100, 190, 310, 400, 540, 760],
+    mine: [53, 53, 100, 190, 310, 400, 540, 760],
+    ferme: [53, 60, 120, 210, 310, 430, 900],
+    entrepot: [53, 53, 100, 190, 310, 430, 700, 1200],
+    caserne: [130, 200, 300, 400, 560, 1000, 1900, 3500, 6500],
+    marche: [80, 220], cachette: [80, 240],
+  },
   senatReference: 15,
   // Part de la durée selon le niveau : du Sénat pour les chantiers, de la Caserne ou du Port pour les unités (mêmes sources).
   partSenat: [1.0, 0.986, 0.97, 0.953, 0.935, 0.915, 0.895, 0.874, 0.853, 0.83, 0.808, 0.784, 0.761, 0.737, 0.712, 0.687, 0.661, 0.636, 0.609, 0.583, 0.556, 0.529, 0.501, 0.474, 0.445],
@@ -437,6 +449,63 @@ const DONNEES = {
     ],
   },
 
+  // ---------- Quêtes de construction ----------
+  // Une série par bâtiment à débloquer, menées en parallèle : chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
+  // Étape : [nom, bâtiment, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
+  series: [
+    { id: "s_caserne", bat: "caserne", etapes: [
+      ["Du pain pour tous", "ferme", 2, [120, 90, 60]],
+      ["Les anciens se réunissent", "conseil", 2, [150, 100, 80]],
+      ["Un grenier de plus", "ferme", 3, [160, 100, 100]],
+      ["Le camp d'entraînement", "caserne", 1, [240, 120, 200], 10],
+    ] },
+    { id: "s_marche", bat: "marche", etapes: [
+      ["Pousser les murs", "entrepot", 2, [100, 120, 60]],
+      ["Des règles pour tous", "conseil", 3, [160, 120, 80]],
+      ["De la place pour les stocks", "entrepot", 3, [200, 200, 100]],
+      ["Les étals s'installent", "marche", 1, [240, 160, 120], 10],
+    ] },
+    { id: "s_port", bat: "port", etapes: [
+      ["Les premiers troncs", "scierie", 2, [100, 60, 50]],
+      ["Des haches neuves", "scierie", 3, [150, 100, 80]],
+      ["Du bois de charpente", "scierie", 5, [230, 160, 130]],
+      ["Parler d'une seule voix", "conseil", 6, [360, 290, 200]],
+      ["Le chantier naval se prépare", "scierie", 8, [460, 320, 290], 10],
+      ["Des cartes et des étoiles", "academie", 2, [460, 390, 320]],
+      ["La première coque", "port", 1, [580, 460, 390], 20],
+    ] },
+    { id: "s_muraille", bat: "muraille", etapes: [
+      ["Fendre la roche", "carriere", 2, [60, 100, 50]],
+      ["Des blocs bien taillés", "carriere", 3, [120, 150, 80]],
+      ["La pierre à bâtir", "carriere", 5, [230, 230, 130]],
+      ["Le premier rempart", "muraille", 1, [290, 260, 200], 10],
+    ] },
+    { id: "s_cachette", bat: "cachette", etapes: [
+      ["Un filon prometteur", "mine", 2, [80, 60, 100]],
+      ["Creuser plus loin", "mine", 3, [120, 80, 150]],
+      ["L'éclat de l'argent", "mine", 5, [200, 130, 230]],
+      ["Le secret bien gardé", "conseil", 5, [290, 230, 260]],
+      ["Au fond de la grotte", "cachette", 1, [260, 260, 320], 10],
+    ] },
+    { id: "s_academie", bat: "academie", etapes: [
+      ["Nourrir les esprits", "ferme", 4, [200, 160, 100]],
+      ["La discipline d'abord", "caserne", 2, [230, 130, 200]],
+      ["Des instructeurs exigeants", "caserne", 3, [260, 160, 230]],
+      ["Une ville qui s'agrandit", "ferme", 6, [320, 260, 200], 10],
+      ["Débattre jusqu'à l'aube", "conseil", 7, [420, 320, 230]],
+      ["Des soldats qui savent lire", "caserne", 5, [420, 290, 360]],
+      ["Le Sénat fait venir les maîtres", "conseil", 8, [460, 460, 320]],
+      ["Les portes s'ouvrent", "academie", 1, [520, 520, 390], 20],
+    ] },
+    { id: "s_temple", bat: "temple", etapes: [
+      ["Une offrande pour demain", "conseil", 4, [200, 160, 120]],
+      ["Des jarres pleines", "entrepot", 5, [260, 290, 160]],
+      ["Le marbre des autels", "carriere", 6, [320, 390, 260], 10],
+      ["Lire dans les étoiles", "academie", 3, [520, 520, 460]],
+      ["La maison des dieux", "temple", 1, [580, 580, 580], 20],
+    ] },
+  ],
+
   // ---------- Quêtes ----------
   // Six voies suivies en parallèle : la quête en cours de chaque voie est offerte en même temps que les autres.
   // Chaque quête donne reglages.savoirParQuete point de savoir, reglages.orParQuete or, et « gain » de chaque ressource.
@@ -444,19 +513,19 @@ const DONNEES = {
   // but : [mesure, valeur] ou [mesure, précision, valeur]. Mesures : « mesurer » dans moteur.js. voir : bouton qui mène au bon endroit.
   voies: [
     { id: "cite", nom: "Bâtisseur", icone: "bat_conseil", quetes: [
-      { nom: "Premières poutres", texte: "Améliore la scierie au niveau 3.", but: ["bat", "scierie", 3], gain: 100 },
-      { nom: "Des bouches à nourrir", texte: "Améliore la ferme au niveau 4.", but: ["bat", "ferme", 4], gain: 150 },
+      { nom: "Premières poutres", texte: "Termine 5 chantiers.", but: ["stat", "chantiers", 5], gain: 100, voir: "ouvrir:conseil" },
+      { nom: "Un nom sur la carte", texte: "Atteins 150 points au classement.", but: ["points", 150], gain: 150, voir: "page:rang" },
       { nom: "Ni trop, ni trop peu", texte: "Porte la scierie, la carrière et la mine d'argent au niveau 5 dans une même cité.", but: ["trio", 5], gain: 250, voir: "ouvrir:conseil" },
       { nom: "Des réserves pour l'hiver", texte: "Améliore l'entrepôt au niveau 7.", but: ["bat", "entrepot", 7], gain: 400 },
-      { nom: "La voix du peuple", texte: "Améliore le Sénat au niveau 8.", but: ["bat", "conseil", 8], gain: 600 },
+      { nom: "La voix du peuple", texte: "Atteins 600 points au classement.", but: ["points", 600], gain: 600, voir: "page:rang" },
       { nom: "Derrière les murs", texte: "Élève les remparts au niveau 5.", but: ["bat", "muraille", 5], gain: 900 },
-      { nom: "L'appel du large", texte: "Construis le port.", but: ["bat", "port", 1], gain: 1200 },
+      { nom: "L'appel du large", texte: "Améliore le port au niveau 2.", but: ["bat", "port", 2], gain: 1200 },
       { nom: "Une cité qui compte", texte: "Atteins 2 000 points au classement.", but: ["points", 2000], gain: 1800, voir: "page:rang" },
       { nom: "Le marteau ne dort jamais", texte: "Termine 150 chantiers dans toutes tes cités.", but: ["stat", "chantiers", 150], gain: 2500, voir: "ouvrir:conseil" },
       { nom: "Métropole", texte: "Atteins 5 000 points au classement.", but: ["points", 5000], gain: 5000, voir: "page:rang" },
     ] },
     { id: "armee", nom: "Stratège", icone: "bat_caserne", quetes: [
-      { nom: "Le bruit des armes", texte: "Construis la caserne.", but: ["bat", "caserne", 1], gain: 200 },
+      { nom: "Le bruit des armes", texte: "Réunis 3 épéistes.", but: ["unite", "epeiste", 3], gain: 200 },
       { nom: "Mur de boucliers", texte: "Réunis 15 épéistes.", but: ["unite", "epeiste", 15], gain: 250 },
       { nom: "La guerre sur le sable", texte: "Essaie une bataille au simulateur de l'agora.", but: ["stat", "simulations", 1], gain: 250, voir: "ouvrir:agora" },
       { nom: "Fourches et faux", texte: "Lève la milice depuis la ferme. Elle divise la production par deux pendant quelques heures.", but: ["stat", "milices", 1], gain: 500, voir: "ouvrir:ferme" },
@@ -480,7 +549,7 @@ const DONNEES = {
       { nom: "Quatre couronnes", texte: "Règne sur quatre cités.", but: ["cites", 4], gain: 7000, voir: "vue:carte" },
     ] },
     { id: "commerce", nom: "Marchand", icone: "bat_marche", quetes: [
-      { nom: "Place au commerce", texte: "Construis le marché.", but: ["bat", "marche", 1], gain: 200 },
+      { nom: "Place au commerce", texte: "Échange 100 ressources au marché.", but: ["stat", "echanges", 100], gain: 200, voir: "ouvrir:marche" },
       { nom: "La part du maître", texte: "Fais 3 demandes de ressources dans tes villages. Les pillages comptent aussi.", but: ["stat", "tributs", 3], gain: 300, voir: "page:villages" },
       { nom: "Bois contre argent", texte: "Échange 500 ressources au marché.", but: ["stat", "echanges", 500], gain: 400, voir: "ouvrir:marche" },
       { nom: "Un bas de laine", texte: "Dépose 1 000 pièces d'argent dans la grotte.", but: ["stat", "depots", 1000], gain: 600, voir: "ouvrir:cachette" },
@@ -493,7 +562,7 @@ const DONNEES = {
     ] },
     { id: "dieux", nom: "Fidèle", icone: "bat_temple", quetes: [
       { nom: "Le panier de Déméter", texte: "Dépose 300 ressources à l'autel de Déméter. Il faut un marché.", but: ["stat", "offrandes", 300], gain: 400, voir: "ouvrir:m0" },
-      { nom: "Un toit pour les dieux", texte: "Construis le temple.", but: ["bat", "temple", 1], gain: 700 },
+      { nom: "Un toit pour les dieux", texte: "Améliore le temple au niveau 2.", but: ["bat", "temple", 2], gain: 700 },
       { nom: "Sous leur regard", texte: "Choisis la divinité d'une de tes cités.", but: ["dieu", 1], gain: 700, voir: "ouvrir:temple" },
       { nom: "Une prière exaucée", texte: "Lance un premier sort.", but: ["stat", "sorts", 1], gain: 900, voir: "temple:sorts" },
       { nom: "L'envoyé du ciel", texte: "Obtiens une unité mythique, à la caserne ou au port.", but: ["mythes", 1], gain: 1200, voir: "ouvrir:caserne" },
@@ -504,8 +573,8 @@ const DONNEES = {
       { nom: "Aimé de l'Olympe", texte: "Gagne 20 points de victoire.", but: ["victoire", 20], gain: 5000, voir: "ouvrir:olympe" },
     ] },
     { id: "savoir", nom: "Savant", icone: "bat_academie", quetes: [
-      { nom: "Les bancs de l'école", texte: "Construis l'académie.", but: ["bat", "academie", 1], gain: 500 },
-      { nom: "La première leçon", texte: "Termine une recherche.", but: ["stat", "etudes", 1], gain: 500, voir: "ouvrir:academie" },
+      { nom: "Les bancs de l'école", texte: "Termine une recherche.", but: ["stat", "etudes", 1], gain: 500, voir: "ouvrir:academie" },
+      { nom: "Prendre goût à l'étude", texte: "Termine 2 recherches.", but: ["stat", "etudes", 2], gain: 500, voir: "ouvrir:academie" },
       { nom: "Élève appliqué", texte: "Améliore l'académie au niveau 4.", but: ["bat", "academie", 4], gain: 800 },
       { nom: "Trois rouleaux", texte: "Termine 3 recherches.", but: ["stat", "etudes", 3], gain: 900, voir: "ouvrir:academie" },
       { nom: "Les maîtres arrivent", texte: "Améliore l'académie au niveau 10.", but: ["bat", "academie", 10], gain: 1500 },
