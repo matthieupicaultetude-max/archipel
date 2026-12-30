@@ -18,7 +18,7 @@ const Moteur = (D => {
   // ---------- Valeurs dérivées ----------
   const E = D.effetsRecherche, sait = (c, t) => (c.tech || []).includes(t);
   const palier = (b, n) => B[b].paliers && D.paliers[B[b].paliers][n - 1]; // niveaux repris tels quels de Grepolis
-  const coutBat = (b, n, c) => (palier(b, n)?.slice(0, 3) || B[b].cout.map(c => Math.round(c * n ** D.exposantCout / 5) * 5)).map(v => c && sait(c, "architecture") ? Math.round(v * E.prixBatiment) : v); // c : la cité qui paie
+  const coutBat = (b, n, c) => (palier(b, n)?.slice(0, 3) || D.prix[b][n - 1]).map(v => c && sait(c, "architecture") ? Math.round(v * E.prixBatiment) : v); // c : la cité qui paie
   const popBat = (b, n) => B[b].paliers ? B[b].pop * n : Math.round(B[b].pop * n ** 1.2);
   const partNiveau = (L, n) => L[Math.max(1, Math.min(L.length, n)) - 1]; // part de la durée qui reste à ce niveau de Sénat, de Caserne ou de Port
   const tempsBat = (c, b, n) => Math.max(1, Math.round((palier(b, n)?.[3] ?? D.durees[b][n - 1]) / R.vitesseMonde * partNiveau(D.partSenat, c.niv.conseil) / D.partSenat[D.senatReference - 1] * (sait(c, "grue") ? E.dureeBatiment : 1)));
@@ -26,7 +26,7 @@ const Moteur = (D => {
   const capaciteDe = c => capacite(c.niv.entrepot) + (sait(c, "ceramique") ? E.entrepot : 0);
   const popFerme = n => Math.round(100 + 22 * n ** 1.35);
   const popMax = c => popFerme(c.niv.ferme) + (sait(c, "charrue") ? E.population : 0) + passif(c, "popFerme") * c.niv.ferme;
-  const prodNiveau = n => n ? Math.round(60 * n ** 1.25) : 0;
+  const prodNiveau = n => n ? D.production[n - 1] * R.vitesseMonde : 0;
   const cachetteProtege = n => 250 * n;
   const protege = niv => R.reserveEntrepot * niv.entrepot + cachetteProtege(niv.cachette); // à l'abri du pillage, par ressource
   const miliciens = c => Math.round(R.milice.parNiveau * Math.min(R.milice.niveauMax, c.niv.ferme) * (sait(c, "garde") ? E.milice : 1));

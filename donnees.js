@@ -98,34 +98,33 @@ const DONNEES = {
       suite: { port: 2, academie: 3, prix: 2500 }, plafond: { port: 20, academie: 36, prix: 25000 },
     },
     difficultes: {
-      paisible:  { nom: "Paisible",  rythme: 0.4,  attaque: 0.02 },
-      equilibre: { nom: "Équilibré", rythme: 0.65, attaque: 0.05 },
-      rude:      { nom: "Rude",      rythme: 0.95, attaque: 0.1 },
+      paisible:  { nom: "Paisible",  rythme: 0.8,  attaque: 0.02 },
+      equilibre: { nom: "Équilibré", rythme: 1.3, attaque: 0.05 },
+      rude:      { nom: "Rude",      rythme: 1.9, attaque: 0.1 },
     },
   },
   ressources: { b: "Bois", p: "Pierre", a: "Argent" },
   types: { c: "Contondant", t: "Tranchant", j: "Jet" },
 
-  // cout : valeur au niveau 1, multipliée par niveau^exposant. Durées : durees, plus bas.
-  exposantCout: 1.7,
+  // Prix : prix, durées : durees, plus bas. L'Académie a les deux dans paliers.
   batiments: {
-    conseil:  { nom: "Sénat", max: 25, cout: [70, 70, 50], pop: 1, requis: {}, texte: "Dirige les travaux. Chaque niveau accélère toutes les constructions." },
-    scierie:  { nom: "Scierie", max: 30, cout: [35, 45, 25], pop: 1, requis: {}, texte: "Abat la forêt et fournit le bois." },
-    carriere: { nom: "Carrière", max: 30, cout: [45, 30, 30], pop: 1, requis: {}, texte: "Taille la falaise et fournit la pierre." },
-    mine:     { nom: "Mine d'argent", max: 30, cout: [40, 45, 20], pop: 1, requis: {}, texte: "Extrait l'argent qui paie soldats et espions." },
-    ferme:    { nom: "Ferme", max: 30, cout: [45, 35, 25], pop: 0, requis: {}, texte: "Nourrit la population : bâtiments, soldats et navires en consomment." },
-    entrepot: { nom: "Entrepôt", max: 25, cout: [40, 45, 20], pop: 0, requis: {}, texte: "Fixe la quantité maximale de chaque ressource." },
-    caserne:  { nom: "Caserne", max: 20, cout: [60, 45, 60], pop: 1, requis: { conseil: 2, ferme: 2 }, texte: "Forme les troupes terrestres. Chaque niveau accélère la formation." },
-    muraille: { nom: "Remparts", max: 20, cout: [20, 110, 50], pop: 1, requis: { conseil: 3, caserne: 1 }, texte: "Renforce toutes les troupes qui défendent la cité." },
-    academie: { nom: "Académie", max: 36, cout: [100, 200, 120], pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Donne 4 points de recherche par niveau. Chaque recherche en occupe quelques-uns et coûte un point de savoir, gagné par les quêtes." },
-    marche:   { nom: "Marché", max: 15, cout: [70, 50, 50], pop: 1, requis: { conseil: 3, entrepot: 3 }, texte: "Échange les ressources et ravitaille tes autres cités." },
-    cachette: { nom: "Grotte", max: 10, cout: [60, 90, 40], pop: 1, requis: { conseil: 5, marche: 1 }, texte: "Protège une part des ressources du pillage et finance les espions." },
-    port:     { nom: "Port", max: 20, cout: [110, 60, 60], pop: 2, requis: { conseil: 6, scierie: 5, academie: 2 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
-    temple:   { nom: "Temple", max: 25, cout: [80, 100, 80], pop: 1, requis: { conseil: 5, academie: 3 }, texte: "Honore une divinité. Elle accorde sa faveur, qui paie les sorts et les unités mythiques." },
+    conseil:  { nom: "Sénat", max: 25, pop: 1, requis: {}, texte: "Dirige les travaux. Chaque niveau accélère toutes les constructions." },
+    scierie:  { nom: "Scierie", max: 30, pop: 1, requis: {}, texte: "Abat la forêt et fournit le bois." },
+    carriere: { nom: "Carrière", max: 30, pop: 1, requis: {}, texte: "Taille la falaise et fournit la pierre." },
+    mine:     { nom: "Mine d'argent", max: 30, pop: 1, requis: {}, texte: "Extrait l'argent qui paie soldats et espions." },
+    ferme:    { nom: "Ferme", max: 30, pop: 0, requis: {}, texte: "Nourrit la population : bâtiments, soldats et navires en consomment." },
+    entrepot: { nom: "Entrepôt", max: 25, pop: 0, requis: {}, texte: "Fixe la quantité maximale de chaque ressource." },
+    caserne:  { nom: "Caserne", max: 20, pop: 1, requis: { conseil: 2, ferme: 2 }, texte: "Forme les troupes terrestres. Chaque niveau accélère la formation." },
+    muraille: { nom: "Remparts", max: 20, pop: 1, requis: { conseil: 3, caserne: 1 }, texte: "Renforce toutes les troupes qui défendent la cité." },
+    academie: { nom: "Académie", max: 36, pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Donne 4 points de recherche par niveau. Chaque recherche en occupe quelques-uns et coûte un point de savoir, gagné par les quêtes." },
+    marche:   { nom: "Marché", max: 15, pop: 1, requis: { conseil: 3, entrepot: 3 }, texte: "Échange les ressources et ravitaille tes autres cités." },
+    cachette: { nom: "Grotte", max: 10, pop: 1, requis: { conseil: 5, marche: 1 }, texte: "Protège une part des ressources du pillage et finance les espions." },
+    port:     { nom: "Port", max: 20, pop: 2, requis: { conseil: 6, scierie: 5, academie: 2 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
+    temple:   { nom: "Temple", max: 25, pop: 1, requis: { conseil: 5, academie: 3 }, texte: "Honore une divinité. Elle accorde sa faveur, qui paie les sorts et les unités mythiques." },
   },
 
   // Niveaux relevés sur l'aide officielle de Grepolis : bois, pierre, argent, durée en secondes (mêmes conditions que durees).
-  // Un bâtiment avec « paliers » suit sa liste au lieu des exposants, et sa population est la même à chaque niveau.
+  // Un bâtiment avec « paliers » suit sa liste au lieu de prix et durees, et sa population est la même à chaque niveau.
   paliers: { academie: [
     [100, 200, 120, 107], [231, 429, 276, 509], [378, 670, 448, 1266], [535, 919, 633, 2419], [701, 1175, 828, 3997], [874, 1435, 1030, 6024],
     [1053, 1701, 1240, 8522], [1238, 1970, 1455, 11508], [1428, 2242, 1676, 15000], [1622, 2518, 1902, 19013], [1820, 2796, 2132, 23799], [2022, 3077, 2367, 26533],
@@ -135,6 +134,24 @@ const DONNEES = {
     [6376, 8740, 7393, 86900], [6626, 9051, 7680, 90418], [6877, 9363, 7969, 93964], [7130, 9675, 8260, 97536], [7385, 9989, 8552, 101135], [7641, 10303, 8846, 104760],
   ] },
 
+  // Prix de Grepolis par niveau : bois, pierre, argent. Pages du wiki enregistrées par Matthieu ; Temple et Grotte : aide officielle.
+  // Niveau 1 du Sénat, de la Ferme et de l'Entrepôt : absent de Grepolis (déjà bâtis), valeur propre au jeu.
+  prix: {
+    conseil: [[70,70,50],[27,12,10],[64,32,25],[118,67,49],[191,117,81],[283,186,123],[394,275,176],[525,385,239],[676,519,313],[848,678,399],[1040,862,497],[1254,1075,607],[1490,1316,730],[1747,1588,865],[2027,1890,1014],[2328,2226,1176],[2652,2592,1352],[2999,2998,1542],[3369,3438,1746],[3762,3914,1965],[4178,4428,2199],[4617,4981,2447],[5080,5574,2710],[5567,6208,2989],[6077,6884,3283]],
+    scierie: [[3,2,1],[10,9,6],[21,20,15],[36,37,27],[55,59,44],[78,86,64],[105,119,89],[135,158,117],[169,202,150],[207,252,188],[248,308,229],[292,369,275],[340,437,325],[391,510,380],[446,590,440],[504,676,503],[566,767,572],[631,865,645],[699,969,722],[771,1079,804],[846,1196,891],[924,1319,982],[1005,1448,1078],[1090,1583,1179],[1178,1725,1285],[1269,1873,1395],[1363,2027,1510],[1461,2188,1630],[1561,2355,1755],[1665,2529,1884]],
+    carriere: [[1,3,2],[6,10,10],[13,21,24],[24,36,44],[38,55,70],[56,78,103],[77,105,143],[102,135,189],[131,169,242],[164,207,302],[200,248,369],[240,292,443],[284,340,524],[332,391,612],[383,446,708],[439,504,811],[499,566,921],[562,631,1038],[630,699,1163],[702,771,1295],[777,846,1435],[857,924,1582],[941,1005,1737],[1029,1090,1900],[1121,1178,2070],[1217,1269,2247],[1318,1363,2433],[1422,1461,2626],[1531,1561,2826],[1644,1665,3035]],
+    mine: [[5,2,4],[19,8,14],[40,18,29],[70,32,49],[106,50,72],[150,72,101],[202,98,133],[260,128,169],[325,162,209],[397,200,252],[476,242,300],[562,288,350],[654,338,405],[753,392,462],[858,450,524],[970,512,588],[1088,578,656],[1213,648,727],[1345,722,801],[1482,800,879],[1626,882,960],[1777,968,1043],[1933,1058,1130],[2096,1152,1220],[2265,1250,1313],[2440,1352,1409],[2622,1458,1508],[2809,1568,1610],[3003,1682,1715],[3203,1800,1823]],
+    ferme: [[45,35,25],[5,4,1],[24,18,5],[64,49,16],[162,131,48],[228,190,74],[304,260,107],[391,341,147],[487,433,195],[593,536,251],[709,650,316],[834,776,389],[969,913,471],[1113,1061,563],[1266,1220,665],[1428,1391,776],[1600,1573,898],[1780,1767,1030],[1970,1972,1172],[2168,2188,1326],[2375,2416,1490],[2591,2655,1667],[2815,2906,1854],[3048,3168,2054],[3290,3442,2265],[3541,3727,2488],[3800,4024,2724],[4067,4332,2973],[4343,4652,3234],[4627,4983,3508]],
+    entrepot: [[40,45,20],[10,15,4],[37,58,18],[115,180,60],[242,381,130],[426,670,235],[674,1059,379],[826,1297,473],[987,1552,576],[1159,1821,686],[1340,2105,803],[1529,2403,928],[1727,2714,1060],[1933,3037,1199],[2146,3373,1344],[2368,3721,1496],[2596,4080,1654],[2832,4450,1819],[3074,4831,1990],[3324,5223,2167],[3580,5625,2349],[3842,6037,2538],[4110,6459,2732],[4385,6891,2933],[4666,7332,3138]],
+    caserne: [[70,20,40],[163,64,116],[267,125,217],[380,203,338],[499,294,477],[623,399,632],[752,516,801],[885,644,984],[1022,785,1179],[1162,935,1387],[1305,1097,1606],[1451,1268,1837],[1600,1450,2077],[1751,1641,2329],[1905,1841,2590],[2061,2051,2860],[2219,2269,3140],[2380,2497,3429],[2542,2732,3727],[2706,2977,4033]],
+    muraille: [[400,350,200],[400,700,429],[400,1050,670],[400,1400,919],[400,1750,1175],[400,2100,1435],[400,2450,1701],[400,2800,1970],[400,3150,2242],[400,3500,2518],[400,3850,2796],[400,4200,3077],[400,4550,3360],[400,4900,3646],[400,5250,3933],[400,5600,4222],[400,5950,4514],[400,6300,4807],[400,6650,5101],[400,7000,5397]],
+    marche: [[50,20,5],[139,61,20],[254,119,44],[389,189,78],[541,271,121],[709,364,174],[891,468,236],[1085,581,307],[1292,703,388],[1510,834,477],[1739,973,557],[1978,1120,685],[2226,1275,803],[2485,1438,930],[2752,1608,1066]],
+    cachette: [[200,400,700],[492,800,1306],[834,1200,1882],[1213,1600,2438],[1621,2000,2980],[2054,2400,3511],[2510,2800,4034],[2986,3200,4549],[3480,3600,5057],[3991,4000,5560]],
+    port: [[400,200,100],[746,394,214],[1075,587,335],[1393,775,459],[1703,968,587],[2006,1158,718],[2305,1347,850],[2599,1535,985],[2890,1723,1121],[3177,1910,1259],[3462,2097,1398],[3744,2284,1539],[4024,2470,1680],[4301,2656,1823],[4577,2842,1967],[4850,3027,2111],[5122,3213,2257],[5393,3398,2403],[5662,3583,2551],[5929,3767,2699]],
+    temple: [[25,45,30],[94,146,105],[193,291,221],[331,475,274],[804,1110,898],[1413,1893,1564],[2152,2811,2367],[3021,3858,3301],[3345,4190,3636],[3664,4511,3964],[3979,4822,4286],[4290,5125,4603],[4598,5420,4916],[4902,5709,5224],[5203,5991,5528],[5502,6268,5828],[5798,6540,6125],[6092,6807,6419],[6384,7069,6710],[6674,7328,6998],[6961,7582,7284],[7247,7833,7567],[7531,8081,7848],[7814,8325,8127],[8094,8566,8404]],
+  },
+  // Production par heure et par ressource à la vitesse 1, île sans bonus (page Scierie du wiki) ; multipliée par vitesseMonde.
+  production: [8, 12, 18, 24, 30, 37, 43, 51, 58, 66, 73, 81, 89, 98, 106, 114, 123, 132, 141, 150, 159, 168, 178, 187, 197, 206, 216, 226, 236, 246],
   // Durée de chaque niveau en secondes, relevée sur l'aide officielle de Grepolis : monde de vitesse 1, Sénat au niveau senatReference, sans la recherche Grue.
   // L'Académie a la sienne dans paliers. Niveau 1 du Sénat, de la Ferme et de l'Entrepôt : absent de l'aide, jamais construit ici.
   durees: {
