@@ -1154,7 +1154,7 @@ const Moteur = (D => {
     const c = chezMoi(S); if (!c) return "Il faut une cité sur ton île de départ"; const [a, b] = S.villages.filter(v => v.ile === c.ile);
     for (const m of S.trajets.filter(m => [a.id, b.id].includes(m.vers) && m.unites && S.cites[m.de].joueur)) { S.trajets.splice(S.trajets.indexOf(m), 1); ajouter(S.cites[m.de], m.unites); }
     if (!a.conquis) Object.assign(a, neufVillage(S.t), { conquis: true, garde: {} }); Object.assign(b, neufVillage(S.t), { conquis: false, niv: D.villages[+b.id.slice(1)].niv, garde: clone(D.villages[+b.id.slice(1)].garde) });
-    const n = TUTO.troupe - popTerre(c.unites); if (n > 0) ajouter(c, { epeiste: n }); S.discipline = null; S.quetes[serieD.apres] = D.series.find(w => w.id === serieD.apres).etapes.length; S.quetes[SCENE.serie] = 0; suivreDiscipline(S); return null;
+    const n = TUTO.troupe - popTerre(c.unites); if (n > 0) ajouter(c, { epeiste: n }); S.discipline = null; S.quetes[serieD.apres] = D.series.find(w => w.id === serieD.apres).etapes.length; S.quetes[SCENE.serie] = 0; S.voixC = []; suivreDiscipline(S); return null;
   }
   const finirSeries = S => { for (const w of D.series) S.quetes[w.id] = w.etapes.length; }; // ville de test : tout y est déjà bâti
 
@@ -1341,7 +1341,7 @@ const Moteur = (D => {
     S.trajets = S.trajets.filter(m => m.de !== c.id); // ses troupes en route disparaissent avec les autres
     for (const m of [...S.trajets]) if (m.genre === "attaque" && m.vers === String(c.id)) { S.trajets.splice(S.trajets.indexOf(m), 1); rentrer(S, m, m.unites, null); }
     const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
-    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, tuto: null, discipline: null, elanFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
+    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, tuto: null, discipline: null, voixC: [], elanFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
     if (!ports(S).length) { S.large = null; S.marchand = neufMarchand(S.graine); for (const b of S.pirates.bateaux) if (b.cible === c.id) b.cible = null; } // les pirates et le marchand attendent de nouveau le port
     const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite];
     if (x && x.pnj && chezMoi(S) === c) {
