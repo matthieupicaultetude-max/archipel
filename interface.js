@@ -34,7 +34,7 @@ function poser(sel, html) {
 // ---------- Habillage : images de images/interface/, posées au pixel près ----------
 // Les positions sont celles des planches d'origine ; --k agrandit l'ensemble selon l'écran.
 for (const n in INTERFACE) document.documentElement.style.setProperty("--g-" + n, `url("${new URL(Scene.url(`interface/${n}.webp`), location.href)}")`);
-const PREFS = { son: true, volEffets: 70, volAmbiance: 40, noms: true, echelle: 1, menu: innerWidth >= 900, effets: true, ...(() => { try { return JSON.parse(localStorage.getItem("archipel-prefs")) || {}; } catch { return {}; } })() };
+const PREFS = { son: true, volEffets: 70, volAmbiance: 25, noms: true, echelle: 1, menu: innerWidth >= 900, effets: true, ...(() => { try { return JSON.parse(localStorage.getItem("archipel-prefs")) || {}; } catch { return {}; } })() };
 const reglerSons = () => Sons.regler({ actif: PREFS.son, effets: PREFS.volEffets / 100, ambiance: PREFS.volAmbiance / 100 }); reglerSons();
 const garderPrefs = () => { reglerSons(); try { localStorage.setItem("archipel-prefs", JSON.stringify(PREFS)); } catch {} };
 const boite = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
