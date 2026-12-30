@@ -34,8 +34,9 @@ function poser(sel, html) {
 // ---------- Habillage : images de images/interface/, posées au pixel près ----------
 // Les positions sont celles des planches d'origine ; --k agrandit l'ensemble selon l'écran.
 for (const n in INTERFACE) document.documentElement.style.setProperty("--g-" + n, `url("${new URL(Scene.url(`interface/${n}.webp`), location.href)}")`);
-const PREFS = { son: true, noms: true, echelle: 1, menu: innerWidth >= 900, effets: true, ...(() => { try { return JSON.parse(localStorage.getItem("archipel-prefs")) || {}; } catch { return {}; } })() };
-const garderPrefs = () => { try { localStorage.setItem("archipel-prefs", JSON.stringify(PREFS)); } catch {} };
+const PREFS = { son: true, volEffets: 70, volAmbiance: 40, noms: true, echelle: 1, menu: innerWidth >= 900, effets: true, ...(() => { try { return JSON.parse(localStorage.getItem("archipel-prefs")) || {}; } catch { return {}; } })() };
+const reglerSons = () => Sons.regler({ actif: PREFS.son, effets: PREFS.volEffets / 100, ambiance: PREFS.volAmbiance / 100 }); reglerSons();
+const garderPrefs = () => { reglerSons(); try { localStorage.setItem("archipel-prefs", JSON.stringify(PREFS)); } catch {} };
 const boite = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 const g = (n, x, y, plus = "") => { const [w, h] = INTERFACE[n]; return `<i class="g" style="${boite(x, y, w, h)};background-image:var(--g-${n})" ${plus}></i>`; };
 const pic = n => `<i class="pic" style="width:${INTERFACE[n][0]}px;height:${INTERFACE[n][1]}px;background-image:var(--g-${n})"></i>`;
@@ -161,10 +162,27 @@ addEventListener("pointermove", e => { if (depart && Math.hypot(e.clientX - depa
 for (const t of ["pointerup", "pointercancel"]) addEventListener(t, lacher);
 addEventListener("contextmenu", e => { if (appuiLong || e.pointerType === "touch") e.preventDefault(); });
 document.addEventListener("click", e => { if (appuiLong) { appuiLong = false; e.stopPropagation(); e.preventDefault(); } }, true);
-let audio, dernierMessage;
-function sonner(notes, volume = .04) {
-  if (!PREFS.son) return; try { audio ||= new AudioContext();
-    notes.forEach((f, i) => { const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + i * .11; o.type = "triangle"; o.frequency.value = f; v.gain.setValueAtTime(volume, t); v.gain.exponentialRampToValueAtTime(.0001, t + .22); o.connect(v).connect(audio.destination); o.start(t); o.stop(t + .24); }); } catch {}
+// Sons des événements : un seul à la fois, le plus important. Une autre partie chargée ne déclenche rien.
+const SON_MESSAGE = { travaux: "chantier", troupes: "troupes", etude: "etude", convoi: "arrivee", pirates: "pirates", recit: "recit" };
+let dernierMessage, dernierRapport, partieSonnee, dernierSon = 0;
+function sonnerEvenements() {
+  const m = S.messages?.[0], r = S.rapports[0], neuve = partieSonnee !== S, L = [];
+  if (r && r.id !== dernierRapport && !r.lu) L.push(r.genre === "combat" ? (r.bon ? "victoire" : "defaite") : r.genre === "pillage" ? "pirates" : "message");
+  if (m && m.id !== dernierMessage) L.push(SON_MESSAGE[m.genre] || "message");
+  dernierMessage = m?.id; dernierRapport = r?.id; partieSonnee = S;
+  if (neuve || !L.length || Date.now() - dernierSon < 1500) return; dernierSon = Date.now(); Sons.jouer(L[0]);
+}
+const sonnerAlerte = () => { const m = S.messages[0]; dernierSon = Date.now(); Sons.jouer(m?.genre === "pirates" && S.t - m.t < 120 ? "pirates" : "alerte"); };
+// Son d'un bouton quand l'action aboutit ; les autres ont le son des fenêtres ou un simple clic
+const SON_ACTION = { construire: "construire", remise: "construire", annuler: "annuler", annulerForme: "annuler", etudier: "etudier", milice: "milice", echanger: "pieces", deposer: "pieces", achatOr: "pieces", activer: "pieces", negociant: "pieces", troquer: "convoi",
+  convoi: "convoi", offrande: "convoi", espionner: "espion", fonder: "voile", quitterHades: "marche", rappeler: "marche", developper: "convoi", simulation: "bataille", vue: "voyage", monde: "voyage", ile: "voyage", voisine: "voyage", diriger: "voyage", villeV: "voyage", voirile: "voyage", voirterre: "voyage", viser: "voyage", allera: "voyage", aller: "voyage",
+  bascule: "coche", sort: "coche", sortAttaque: "coche", marteau: "coche", pref: "coche", taille: "coche", choisir: "onglet", onglet: "onglet", ov: "onglet", temple: "onglet", max: "cran", pas: "cran", zoom: "cran", village: "village", remplir: "recolte", donnerVillages: "renfort", ecouter: "" };
+const REPOND = ["lancer", "essayer", "simuler", "inserer"]; // leur texte n'est pas toujours un refus
+function sonnerAction(a, p, r, deja, avant) {
+  if (Sons.joues !== deja || a === "ecouter") return; if (typeof r === "string" && !REPOND.includes(a)) return Sons.jouer("refus");
+  if (a === "recruter" || a === "troupe") return Sons.jouer(a === "troupe" ? "onglet" : U[p[0]].mer ? "navire" : "recruter"); if (a === "envoyer") return Sons.jouer("marche");
+  if (a === "ouvrir") return Sons.jouer(B[p[0]] || p[0] === "agora" ? "b_" + p[0] : "b_ile"); if (a === "voirvillage") return Sons.jouer("village");
+  Sons.jouer(SON_ACTION[a] || (!ouvert === !avant ? ouvert === avant ? "clic" : "onglet" : ouvert ? "ouvrir" : "fermer"));
 }
 let prise = null, posFen = null;
 addEventListener("pointerdown", e => { const t = e.target.closest?.("#fen-titre"); if (!t || debout() || couche() || e.target.closest("button")) return; const r = $("#fen").getBoundingClientRect(); prise = [e.clientX - r.left, e.clientY - r.top]; t.setPointerCapture(e.pointerId); });
@@ -240,7 +258,7 @@ function dessinerRecit() {
 function conter() { // une nouvelle étape, ou une étape accomplie, s'ouvre d'elle-même dès qu'aucune fenêtre ne gêne
   const e = M.etatRecit(S), cle = e ? e.i + (e.fait ? "f" : "") : "";
   if (!e || S.recit.montre === cle || ouvert || pause || chantiers) return;
-  S.recit.montre = cle; ouvrir({ page: "recit" }); sonner(e.etape.qui === "chef" && !e.fait ? [196, 185, 147] : [392, 523, 659]);
+  S.recit.montre = cle; ouvrir({ page: "recit" }); dernierSon = Date.now(); Sons.jouer(e.etape.qui === "chef" && !e.fait ? "pirates" : "recit");
 }
 function pageOr() {
   const c = cite(), a = D.reglages.achatOr;
@@ -258,14 +276,17 @@ const pageAide = () => `<h3>Se déplacer</h3><p>Glisse le décor avec la souris 
 const reglagesCompte = () => !Compte.actif ? "" : Compte.session
   ? `<h3>Compte</h3><p class="note">Connecté : <b>${ech(Compte.session.nom)}</b>. ${lie ? "Ta partie te suit sur tous tes appareils." : "Hors connexion : ta partie est gardée sur cet appareil et partira dès le retour d'internet."}</p><div class="rang">${btn("compte:mdp", "Changer le mot de passe", 0, "sec")}${btn("deconnexion", "Se déconnecter", 0, "sec")}</div>`
   : `<h3>Compte</h3><p class="note">Sans compte, ta partie reste sur cet appareil.</p><div class="rang">${btn("compte:creation", "Créer un compte")}${btn("compte:connexion", "Se connecter", 0, "sec")}</div>`;
-const pageReglages = () => `${reglagesCompte()}<h3>Affichage</h3><div class="rang"><span>Taille de l'interface</span>${[.85, 1, 1.15, 1.3].map(v => `<button class="btn sec" data-act="taille:${v}" aria-pressed="${PREFS.echelle === v}">${Math.round(v * 100)} %</button>`).join("")}</div><div class="rang">${btn("pref:noms", PREFS.noms ? "Masquer les noms de la carte" : "Afficher les noms de la carte", 0, "sec")}${btn("pref:son", PREFS.son ? "Couper le son" : "Activer le son", 0, "sec")}</div>
+const volume = (id, nom) => `<label class="volume"><span>${nom}</span><input type="range" id="${id}" min="0" max="100" step="5" value="${PREFS[id]}" style="--p:${PREFS[id]}%"></label>`;
+const pageSons = () => `<p class="note">Clique sur un nom pour l'entendre.${PREFS.son ? "" : " Le son est coupé : active-le dans les Réglages."}</p>${[["Toucher", v => v < 2], ["Actions", v => v >= 2 && v < 3], ["Événements", v => v >= 3]].map(([t, f]) => `<h3>${t}</h3><div class="rang sons">${Object.entries(Sons.RECETTES).filter(([, x]) => f(x[1])).map(([k, x]) => btn("ecouter:" + k, x[4], 0, "sec")).join("")}</div>`).join("")}`;
+const pageReglages = () => `${reglagesCompte()}<h3>Affichage</h3><div class="rang"><span>Taille de l'interface</span>${[.85, 1, 1.15, 1.3].map(v => `<button class="btn sec" data-act="taille:${v}" aria-pressed="${PREFS.echelle === v}">${Math.round(v * 100)} %</button>`).join("")}</div><div class="rang">${btn("pref:noms", PREFS.noms ? "Masquer les noms de la carte" : "Afficher les noms de la carte", 0, "sec")}</div>
+  <h3>Sons</h3><div class="rang">${btn("pref:son", PREFS.son ? "Couper le son" : "Activer le son", 0, "sec")}${btn("page:sons", "Écouter les sons", 0, "sec")}</div>${PREFS.son ? volume("volEffets", "Effets") + volume("volAmbiance", "Ambiance") : ""}
   ${S.avantTest ? `<h3>Ville de test</h3><p class="note">${S.aZero ? "Ta cité est repartie de zéro." : "Tout est au maximum."} Ta partie normale est gardée de côté, figée.</p><div class="rang">${btn("remplir", "Remplir ressources, or et faveur")}${btn("donnerVillages", "Prendre les villages de l'île")}${btn("pirates", "Faire venir les pirates")}${btn("recit", "Rejouer « La cité volée »")}${btn("zero", form.zero === courante ? `Confirmer : remettre ${ech(cite().nom)} à zéro` : "Remettre la cité à zéro", 0, form.zero === courante ? "" : "sec")}${btn("finTest", "Revenir à ma partie", 0, "sec")}</div>${form.zero === courante ? `<p class="note">Bâtiments, ressources, troupes, recherches, quêtes, savoir, or et faveur reviennent au début. Ta partie normale ne change pas.</p>` : ""}` : `<h3>Ville de test</h3><p class="note">Ouvre une ville où tout est au maximum. Ta partie est gardée de côté.</p><div class="rang">${btn("test", "Ouvrir la ville de test", 0, "sec")}</div>
   <h3>Nouvelle partie</h3><p class="note">Efface la partie en cours. La difficulté règle la vitesse de développement et l'agressivité des rivaux.</p><div class="rang">${Object.entries(D.reglages.difficultes).map(([k, d]) => btn("neuf:" + k, form.neuf === k ? "Confirmer : tout effacer" : d.nom, 0, form.neuf === k ? "" : "sec")).join("")}</div>`}`;
 const PAGES = { // titre, contenu, largeur
   travaux: ["Vue d'ensemble", () => onglets("travaux") + vueTravaux(), 780], armee: ["Vue d'ensemble", () => onglets("armee") + vueArmee(), 780], rapports: ["Rapports", () => vueRapports(), 640],
   messages: ["Messages", pageMessages, 560], rang: ["Classement", pageRang, 460], profil: ["Profil", pageProfil, 440], quete: ["Quêtes", pageQuete, 800], recit: [() => RECIT.nom, pageRecit, 560], or: ["Acheter de l'or", pageOr, 480], conseillers: ["Conseillers", pageConseillers, 480], villages: ["Villages de paysans", pageVillages, 540],
   centre: ["Île centrale", () => `<p>C'est ici que se jouera l'événement de fin du monde.</p><p class="note">Ses règles ne sont pas encore écrites : l'île est en place, rien ne s'y passe pour l'instant.</p>`, 400],
-  pirates: ["Pirates", pagePirates, 500], mouvements: ["Mouvements", x => pageMouvements(x), 500], notes: ["Bloc-notes", () => `<textarea id="notes" aria-label="Tes notes" placeholder="Écris ce que tu veux retenir.">${ech(S.notes || "")}</textarea>`, 420], reglages: ["Réglages", pageReglages, 460], aide: ["Aide", pageAide, 460], bientot: [x => BIENTOT[x][0], pageBientot, 400],
+  pirates: ["Pirates", pagePirates, 500], mouvements: ["Mouvements", x => pageMouvements(x), 500], notes: ["Bloc-notes", () => `<textarea id="notes" aria-label="Tes notes" placeholder="Écris ce que tu veux retenir.">${ech(S.notes || "")}</textarea>`, 420], reglages: ["Réglages", pageReglages, 460], sons: ["Écouter les sons", pageSons, 520], aide: ["Aide", pageAide, 460], bientot: [x => BIENTOT[x][0], pageBientot, 400],
 };
 
 // ---------- Vues ----------
@@ -411,7 +432,7 @@ function rendre() {
   const Q = S.pirates, menaces = raidsPirates().length; poser("#h-pirates", vue === "carte" || Q.cites.length || menaces ? `<button class="${menaces ? "alerte" : ""}" data-act="page:pirates"><img src="${Scene.url("carte/drapeau_pirate.webp")}" alt=""><span>${menaces ? `Raid pirate dans ${minuterie(0, Math.min(...raidsPirates().map(b => b.arr)))}` : Q.cites.length ? `Cités pirates : ${minuterie(0, Q.cites[0].fin)}` : "Pirates"}</span></button>` : "");
   $("#pause").hidden = !pause; temps(); mobiles();
   if (Date.now() > avisFin && $("#avis").textContent) $("#avis").textContent = "";
-  const id = S.messages?.[0]?.id; if (dernierMessage !== undefined && id !== dernierMessage) sonner([523, 659, 784]); dernierMessage = id;
+  sonnerEvenements(); Sons.decor({ carte: vue === "carte", nuit: M.estNuit(S.t), chantier: vue === "cite" && cite().file.length > 0 });
 }
 function ouvrir(o) { ouvert = o; liste = ""; for (const k in form) if (/^(a|e|v|of|dv|tr)-/.test(k)) delete form[k]; $("#panneau").scrollTop = 0; $("#panneau")._h = null; }
 function allerA(x, y) { vue = "carte"; delete form["co-x"]; delete form["co-y"]; Scene.montrer("carte"); poser("#vue", vueCarte()); Scene.allerA((x - 400) * UNITE_CARTE, (y - 400) * UNITE_CARTE, .9); liste = ""; }
@@ -426,10 +447,10 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   voisine: d => { const L = S.cites.filter(c => c.joueur), i = L.indexOf(cite()); courante = L[(i + +d + L.length) % L.length].id; if (vue === "carte") Scene.viser(cite()); },
   signet: () => { const p = ici(), L = S.signets ||= []; if (L.some(q => q.x === p.x && q.y === p.y)) return "Ce lieu est déjà enregistré"; const pres = [...S.cites, ...S.villages].map(l => [l, Math.hypot(Scene.place(l).x / UNITE_CARTE + 400 - p.x, Scene.place(l).y / UNITE_CARTE + 400 - p.y)]).sort((a, b) => a[1] - b[1])[0]; L.push({ ...p, nom: pres[1] < 8 ? pres[0].nom : "Lieu " + (L.length + 1) }); avis("Lieu enregistré"); },
   oublier: i => { S.signets.splice(+i, 1); }, allera: (x, y) => allerA(+x, +y), aller: () => { const p = ici(), x = form["co-x"] ? num("co-x") : p.x, y = form["co-y"] ? num("co-y") : p.y; const [X, Y] = CARTE.taille.map(v => 400 + Math.floor(v / UNITE_CARTE)); if (x < 400 || x > X || y < 400 || y > Y) return `Coordonnées hors de la carte (400 à ${X}, 400 à ${Y})`; allerA(x, y); },
-  pref: k => { PREFS[k] = !PREFS[k]; garderPrefs(); }, taille: v => { PREFS.echelle = +v; posFen = null; garderPrefs(); },
+  ecouter: k => { Sons.jouer(k); }, pref: k => { PREFS[k] = !PREFS[k]; garderPrefs(); }, taille: v => { PREFS.echelle = +v; posFen = null; garderPrefs(); },
   activer: () => { const r = M.activerAdmin(S); if (r) { ouvrir({ page: "or" }); return r; } avis("L'administrateur est à ton service"); }, achatOr: n => M.acheterOr(S, cite(), +n),
   compte: m => ecran(m), deconnexion: () => { deconnecter(); },
-  quitter: () => { pause = true; sauver(true); }, reprendre: () => { pause = false; avant = performance.now(); },
+  quitter: () => { pause = true; Sons.regler({ ambiance: 0 }); sauver(true); }, reprendre: () => { pause = false; reglerSons(); avant = performance.now(); },
   marteau: () => { const o = vue === "cite" && chantiers; if (vue !== "cite") ACTIONS.vue("cite"); chantiers = !o; if (chantiers) ouvert = null; }, // un clic ouvre, un clic ferme
   troupe: u => { const l = U[u].lieu; if (l) form["sel-" + l] = u; ouvrir({ bat: l || "ferme" }); }, annulerForme: i => M.annulerFormation(S, cite(), +i),
   ouvrir: b => ouvrir({ bat: b }), village: v => { const x = M.lieu(S, v); versVille(x); if (!x.conquis || !villesDe(x).length) return ouvrir({ village: v }); ouvert = null; cercle = cercle === v ? null : v; if (cercle) degager(x); },
@@ -439,7 +460,7 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   choisir: (k, v) => { form[k] = v; if (k === "sel-dieu") delete form["conf-dieu"]; if (k === "sel-tech") delete form["conf-tech"]; }, negociant: () => { const r = M.activerNegociant(S); if (r) { ouvrir({ page: "or" }); return r; } avis("Le négociant est à ton service"); },
   remise: b => { const r = M.construire(S, cite(), b, true); if (r === "Pas assez d'or") ouvrir({ page: "or" }); return r; },
   vitesse: v => { S.vitesse = +v; }, zoom: k => Scene.zoomer(+k), viser: () => { if (vue === "carte") Scene.viser(cite()); else Scene.recentrer(); },
-  saut: () => { const n = S.rapports.length && S.rapports[0].id, att = S.alerte; if (!M.avancer(S, 12 * 3600, true)) avis("Rien de nouveau en 12 heures"); else if (S.alerte !== att) avis(texteAlerte()); else if (S.rapports[0]?.id !== n) avis("Nouveau rapport"); else if (S.messages[0]?.t === S.t && S.messages[0].genre === "pirates") avis(S.messages[0].texte); },
+  saut: () => { const n = S.rapports.length && S.rapports[0].id, att = S.alerte; if (!M.avancer(S, 12 * 3600, true)) avis("Rien de nouveau en 12 heures"); else if (S.alerte !== att) { avis(texteAlerte()); sonnerAlerte(); } else if (S.rapports[0]?.id !== n) avis("Nouveau rapport"); else if (S.messages[0]?.t === S.t && S.messages[0].genre === "pirates") avis(S.messages[0].texte); },
   construire: b => M.construire(S, cite(), b), annuler: i => M.annulerConstruction(S, cite(), +i),
   recruter: u => { const r = M.recruter(S, cite(), u, num("r-" + u)); if (!r) delete form["r-" + u]; return r; },
   etudier: t => M.etudier(S, cite(), t), reinit: t => { form["sel-tech"] = t; if (form["conf-tech"] !== t) { form["conf-tech"] = t; return; } delete form["conf-tech"]; const r = M.oublier(cite(), t); if (r) return r; avis(`${D.recherches[t].nom} : points de recherche rendus`); }, milice: () => M.leverMilice(S, cite()),
@@ -449,13 +470,13 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   convoi: x => { if (x === undefined) x = form["mc-vers"]; const r = M.ravitailler(S, cite(), x, { b: num("v-b"), p: num("v-p"), a: num("v-a") }); if (!r) { for (const k of M.RES) delete form["v-" + k]; avis("Le convoi est parti"); } return r; },
   temple: o => { form["o-temple"] = o; delete form["conf-dieu"]; if (ouvert?.bat !== "temple") ouvrir({ bat: "temple" }); },
   venerer: d => { const c = cite(); if (c.dieu && c.dieu !== d && form["conf-dieu"] !== d) { form["conf-dieu"] = d; return; } delete form["conf-dieu"]; const r = M.choisirDieu(S, c, d); if (r) return r;
-    if (S.avantTest && !S.aZero) { S.faveur[d] = D.reglages.faveur.max; if (d === "ares") S.fureur = D.reglages.fureurMax; } sonner([392, 523, 659, 784]); avis(`${c.nom} se place sous la protection ${de(D.dieux[d])}`); },
-  lancer: (s, g, ref) => { const n = S.rapports[0]?.id, r = M.lancerSort(S, cite(), s, g, ref); if (r) return r; sonner([880, 1175, 1568]); const q = S.rapports[0]; if (q && q.id !== n) { q.lu = true; if (q.genre === "espion") { ouvrir({ page: "rapports" }); rapportOuvert = q.id; } else return `${D.sorts[s].nom} : ${q.texte}`; } avis(`${D.sorts[s].nom} : le sort est lancé`); },
+    if (S.avantTest && !S.aZero) { S.faveur[d] = D.reglages.faveur.max; if (d === "ares") S.fureur = D.reglages.fureurMax; } Sons.jouer("priere"); avis(`${c.nom} se place sous la protection ${de(D.dieux[d])}`); },
+  lancer: (s, g, ref) => { const n = S.rapports[0]?.id, r = M.lancerSort(S, cite(), s, g, ref); if (r) return r; { const d = D.sorts[s].dieu; Sons.jouer(Sons.RECETTES["sort_" + d] ? "sort_" + d : "sort"); } const q = S.rapports[0]; if (q && q.id !== n) { q.lu = true; if (q.genre === "espion") { ouvrir({ page: "rapports" }); rapportOuvert = q.id; } else return `${D.sorts[s].nom} : ${q.texte}`; } avis(`${D.sorts[s].nom} : le sort est lancé`); },
   sortAttaque: s => { const L = form["a-sorts"] || []; form["a-sorts"] = L.includes(s) ? L.filter(x => x !== s) : [...L, s]; },
   envoyer: (x, g) => { const L = g === "attaque" ? form["a-sorts"] || [] : []; if (prixSorts(L) > M.faveur(S, cite())) return "Faveur insuffisante pour ces sorts"; const r = M.envoyer(S, cite(), x, lire("a-"), g, g === "attaque" && !!form["a-percee"]); if (!r) { const id = S.compteur, rate = []; for (const s of L) { const q = M.lancerSort(S, cite(), s, "attaque", id); if (q) rate.push(`${D.sorts[s].nom} : ${q.toLowerCase()}`); } ouvrir(null); avis("Les troupes sont en route" + (rate.length ? `, mais sans un sort. ${rate.join(". ")}` : "")); } return r; },
   fonder: t => { const r = M.envoyer(S, cite(), t, { colon: 1 }, "fondation"); if (!r) { ouvrir(null); avis("Les colons ont levé l'ancre"); } return r; },
   offrande: () => { const r = M.ravitailler(S, cite(), "m0", { b: num("v-b"), p: num("v-p"), a: num("v-a") }); if (!r) { for (const k of M.RES) delete form["v-" + k]; avis("L'offrande est en route vers l'autel"); } return r; },
-  offrirFaveur: () => { const n = num("of-n"), r = M.offrirFaveur(S, cite(), n); if (!r) { delete form["of-n"]; sonner([523, 784, 1047]); avis(`${nb(n)} de faveur offerte aux dieux`); } return r; },
+  offrirFaveur: () => { const n = num("of-n"), r = M.offrirFaveur(S, cite(), n); if (!r) { delete form["of-n"]; Sons.jouer("priere"); avis(`${nb(n)} de faveur offerte aux dieux`); } return r; },
   quitterHades: () => { const r = M.quitterHades(S, cite()); if (!r) avis("Tes troupes rentrent"); return r; },
   voirterre: i => Scene.allerIle(+i),
   voirile: r => { ACTIONS.vue("carte"); Scene.montrer("carte"); const p = Scene.place(M.lieu(S, r)); Scene.allerA(p.x, p.y, .9); },
@@ -464,18 +485,18 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   pirates: () => { const r = M.appelerPirates(S, cite()); if (r) return r; ouvrir({ page: "pirates" }); },
   essayer: r => { const x = M.lieu(S, r); if (!x) return "Ces pirates ont disparu"; ACTIONS.vider(); for (const [u, n] of compte(x.unites)) form["sm-d-" + u] = n; form["sm-mur"] = x.mur || 0; const t = F.inserer("mer"); if (r[0] === "b") for (const u in U) if (!M.abordable(u)) delete form["sm-a-" + u]; ouvrir({ bat: "agora" }); return t; },
   max: (id, n) => { form[id] = n; }, pas: (id, d, max) => { form[id] = String(Math.max(0, Math.min(+max, num(id) + +d))); }, rappeler: i => M.rappeler(S, +i),
-  tribut: (v, i, p) => { const c = cite(), x = M.lieu(S, v), g = M.offreTribut(c, x, +i, !!p).gain, plein = M.RES.some(r => c.res[r] + g > M.capaciteDe(c)), r = M.tribut(S, c, x, +i, !!p); if (r) return r; sonner(p ? [220, 175] : [523, 659]); avis(`${x.nom} : +${nb(g)} de chaque ressource${plein ? ". L'entrepôt est plein, le surplus est perdu" : ""}`); },
-  unitesV: (v, k) => { const x = M.lieu(S, v), o = M.offreUnites(x, +k), r = M.demanderUnites(S, cite(), x, +k); if (r) return r; sonner([392, 523]); avis(`${o.n} ${plur(o.u, o.n)} ${o.n > 1 ? "rejoignent" : "rejoint"} ${cite().nom}`); },
-  developper: v => { const x = M.lieu(S, v), n = x.niv, r = M.developper(S, cite(), x, Object.fromEntries(M.RES.map(k => [k, num("dv-" + k)]))); if (r) return r; for (const k of M.RES) delete form["dv-" + k]; if (x.niv > n) { sonner([523, 659, 784]); avis(`${x.nom} atteint le niveau ${x.niv}`); } else avis("Ressources envoyées au village"); },
+  tribut: (v, i, p) => { const c = cite(), x = M.lieu(S, v), g = M.offreTribut(c, x, +i, !!p).gain, plein = M.RES.some(r => c.res[r] + g > M.capaciteDe(c)), r = M.tribut(S, c, x, +i, !!p); if (r) return r; Sons.jouer(p ? "pillage" : "recolte"); avis(`${x.nom} : +${nb(g)} de chaque ressource${plein ? ". L'entrepôt est plein, le surplus est perdu" : ""}`); },
+  unitesV: (v, k) => { const x = M.lieu(S, v), o = M.offreUnites(x, +k), r = M.demanderUnites(S, cite(), x, +k); if (r) return r; Sons.jouer("renfort"); avis(`${o.n} ${plur(o.u, o.n)} ${o.n > 1 ? "rejoignent" : "rejoint"} ${cite().nom}`); },
+  developper: v => { const x = M.lieu(S, v), n = x.niv, r = M.developper(S, cite(), x, Object.fromEntries(M.RES.map(k => [k, num("dv-" + k)]))); if (r) return r; for (const k of M.RES) delete form["dv-" + k]; if (x.niv > n) { Sons.jouer("niveau"); avis(`${x.nom} atteint le niveau ${x.niv}`); } else avis("Ressources envoyées au village"); },
   troquer: v => { const r = M.troquer(S, cite(), M.lieu(S, v), num("tr-n")); if (r) return r; delete form["tr-n"]; avis("Les marchands sont en route"); }, donnerVillages: () => { const r = M.donnerVillages(S, cite()); if (r) return r; avis("Les villages de l'île sont à toi"); },
-  suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; sonner([523, 659, 784, 1047]); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
+  suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; Sons.jouer("quete"); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
   etapeRecit: () => { // mène au bon endroit, tout préparé
     const e = M.etatRecit(S); if (!e) return "Le récit est terminé"; const k = e.etape.cle;
     if (k === "rebatir") return ACTIONS.diriger(e.cite.id); courante = e.base.id; if (k === "troupe") { vue = "cite"; form["sel-caserne"] = "epeiste"; return ouvrir({ bat: "caserne" }); }
     vue = "carte"; Scene.montrer("carte"); const p = Scene.place(e.cite), large = innerWidth >= 900; Scene.allerA(p.x - (large ? 390 * echelle() / .9 : 0), p.y + (large ? 0 : 260), .9); ouvrir({ cite: e.cite.id }); /* la cité reste visible à côté de sa fenêtre */ if (k === "nouvelle") { S.recit.vu = true; return; }
     for (const [u, n] of compte(e.base.unites)) if (!U[u].mer && u !== "milice") form["a-" + u] = n; if (k === "conquete") form["a-colon"] = 1; },
   recit: () => { const r = M.relancerRecit(S); if (r) return r; ouvert = null; },
-  recevoir: w => { const r = M.encaisserQuete(S, cite(), w); if (r) return r; sonner([523, 659, 784, 1047]); avis("Quête accomplie : +1 point de savoir"); }, diriger: c => { courante = +c; vue = "cite"; ouvert = null; liste = ""; },
+  recevoir: w => { const r = M.encaisserQuete(S, cite(), w); if (r) return r; Sons.jouer("quete"); avis("Quête accomplie : +1 point de savoir"); }, diriger: c => { courante = +c; vue = "cite"; ouvert = null; liste = ""; },
   rapport: i => { rapportOuvert = rapportOuvert === +i ? null : +i; const r = S.rapports.find(x => x.id === +i); if (r) r.lu = true; },
   simuler: i => { const r = S.rapports.find(x => x.id === +i), c = cite(); ACTIONS.vider(); for (const [u, n] of compte(r.vu.unites)) form[(r.assaut ? "sm-a-" : "sm-d-") + u] = n; if (r.assaut) { const t = F.inserer("defense"); ouvrir({ bat: "agora" }); return t; } form["sm-mur"] = r.ref === "m1" ? D.reglages.concours.hades.mur : r.vu.niv?.muraille || 0; const t = F.inserer(M.lieu(S, r.ref).ile === c.ile ? "terre" : "mer"); ouvrir({ bat: "agora" }); return t; },
   simulation: () => { $("#avis").textContent = ""; F.simuler(); S.stats.simulations = (S.stats.simulations || 0) + 1; }, inserer: () => F.inserer(form["sm-inserer"] || "terre"), vider: () => { for (const k in form) if (/^sm-/.test(k)) delete form[k]; },
@@ -487,13 +508,15 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   neuf: d => { if (form.neuf !== d) { form.neuf = d; return; } form = {}; reduites = []; S = M.nouvelle(d); S.testVu = true; courante = 0; vue = "cite"; ouvert = null; sauver(true); },
 };
 function agir(e) {
-  const b = e.target.closest?.("[data-act]"); if (!b) { if ((liste || cercle) && !e.target.closest?.(".liste")) { liste = ""; if (!e.target.closest?.("#ihm")) cercle = null; rendre(); } return; } if (b.disabled) return; if (!b.closest("#vue")) sonner([420], .02); $("#bulle").hidden = true;
-  pointeur = false; const [a, ...p] = b.dataset.act.split(":"); if (a !== "liste" && a !== "oublier") liste = ""; if (!["village", "vitesse", "zoom", "pref"].includes(a)) cercle = null; const r = ACTIONS[a](...p); if (typeof r === "string") avis(r);
+  const b = e.target.closest?.("[data-act]"); if (!b) { if ((liste || cercle) && !e.target.closest?.(".liste")) { liste = ""; if (!e.target.closest?.("#ihm")) cercle = null; rendre(); } return; } if (b.disabled) return; $("#bulle").hidden = true;
+  pointeur = false; const [a, ...p] = b.dataset.act.split(":"); if (a !== "liste" && a !== "oublier") liste = ""; if (!["village", "vitesse", "zoom", "pref"].includes(a)) cercle = null; const deja = Sons.joues, avant = ouvert, r = ACTIONS[a](...p); if (typeof r === "string") avis(r); sonnerAction(a, p, r, deja, avant);
   modif++; rendre(); sauver();
 }
 document.addEventListener("click", agir);
-document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest?.("g[data-act]")) { e.preventDefault(); agir(e); } if (e.key === "Escape" && (ouvert || chantiers || cercle)) { if (cercle) cercle = null; else if (ouvert) ACTIONS.fermer(); else chantiers = false; rendre(); } if (e.key === "Enter" && /^sm-/.test(e.target.id) && e.target.tagName === "INPUT") { ACTIONS.simulation(); rendre(); } if (e.key === "Enter" && /^co-/.test(e.target.id)) { const r = ACTIONS.aller(); if (r) avis(r); e.target.blur(); rendre(); } });
-document.addEventListener("input", e => { if (!e.target.id) return; if (e.target.id === "notes") { S.notes = e.target.value; $("#panneau")._h = PAGES.notes[1](); return; } if (e.target.id.startsWith("g-")) { form[e.target.id.slice(2)] = e.target.value; vif(); if (pointeur) return; } else form[e.target.id] = e.target.value; rendre(); });
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest?.("g[data-act]")) { e.preventDefault(); agir(e); } if (e.key === "Escape" && (ouvert || chantiers || cercle)) { if (cercle) cercle = null; else if (ouvert) ACTIONS.fermer(); else chantiers = false; Sons.jouer("fermer"); rendre(); } if (e.key === "Enter" && /^sm-/.test(e.target.id) && e.target.tagName === "INPUT") { ACTIONS.simulation(); Sons.jouer("bataille"); rendre(); } if (e.key === "Enter" && /^co-/.test(e.target.id)) { const r = ACTIONS.aller(); if (r) avis(r); Sons.jouer(r ? "refus" : "voyage"); e.target.blur(); rendre(); } });
+let cranVu = 0;
+function cranCurseur(e) { if (Date.now() - cranVu < 55) return; cranVu = Date.now(); const m = +e.min, M2 = +e.max; Sons.jouer("cran", { haut: .85 + .5 * (e.value - m) / (M2 - m || 1) }); } // monte avec le curseur
+document.addEventListener("input", e => { if (!e.target.id) return; if (/^vol/.test(e.target.id)) { PREFS[e.target.id] = +e.target.value; e.target.style.setProperty("--p", e.target.value + "%"); garderPrefs(); if (e.target.id === "volEffets") cranCurseur(e.target); return; } if (e.target.type === "range") cranCurseur(e.target); if (e.target.id === "notes") { S.notes = e.target.value; $("#panneau")._h = PAGES.notes[1](); return; } if (e.target.id.startsWith("g-")) { form[e.target.id.slice(2)] = e.target.value; vif(); if (pointeur) return; } else form[e.target.id] = e.target.value; rendre(); });
 document.addEventListener("pointerdown", e => { pointeur = e.target; }); for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, () => setTimeout(() => { pointeur = false; }, 0));
 
 // ---------- Sauvegarde : navigateur d'abord, puis compte du joueur ----------
@@ -594,7 +617,7 @@ async function validerCompte(f) {
   mode = ""; synchroniser(true);
 }
 $("#compte").addEventListener("submit", e => { e.preventDefault(); validerCompte(e.target); });
-$("#compte").addEventListener("click", e => { const b = e.target.closest("[data-compte]"); if (b) COMPTE[b.dataset.compte](); });
+$("#compte").addEventListener("click", e => { const b = e.target.closest("[data-compte]"); if (b) Sons.jouer("clic"); if (b) COMPTE[b.dataset.compte](); });
 $("#compte").addEventListener("change", e => { if (e.target.name === "voir") for (const i of e.target.form.querySelectorAll("[autocomplete$=password]")) i.type = e.target.checked ? "text" : "password"; });
 
 const valide = p => p && p.v === 1 && Array.isArray(p.cites) && p.cites.length >= 9 && p.cites.some(c => c.joueur);
@@ -610,7 +633,7 @@ async function brancherNuage(local) {
 let avant = 0;
 function boucle(t) {
   if (bloque) { avant = t; return; }
-  const dt = Math.min(1, (t - avant) / 1000); avant = t; if (S.vitesse && !pause) { const al = S.alerte; M.avancer(S, dt * S.vitesse); if (S.alerte !== al) avis(texteAlerte()); }
+  const dt = Math.min(1, (t - avant) / 1000); avant = t; if (S.vitesse && !pause) { const al = S.alerte; M.avancer(S, dt * S.vitesse); if (S.alerte !== al) { avis(texteAlerte()); sonnerAlerte(); } }
   mobiles();
 }
 function demarrer(d) {

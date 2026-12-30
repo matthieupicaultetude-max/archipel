@@ -148,3 +148,5 @@ body{font-family:var(--texte)}
 .fumee circle{fill:#3a3530;opacity:0;animation:fumee 3.3s linear infinite}@keyframes fumee{0%{opacity:0;transform:none}20%{opacity:.6}100%{opacity:0;transform:translate(16px,-66px)}}
 @media(prefers-reduced-motion:reduce){.vise,.fumee circle{animation:none}.fumee circle{opacity:.4}}
 .choix.absente{opacity:.5}.choix.absente div{pointer-events:none}
+.volume{display:flex;align-items:center;gap:12px;margin:8px 0}.volume span{width:74px;flex:none}.volume input{flex:1;min-width:0}
+.sons{flex-wrap:wrap}
