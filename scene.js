@@ -120,6 +120,7 @@ const Scene = (() => {
   const zoom = () => CAM.carte.z || CAM.carte.depart;
   const cadrerCarte = z => { CAM.carte.z = z; if (vue === "carte") camera(); };
   const recentrer = () => { Object.assign(CAM.cite, { x: V.centre[0], y: V.centre[1], z: 0 }); if (vue === "cite") camera(); };
+  const viserBat = b => { [CAM.cite.x, CAM.cite.y] = V.batiments[b]; if (vue === "cite") camera(); };
   const centre = () => ({ x: CAM.carte.x, y: CAM.carte.y });
   const allerA = (x, y, z) => { CAM.carte.x = x; CAM.carte.y = y; if (z) CAM.carte.z = z; if (vue === "carte") camera(); };
   function degager(l, [g, h, d, b]) { // déplace la carte juste assez pour que ce lieu tombe dans la zone libre de l'écran (bords en pixels)
@@ -144,5 +145,5 @@ const Scene = (() => {
   const ICONES = { b: "bois", p: "pierre", a: "argent", pop: "population", temps: "temps" };
   const icone = i => ICONES[i] ? `<img class="ic" src="${url(`icones/${ICONES[i]}.webp`)}" alt="" draggable="false">` : Dessins.icone(i);
   const vignette = b => `<img class="vignette" src="${url(`icones/bat_${b}.webp`)}" alt="" width="40" height="40" draggable="false">`;
-  return { url, zoom, degager, cadrerCarte, recentrer, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
+  return { url, zoom, degager, cadrerCarte, recentrer, viserBat, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
 })();

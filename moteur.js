@@ -34,9 +34,10 @@ const Moteur = (D => {
   const negociantActif = S => (S.negociantFin || 0) > S.t;
   const bonusIle = c => D.iles[c.ile].bonus || {}; // îles des divinités
   const coutUnite = (S, c, u) => (u === "colon" ? Array(3).fill(exigeColon(S, c).prix) : U[u].cout).map(v => Math.round(v * (bonusIle(c).prix || 1) * (!U[u].dieu && sait(c, U[u].mer ? "maths" : "conscription") ? E.prixUnite : 1)));
+  const elan = (S, c) => c.joueur && (S.elanFin || 0) > S.t; // récompense du tutoriel
   const production = (S, c, r) => prodNiveau(c.niv[SOURCES[r]]) * Math.max(0, 1 + (c.sorts || []).reduce((t, x) => t + (D.sorts[x.id].ville?.production || 0), 0))
-    * (1 + (bonusIle(c).production || 0)) * (c.miliceFin ? R.milice.malusProduction : 1) * (c.joueur ? (negociantActif(S) ? 1 + R.negociant.bonus : 1) : R.difficultes[S.difficulte].rythme);
-  const tempsUnite = (S, c, u) => Math.max(20, Math.round(60 * U[u].min / R.vitesseMonde * partNiveau(D.partFormation, c.niv[U[u].lieu]) * (!U[u].dieu && sait(c, U[u].mer ? "chantier" : "instructeur") ? E.formation : 1) * effetVille(c, U[u].lieu) * (bonusIle(c).formation || 1)));
+    * (1 + (bonusIle(c).production || 0)) * (c.miliceFin ? R.milice.malusProduction : 1) * (c.joueur ? 1 + (negociantActif(S) ? R.negociant.bonus : 0) + (elan(S, c) ? D.tutoriel.bonus.production : 0) : R.difficultes[S.difficulte].rythme);
+  const tempsUnite = (S, c, u) => Math.max(20, Math.round(60 * U[u].min / R.vitesseMonde * partNiveau(D.partFormation, c.niv[U[u].lieu]) * (!U[u].dieu && sait(c, U[u].mer ? "chantier" : "instructeur") ? E.formation : 1) * effetVille(c, U[u].lieu) * (bonusIle(c).formation || 1) / (elan(S, c) ? 1 + D.tutoriel.bonus.formation : 1)));
   // Navire de colons : plus un maître a de villes, plus le suivant est exigeant. Les navires déjà prêts, en chantier ou en mer comptent ; celui offert par Poséidon, non.
   function rangVille(S, c) { // numéro de la ville que le prochain navire donnera : 2 pour la deuxième
     const k = maitre(c), L = S.cites.filter(x => maitre(x) === k), ids = new Set(L.map(x => x.id));
@@ -591,7 +592,7 @@ const Moteur = (D => {
     us = Object.fromEntries(Object.entries(us).filter(([, n]) => n > 0));
     if (!Object.keys(us).length) return;
     const de = S.cites[m.de];
-    S.trajets.push({ id: ++S.compteur, genre: "retour", de: m.de, vers: m.vers, unites: us, butin, dep: S.t, arr: S.t + dureeTrajet(de, but(S, m), us), ...(m.point ? { point: m.point } : {}) });
+    S.trajets.push({ id: ++S.compteur, genre: "retour", de: m.de, vers: m.vers, unites: us, butin, dep: S.t, arr: S.t + (marcheTuto(S, de, m.vers) ? Math.min(TUTO.trajet, dureeTrajet(de, but(S, m), us)) : dureeTrajet(de, but(S, m), us)), ...(m.point ? { point: m.point } : {}) });
   }
   function ajouter(c, us) { for (const u in us) c.unites[u] = (c.unites[u] || 0) + us[u]; }
   function deposer(c, res) { if (res) for (const r of RES) c.res[r] = Math.max(c.res[r], Math.min(capaciteDe(c), c.res[r] + (res[r] || 0))); }
@@ -634,7 +635,7 @@ const Moteur = (D => {
     const r = combattre({ att: { unites: m.unites, tech: de.tech, percee: m.percee, bonus: bo.att }, def: { unites: avant, tech: cible.tech || [], bonus: bo.def }, rempart: mur, chance, nuit, parMer });
     for (const s of sortsAtt) if (D.sorts[s].rendu) donnerFureur(S, de, D.sorts[s].rendu * (somme(m.unites, u => u.pop) - somme(r.att, u => u.pop)));
     let butin = null, cap = 0, conquete = false, grele = null, vol = 0;
-    if (village) { cible.garde = r.def; if (r.gagne) { Object.assign(cible, neufVillage(S.t), { conquis: true }); conquete = true; } }
+    if (village) { cible.garde = r.def; if (r.gagne) { Object.assign(cible, neufVillage(S.t), { conquis: true }); conquete = true; } else if (de.joueur) reversTuto(S, de, m, r.att); }
     else {
       cible.unites = r.def; cible.niv.muraille = r.rempart;
       if (cible.miliceFin && !cible.unites.milice) cible.unites.milice = 0;
@@ -845,7 +846,7 @@ const Moteur = (D => {
 
   // Une flotte vise l'endroit où elle croisera le bateau ; s'il jette l'ancre avant, elle l'y trouve
   function rejoindre(S, c, ref, us) {
-    const l = lieu(S, ref); if (!enMer(ref)) return { d: dureeTrajet(c, l, us) }; const point = p => ({ ile: "mer", nom: l.nom, x: p.x, y: p.y });
+    const l = lieu(S, ref); if (!enMer(ref)) { const d = dureeTrajet(c, l, us); return { d: marcheTuto(S, c, ref) ? Math.min(d, TUTO.trajet) : d }; } const point = p => ({ ile: "mer", nom: l.nom, x: p.x, y: p.y });
     if (ref[0] === "b" && l.enRoute) for (let d = 60, k = Math.max(60, (l.arr - S.t) / 240); S.t + d < l.arr; d += k) { const p = point(positionPirate(l, S.t + d)); if (dureeTrajet(c, p, us) <= d) return { d: Math.round(d), point: p }; }
     const p = point(ref[0] === "b" ? l.route[l.route.length - 1] : l); return { d: Math.max(dureeTrajet(c, p, us), ref[0] === "b" && l.enRoute ? l.arr - S.t : 0), point: p };
   }
@@ -974,29 +975,39 @@ const Moteur = (D => {
   const recuVillage = (S, v) => v.recuJ === jour(S.t) ? v.recu : 0; // ressources données depuis minuit
   const vexer = (S, v, n) => { v.humeur = humeur(S, v) - n; v.humeurT = S.t; };
   function offreTribut(c, v, i, pillage = false) { // ce que rapporte une demande, de chaque ressource, le repos du village en secondes et l'humeur perdue
+    if (i === COURTE) { const o = TUTO.demande; return { gain: o.gain, repos: o.sec, humeur: 0 }; }
     const o = D.tributs[i], l = sait(c, "loyaute");
     const g = Math.round(o.gain * V.parNiveau[v.niv - 1] * (1 + bonusTribut(c) + (sait(c, "diplomatie") ? E.diplomatie : 0)) * (l ? 1 + E.loyaute.gain : 1));
     return { gain: pillage ? g * V.pillage : g, repos: o.min * 60 * (l ? E.loyaute.delai : 1), humeur: pillage ? o.humeur : 0 };
   }
   const refusVillage = (S, c, v) => !v.conquis || v.ile !== c.ile ? "Village hors de portée" : v.pret > S.t ? "Le village prépare encore la prochaine demande" : null;
   function refusTribut(S, c, v, i, pillage = false) {
-    const o = D.tributs[i]; if (!o) return "Demande inconnue"; if (o.tech && !sait(c, o.tech)) return "À étudier : " + T[o.tech].nom;
+    const e = etapeTuto(S, v); if (i === COURTE && e !== "demande") return "Cette demande ne sert que pendant le tutoriel"; if (e === "demande" && i !== COURTE) return "Commence par la demande de 10 secondes"; if (e === "pillage" && !pillage) return "Essaie d'abord un pillage";
+    const o = i === COURTE ? TUTO.demande : D.tributs[i]; if (!o) return "Demande inconnue"; if (o.tech && !sait(c, o.tech)) return "À étudier : " + T[o.tech].nom;
     return refusVillage(S, c, v) || (recuVillage(S, v) >= V.parJour ? "Le village a tout donné pour aujourd'hui" : pillage && humeur(S, v) < o.humeur ? "Humeur trop basse : laisse le village se calmer" : null);
   }
   function tribut(S, c, v, i, pillage = false) { // demande ou pillage : les ressources arrivent tout de suite
     const r = refusTribut(S, c, v, i, pillage); if (r) return r;
     const { gain: g, repos, humeur: h } = offreTribut(c, v, i, pillage);
     deposer(c, { b: g, p: g, a: g }); v.recu = recuVillage(S, v) + 3 * g; v.recuJ = jour(S.t); if (h) vexer(S, v, h);
-    v.pret = S.t + repos; compter(S, c, "tributs"); return null;
+    v.pret = S.t + repos; compter(S, c, "tributs"); if (S.tuto?.v === v.id) { if (pillage) S.tuto.pille = true; else S.tuto.demande = true; }
+    if (h) soulever(S, v); return null;
+  }
+  // Révolte : le risque dépend de l'humeur qui reste après l'abus. perte : ce que l'abus va coûter, pour l'annoncer avant.
+  const risqueRevolte = (S, v, perte = 0) => etapeTuto(S, v) ? 0 : entre(Math.round((V.revolte.seuil - Math.floor(humeur(S, v) - perte)) * V.revolte.risque * 100) / 100, 0, 1);
+  function soulever(S, v) {
+    const p = risqueRevolte(S, v); if (!p || alea(S) >= p) return false;
+    Object.assign(v, neufVillage(S.t), { conquis: false, garde: Object.fromEntries(Object.entries(V.revolte.garde).map(([u, [a, b]]) => [u, a * v.niv + b * (v.niv - 1)]).filter(([, n]) => n > 0)) });
+    noter(S, "revolte", `${v.nom} se révolte ! Le village ne t'obéit plus : il faut le reconquérir.`); S.signal++; return true;
   }
   const offreUnites = (v, k) => { const o = V.unites[k]; return { u: o.u, n: o.nombre[v.niv - 1], repos: o.min * 60, humeur: o.humeur }; };
   function refusUnites(S, c, v, k) {
-    if (!V.unites[k]) return "Demande inconnue"; const o = offreUnites(v, k);
+    if (!V.unites[k]) return "Demande inconnue"; if (["demande", "pillage"].includes(etapeTuto(S, v))) return "Suis d'abord le tutoriel"; const o = offreUnites(v, k);
     return refusVillage(S, c, v) || (humeur(S, v) < o.humeur ? "Humeur trop basse : laisse le village se calmer" : popLibre(S, c) < o.n * U[o.u].pop ? "Pas assez de population : agrandis la ferme" : null);
   }
   function demanderUnites(S, c, v, k) { // des villageois rejoignent la cité, sans rien coûter que de l'humeur
     const r = refusUnites(S, c, v, k); if (r) return r;
-    const o = offreUnites(v, k); ajouter(c, { [o.u]: o.n }); vexer(S, v, o.humeur); v.pret = S.t + o.repos; return null;
+    const o = offreUnites(v, k); ajouter(c, { [o.u]: o.n }); vexer(S, v, o.humeur); v.pret = S.t + o.repos; soulever(S, v); return null;
   }
   const resteVillage = v => v.niv >= V.max ? 0 : V.niveaux[v.niv] - v.dev; // ressources qui manquent pour le niveau suivant
   function developper(S, c, v, res) {
@@ -1019,6 +1030,42 @@ const Moteur = (D => {
     S.trajets.push({ id: ++S.compteur, genre: "troc", de: c.id, vers: v.id, res: { [veut]: n }, recu: { [donne]: Math.floor(n * t) }, dep: S.t, arr: S.t + dureeConvoi(c, v) });
     v.taux = Math.max(V.echange.plancher, t - n / 100 * V.echange.baisse); v.tauxT = S.t; return null;
   }
+
+  // ---------- Tutoriel ----------
+  // S.tuto : { etape : numéro à partir de 1 ; v : premier village ; passe : mis de côté ; senat, demande, pille : ce qui est accompli ; revers : attaques perdues }, ou null quand il n'y en a pas (terminé, partie avancée, ville de test).
+  const TUTO = D.tutoriel, COURTE = "t", tutoActif = S => !!S.tuto && !S.tuto.passe;
+  const cleTuto = S => tutoActif(S) ? TUTO.etapes[S.tuto.etape - 1].cle : null;
+  const etapeTuto = (S, v) => S.tuto?.v === v.id ? cleTuto(S) : null; // étape en cours, si elle concerne ce village
+  const marcheTuto = (S, c, ref) => tutoActif(S) && c.joueur && ref === S.tuto.v; // le premier village est tout près
+  const numeroTuto = cle => 1 + TUTO.etapes.findIndex(e => e.cle === cle);
+  function commencerTuto(S, c = chezMoi(S)) { // le premier village de l'île redevient libre, presque sans défense
+    const v = S.villages.find(v => v.ile === c.ile); Object.assign(v, neufVillage(S.t), { conquis: false, garde: clone(TUTO.garde), niv: D.villages[+v.id.slice(1)].niv });
+    S.trajets = S.trajets.filter(m => m.vers !== v.id || !S.cites[m.de].joueur); S.tuto = { etape: 1, v: v.id }; S.elanFin = 0;
+  }
+  const soldatsTuto = (c, tous) => (c.unites.epeiste || 0) + (tous ? c.forme.reduce((n, f) => n + (f.u === "epeiste" ? f.reste : 0), 0) : 0);
+  function etatTuto(S) { // où en est l'étape en cours, ou null
+    if (!tutoActif(S)) return null; const Q = S.tuto, etape = TUTO.etapes[Q.etape - 1], c = chezMoi(S), v = lieu(S, Q.v), k = etape.cle, enRoute = S.trajets.find(m => m.vers === Q.v && m.genre === "attaque" && S.cites[m.de].joueur);
+    const suite = k !== "attaque" && v.conquis; // le joueur est allé plus vite que le guide
+    const fait = etape.bouton ? false : etape.bat ? (etape.lancer ? prochainNiveau(c, etape.bat) - 1 : c.niv[etape.bat]) >= etape.niv
+      : { senat: !!Q.senat, troupe: suite || soldatsTuto(c, true) >= TUTO.troupe, accelerer: suite || !c.forme.some(f => f.u === "epeiste"), attaque: v.conquis, demande: !!Q.demande, pillage: !!Q.pille, ameliorer: v.dev > 0 || v.niv > D.villages[+v.id.slice(1)].niv }[k];
+    return { etape, i: Q.etape, n: TUTO.etapes.length, c, v, fait, enRoute, revers: !!Q.revers };
+  }
+  function suivreTuto(S) { // passe à l'étape suivante ; la dernière donne le bonus
+    const e = etatTuto(S); if (!e) return "Le tutoriel est terminé"; if (!e.fait && !e.etape.bouton) return "Étape pas encore accomplie";
+    if (e.etape.gain) offrir(e.c, e.etape.gain); if (e.i < e.n) { S.tuto.etape++; return null; }
+    S.tuto = null; S.elanFin = S.t + TUTO.bonus.heures * 3600; noter(S, "tuto", `Tutoriel terminé : production et formation à +50 % pendant ${TUTO.bonus.heures} heures.`); return null;
+  }
+  function accelererTuto(S) { // gratuit : les épéistes en formation arrivent aussitôt
+    if (cleTuto(S) !== "accelerer") return "L'accélération gratuite ne sert que pendant le tutoriel"; const c = chezMoi(S);
+    for (const f of c.forme.filter(f => f.u === "epeiste")) { ajouter(c, { epeiste: f.reste }); c.forme.splice(c.forme.indexOf(f), 1); }
+    const s = c.forme.find(f => U[f.u].lieu === "caserne"); if (s && s.proch === null) s.proch = S.t + s.chaque; return null;
+  }
+  function reversTuto(S, c, m, reste) { // attaque perdue : les pertes sont rendues en ressources, et la troupe se reforme
+    if (cleTuto(S) !== "attaque" || m.vers !== S.tuto.v) return;
+    const g = [0, 0, 0]; for (const u in m.unites) coutUnite(S, c, u).forEach((k, i) => { g[i] += k * (m.unites[u] - (reste[u] || 0)); });
+    offrir(c, g); S.tuto.revers = true; S.tuto.etape = numeroTuto("troupe");
+  }
+  const passerTuto = (S, oui) => { if (S.tuto) S.tuto.passe = oui; };
 
   // ---------- Quêtes ----------
   // S.quetes : numéro de la quête en cours, par voie. S.stats : compteurs cumulés depuis le début de la partie.
@@ -1188,7 +1235,7 @@ const Moteur = (D => {
       for (const r of RES) if (c.res[r] < cap) c.res[r] = Math.min(cap, c.res[r] + production(S, c, r) * dt / 3600); if (c.dieu) donnerFaveur(S, c, prodFaveur(S, c) * dt / 3600); }
   }
   function prochain(S) {
-    let t = Math.min(S.concours.prochain, negociantActif(S) ? S.negociantFin : Infinity, prochainPirates(S), prochainLarge(S));
+    let t = Math.min(S.concours.prochain, negociantActif(S) ? S.negociantFin : Infinity, (S.elanFin || 0) > S.t ? S.elanFin : Infinity, prochainPirates(S), prochainLarge(S));
     for (const c of S.cites) {
       if (c.file[0]) t = Math.min(t, c.file[0].fin);
       for (const f of c.forme) if (f.proch !== null) t = Math.min(t, f.proch);
@@ -1239,7 +1286,7 @@ const Moteur = (D => {
     for (const b in B) c.niv[b] = B[b].max; finirSeries(S);
     Object.assign(c, { file: [], forme: [], etude: null, tech: [...R.rechercheTest] });
     for (const u in R.troupesTest) c.unites[u] = Math.max(c.unites[u] || 0, R.troupesTest[u]);
-    remplir(S, c); if (!S.large) ouvrirLarge(S, false); if (S.marchand.cite === null) accosterMarchand(S); if (!S.pirates.cites.length) ouvrirRepaires(S); if (S.recit.etape === 0) commencerRecit(S);
+    S.tuto = null; S.elanFin = 0; remplir(S, c); if (!S.large) ouvrirLarge(S, false); if (S.marchand.cite === null) accosterMarchand(S); if (!S.pirates.cites.length) ouvrirRepaires(S); if (S.recit.etape === 0) commencerRecit(S);
   }
 
   function donnerVillages(S, c) { // réglages de test : les villages de l'île passent à la cité, sans combat
@@ -1253,7 +1300,7 @@ const Moteur = (D => {
     S.trajets = S.trajets.filter(m => m.de !== c.id); // ses troupes en route disparaissent avec les autres
     for (const m of [...S.trajets]) if (m.genre === "attaque" && m.vers === String(c.id)) { S.trajets.splice(S.trajets.indexOf(m), 1); rentrer(S, m, m.unites, null); }
     const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
-    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
+    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, tuto: null, elanFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
     if (!ports(S).length) { S.large = null; S.marchand = neufMarchand(S.graine); for (const b of S.pirates.bateaux) if (b.cible === c.id) b.cible = null; } // les pirates et le marchand attendent de nouveau le port
     const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite];
     if (x && x.pnj && chezMoi(S) === c) {
@@ -1317,6 +1364,9 @@ const Moteur = (D => {
     if (!S.pirates) { S.pirates = neufsPirates(S.graine, S.t);  if (S.avantTest) ouvrirRepaires(S); }
     if (S.pirates.v !== 2) { S.pirates.v = 2; S.pirates.cites = []; S.pirates.repaires = Math.max(P.repaires.premier * 3600, S.t + 3600); if (S.avantTest) ouvrirRepaires(S); } // avant le trio : trois repaires semblables
     if (!S.marchand) { S.marchand = neufMarchand(S.graine); S.large = null; if (ports(S).length) ouvrirLarge(S, false); else for (const b of S.pirates.bateaux) if (b.cible !== null && S.cites[b.cible]?.joueur) b.cible = null; }
+    if (S.tuto === undefined) { // parties d'avant le tutoriel : proposé seulement si rien n'a vraiment commencé
+      const c = chezMoi(S); S.tuto = null; S.elanFin = 0; if (!S.avantTest && c && !c.niv.caserne && !S.villages.some(v => v.conquis) && S.cites.filter(x => x.joueur).length === 1) commencerTuto(S, c);
+    }
     return S;
   }
 
@@ -1344,11 +1394,11 @@ const Moteur = (D => {
   function nouvelle(difficulte = "equilibre", graine = Date.now() | 0) {
     const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
     S.carte = 2; const { places, iles } = attribuer(DEPARTS[Math.floor(alea(S) * DEPARTS.length)]); S.maisons = iles;
-    S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit(); S.large = null; S.marchand = neufMarchand(S.graine);
+    S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit(); S.large = null; S.marchand = neufMarchand(S.graine); commencerTuto(S);
     return S;
   }
 
-  return { partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { elan, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };

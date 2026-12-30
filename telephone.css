@@ -85,3 +85,15 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 #ihm.etroit .retour-q{display:block;margin-bottom:9px}.etroit .groupe-q{height:36px;font-size:14px}.etroit .signe-q{top:8px}.etroit .liste-q>header{height:34px;font-size:14px}.etroit .liste-q>header button{font-size:14px;padding:0 8px}
 .etroit .mots-q b{font-size:14px}.etroit .mots-q small{font-size:12px}.etroit .rang-q{padding:8px!important}.etroit #panneau .fiche-q h3{font-size:16px}.etroit #panneau .fiche-q h4{font-size:14px}.etroit #panneau .suite-q,.etroit .recit-q small,.etroit .conditions small,.etroit .conditions span{font-size:12px}
 .couche .journal{grid-template-columns:320px minmax(0,1fr)}
+
+/* Tutoriel : carte entière au-dessus de la file ; réduite à la consigne sous les fenêtres, qui lui laissent la place */
+.etroit #h-tuto{left:6px;right:6px;bottom:98px}.etroit .tuto{width:auto;font-size:14px}.etroit .tuto h3{font-size:16px}.etroit .tuto small,.etroit .lien-t{font-size:12.5px}
+.guide-t.etroit #h-pirates{bottom:auto;top:346px}
+.etroit #h-tuto:has(.court),.couche #h-tuto:has(.court){bottom:4px}
+.etroit .tuto.court,.couche .tuto.court{grid-template-columns:40px 1fr auto;align-items:center;min-height:64px;padding:6px 9px}.etroit .court .buste,.couche .court .buste{width:40px;height:44px}.etroit .court .buste .pic,.couche .court .buste .pic{zoom:.46}
+.etroit .court small,.couche .court small,.etroit .court h3,.couche .court h3,.etroit .court:not(.a-bouton) .rang-t,.couche .court:not(.a-bouton) .rang-t,.etroit .court .lien-t,.couche .court .lien-t{display:none}
+.etroit .court:has(.but-t) .dit-t,.couche .court:has(.but-t) .dit-t{display:none}.etroit .court .rang-t,.couche .court .rang-t{grid-column:auto;margin:0}.etroit .court .but-t,.couche .court .but-t{margin:0}.etroit .court .dit-t{font-size:13px;line-height:1.35}
+.guide-t.etroit #fen{bottom:76px;max-height:66%}.guide-t.etroit #fen.batiment{bottom:76px;max-height:none}.guide-t.etroit:has(.court.a-bouton) #fen,.guide-t.etroit:has(.court.a-bouton) #fen.batiment{bottom:130px}
+.couche #h-tuto{right:146px;bottom:98px}.couche .tuto{width:252px;grid-template-columns:52px 1fr;padding:7px 9px;font-size:12px}.couche .tuto:not(.court) .buste{width:52px;height:57px}.couche .tuto:not(.court) .buste .pic{zoom:.6}
+.couche #h-tuto:has(.court){left:6px;right:6px}.couche .tuto.court{width:auto;min-height:52px}.guide-t.couche #fen,.guide-t.couche #fen.batiment,.guide-t.couche #fen.village{max-height:calc(100% - 66px)}
+.guide-t.etroit #avis{bottom:auto;top:92px;z-index:14}.guide-t.couche #avis{bottom:auto;top:70px;z-index:14}

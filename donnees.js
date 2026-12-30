@@ -353,6 +353,9 @@ const DONNEES = {
     max: 6, parNiveau: [0.45, 0.72, 1, 1.3, 1.65, 2.05], // rendement selon le niveau
     pillage: 2, parJour: 35000,                          // ressources en tout, par village, jusqu'à minuit
     humeurParHeure: 2,
+    // Révolte : un pillage ou une demande d'unités qui laisse l'humeur sous « seuil » peut soulever le village. risque : chance en plus par point sous le seuil.
+    // Le village redevient libre, garde son niveau et prend les armes : garde = [par niveau, par niveau au-delà du premier].
+    revolte: { seuil: 25, risque: 0.02, garde: { epeiste: [5, 0], archer: [0, 3] } },
     niveaux: [0, 2400, 7800, 19200, 36000, 60000],       // ressources à envoyer pour atteindre chaque niveau
     // nombre : selon le niveau du village
     unites: [{ u: "epeiste", nombre: [1, 1, 1, 2, 2, 3], min: 120, humeur: 12 }, { u: "frondeur", nombre: [2, 3, 4, 6, 8, 10], min: 720, humeur: 40 },
@@ -450,6 +453,31 @@ const DONNEES = {
     ],
   },
 
+  // ---------- Tutoriel ----------
+  // Première heure guidée. Règles : section « Tutoriel » de moteur.js (S.tuto) ; carte, flèche et cibles : même section dans interface.js.
+  // troupe : épéistes demandés ; garde : défense du premier village ; trajet : secondes de marche vers lui, aller comme retour ; demande : la demande courte, qui n'existe que pendant le tutoriel (secondes, gain de chaque ressource).
+  // bonus : récompense finale (production et vitesse de formation, en plus). Étapes : bouton = le joueur passe à la suite lui-même ; bat, niv : bâtiment demandé, lancer = la commande suffit ; gain : ressources reçues une fois l'étape accomplie.
+  // {village}, {cite}, {humeur}, {troupe} : valeurs de la partie.
+  tutoriel: {
+    troupe: 8, garde: { epeiste: 1 }, trajet: 20, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
+    etapes: [
+      { cle: "accueil", nom: "Bienvenue à {cite}", qui: "conseiller", dit: "La ville est petite, mais elle est à toi. Je te montre l'essentiel : bâtir, lever une troupe et tenir ton premier village.", bouton: "Commencer" },
+      { cle: "senat", nom: "Le Sénat", qui: "conseiller", dit: "Tout se décide au Sénat. C'est de là que partent les ordres de construction.", consigne: "Ouvre le Sénat." },
+      { cle: "visite", nom: "Le Sénat", qui: "conseiller", dit: "Chaque case est un bâtiment, avec son niveau. Pose le curseur ou le doigt dessus pour lire son prix et sa durée. Deux chantiers tiennent dans la file, et plus le Sénat est haut, plus ils vont vite.", bouton: "Continuer" },
+      { cle: "ferme", nom: "Du pain d'abord", qui: "architecte", dit: "La ferme nourrit tout le monde : sans elle, ni bâtiments ni soldats.", consigne: "Améliore la ferme au niveau 2.", bat: "ferme", niv: 2, lancer: true },
+      { cle: "conseil", nom: "Un Sénat plus grand", qui: "architecte", dit: "La file a deux places. Lance déjà le chantier suivant, il commencera tout seul.", consigne: "Améliore le Sénat au niveau 2.", bat: "conseil", niv: 2, lancer: true },
+      { cle: "caserne", nom: "La caserne", qui: "architecte", dit: "Avec un Sénat et une ferme au niveau 2, la caserne se débloque. D'autres bâtiments s'ouvriront de la même façon.", consigne: "Construis la caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
+      { cle: "troupe", nom: "Tes premiers soldats", qui: "capitaine", dit: "Voici de quoi équiper des épéistes. Choisis leur nombre, puis valide.", consigne: "Commande {troupe} épéistes à la caserne." },
+      { cle: "accelerer", nom: "Au pas de course", qui: "capitaine", dit: "D'habitude, former une troupe prend du temps. Cette fois, je m'en charge, et c'est gratuit.", consigne: "Accélère la formation.", action: "accelererTuto", bouton2: "Accélérer (gratuit)" },
+      { cle: "attaque", nom: "Le premier village", qui: "capitaine", dit: "{village} n'a qu'un seul soldat pour le défendre. Sélectionne toute ta troupe et lance l'attaque.", consigne: "Conquiers {village}." },
+      { cle: "demande", nom: "Une demande", qui: "paysan", dit: "Tu nous protèges, alors nous partageons. Une demande donne des ressources tout de suite, puis le village se repose. Plus il se repose, plus il donne.", consigne: "Fais la demande de 10 secondes à {village}." },
+      { cle: "pillage", nom: "Un pillage", qui: "capitaine", dit: "Tu peux aussi te servir. Un pillage rapporte le double d'une demande, mais les villageois n'aiment pas ça.", consigne: "Pille {village}." },
+      { cle: "humeur", nom: "L'humeur du village", qui: "paysan", dit: "Tu as vu ? Notre humeur est à {humeur} %. Elle baisse quand tu pilles ou demandes des soldats, et remonte de 2 points par heure. Sous 25 %, chaque nouvel abus peut nous pousser à la révolte. Il faudrait alors nous reconquérir.", bouton: "J'ai compris", gain: [100, 100, 100] },
+      { cle: "ameliorer", nom: "Faire grandir le village", qui: "paysan", dit: "Envoie-nous des ressources, quand tu en as trop. Une fois la barre pleine, le village gagne un niveau et te donne davantage.", consigne: "Envoie des ressources à {village}." },
+      { cle: "fin", nom: "La ville est lancée", qui: "conseiller", dit: "Tu sais l'essentiel. Le Sénat t'accorde 50 % de production en plus et des troupes formées 50 % plus vite, pendant 6 heures. Le journal de quêtes prend la suite, et des récompenses t'y attendent déjà.", bouton: "Recevoir la récompense" },
+    ],
+  },
+
   // ---------- Quêtes de construction ----------
   // Une série par bâtiment à débloquer, menées en parallèle : chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
   // Étape : [nom, bâtiment, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
@@ -457,13 +485,13 @@ const DONNEES = {
     { id: "s_caserne", bat: "caserne", etapes: [
       ["Du pain pour tous", "ferme", 2, [120, 90, 60]],
       ["Les anciens se réunissent", "conseil", 2, [150, 100, 80]],
-      ["Un grenier de plus", "ferme", 3, [160, 100, 100]],
       ["Le camp d'entraînement", "caserne", 1, [240, 120, 200], 10],
+      ["Un grenier de plus", "ferme", 3, [160, 100, 100]],
     ], dit: [
       "Avant les soldats, le pain. Une ferme plus grande, et les bras viendront.",
       "Rien ne se bâtit sans l'accord des anciens. Donne-leur une salle où s'asseoir.",
-      "Des recrues, ça mange. Agrandissons encore les champs.",
       "Tout est prêt : le terrain est plat, le bois est coupé. Dis un mot, et la caserne se lève.",
+      "Des recrues, ça mange. Agrandissons encore les champs.",
     ] },
     { id: "s_marche", bat: "marche", etapes: [
       ["Pousser les murs", "entrepot", 2, [100, 120, 60]],
