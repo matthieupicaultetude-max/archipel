@@ -463,7 +463,7 @@ const DONNEES = {
     etapes: [
       { cle: "accueil", nom: "Bienvenue à {cite}", qui: "conseiller", dit: "La ville est petite, mais elle est à toi. Je te montre l'essentiel : bâtir, lever une troupe et tenir ton premier village.", bouton: "Commencer" },
       { cle: "senat", nom: "Le Sénat", qui: "conseiller", dit: "Tout se décide au Sénat. C'est de là que partent les ordres de construction.", consigne: "Ouvre le Sénat." },
-      { cle: "visite", nom: "Le Sénat", qui: "conseiller", dit: "Chaque case est un bâtiment, avec son niveau. Pose le curseur ou le doigt dessus pour lire son prix et sa durée. Deux chantiers tiennent dans la file, et plus le Sénat est haut, plus ils vont vite.", bouton: "Continuer" },
+      { cle: "visite", nom: "Le Sénat", qui: "conseiller", dit: "Chaque case correspond à un bâtiment, tu y retrouves son prix et sa durée de construction. Les chantiers s'ajoutent dans la file.", bouton: "Continuer" },
       { cle: "ferme", nom: "Du pain d'abord", qui: "architecte", dit: "La ferme nourrit tout le monde : sans elle, ni bâtiments ni soldats. Allons voir comment la développer !", consigne: "Améliore la ferme au niveau 2.", bat: "ferme", niv: 2, lancer: true },
       { cle: "conseil", nom: "Un Sénat plus grand", qui: "architecte", dit: "Sans administrateur, nous pouvons lancer deux ordres de chantiers, à vous l'honneur !", consigne: "Améliore le Sénat au niveau 2.", bat: "conseil", niv: 2 },
       { cle: "caserne", nom: "La caserne", qui: "architecte", dit: "Nous avons à présent tout ce qu'il faut pour créer notre caserne ! Allons-y !", consigne: "Construis la caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
@@ -474,7 +474,7 @@ const DONNEES = {
       { cle: "pillage", nom: "Un pillage", qui: "capitaine", dit: "Tu peux aussi te servir. Un pillage rapporte le double d'une demande, mais les villageois n'aiment pas ça.", consigne: "Pille le village." },
       { cle: "humeur", nom: "L'humeur du village", qui: "paysan", dit: "Tu as vu ? Notre humeur a baissé. Elle baisse quand tu pilles ou demandes des soldats, et remonte de 2 points par heure. Sous 25 %, chaque nouvel abus peut nous pousser à la révolte. Il faudrait alors nous reconquérir.", bouton: "J'ai compris", gain: [100, 100, 100] },
       { cle: "ameliorer", nom: "Faire grandir le village", qui: "paysan", dit: "Envoie-nous des ressources, quand tu en as trop. Une fois la barre pleine, le village gagne un niveau et te donne davantage.", consigne: "Envoie des ressources au village." },
-      { cle: "fin", nom: "La ville est lancée", qui: "conseiller", dit: "Tu sais l'essentiel. Le Sénat t'accorde 50 % de production en plus et des troupes formées 50 % plus vite, pendant 6 heures. Le journal de quêtes prend la suite, et des récompenses t'y attendent déjà.", bouton: "Recevoir la récompense" },
+      { cle: "fin", nom: "La ville est lancée", qui: "conseiller", dit: "Tu sais l'essentiel. Je peux sentir la volonté des dieux voulant te récompenser, fais bon usage de leur don.", consigne: "Pendant 6 heures : +50 % de production et des troupes formées 50 % plus vite.", bouton: "Recevoir la récompense" },
     ],
   },
 
