@@ -136,7 +136,7 @@ function temps() {
 
 // ---------- Infobulles, sons, déplacement des fenêtres ----------
 addEventListener("pointerover", e => {
-  const b = e.target.closest?.("[data-bulle],[data-fiche]"); if (!b || e.pointerType === "touch") { $("#bulle").hidden = true; return; } bulle(b);
+  const b = e.target.closest?.("[data-bulle],[data-fiche]"); if (!b || e.pointerType === "touch" || !matchMedia("(hover: hover)").matches) { $("#bulle").hidden = true; return; } bulle(b);
 });
 function bulle(b) {
   const z = $("#bulle");
