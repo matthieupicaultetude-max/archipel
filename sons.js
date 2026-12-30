@@ -1,5 +1,5 @@
 // ============================================================
-// SONS : tous fabriqués ici par calcul, aucun fichier audio ni enregistrement.
+// SONS : fabriqués ici par calcul, sauf les voix du tutoriel, enregistrées dans voix/ (liste : voix.js).
 // Une recette par son (RECETTES) ; le son est calculé à sa première écoute, mis à son niveau, puis gardé.
 // interface.js dit quand jouer ; outils/ecouter_sons.js écrit les sons en WAV et mesure leur niveau.
 // ============================================================
@@ -122,19 +122,19 @@ const Sons = (() => {
   };
 
   // ---------- Lecture ----------
-  let ctx = null, sortie, effets, ambiance, echo, merSrc = null, minuteur = 0, reglage = { actif: true, effets: .7, ambiance: .25 }, scene = {}, joues = 0, prep = 0;
+  let ctx = null, sortie, effets, ambiance, voix, echo, merSrc = null, minuteur = 0, reglage = { actif: true, effets: .7, ambiance: .25, voix: .8 }, scene = {}, joues = 0, prep = 0;
   const cache = {}, dernier = {}, courbe = v => v * v * 1.6;
   const tampon = L => { const b = ctx.createBuffer(L.length, L[0].length, SR); L.forEach((x, i) => b.copyToChannel(x, i)); return b; };
   const son = nom => cache[nom] ||= tampon([fabriquer(nom)]);
   function monterChaine() {
     ctx = new (self.AudioContext || self.webkitAudioContext)({ latencyHint: "interactive" }); try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {} // iPhone : laisse la musique du joueur continuer
     sortie = ctx.createDynamicsCompressor(); sortie.threshold.value = -10; sortie.ratio.value = 8; sortie.attack.value = .003; sortie.release.value = .15; sortie.connect(ctx.destination);
-    effets = ctx.createGain(); ambiance = ctx.createGain(); effets.connect(sortie); ambiance.connect(sortie);
+    effets = ctx.createGain(); ambiance = ctx.createGain(); effets.connect(sortie); ambiance.connect(sortie); voix = ctx.createGain(); voix.connect(sortie);
     echo = ctx.createConvolver(); const n = Math.round(1.3 * SR); graine = 99; echo.buffer = tampon([0, 1].map(() => { let y = 0; return Float32Array.from({ length: n }, (_, i) => { y += (bruit() - y) * (.6 * Math.exp(-i / SR * 1.6) + .08); return y * Math.exp(-i / SR * 5); }); })); echo.connect(effets);
     appliquer();
   }
   function appliquer() {
-    if (!ctx) return; const t = ctx.currentTime, on = reglage.actif ? 1 : 0; effets.gain.setTargetAtTime(on * courbe(reglage.effets), t, .03); ambiance.gain.setTargetAtTime(on * courbe(reglage.ambiance), t, .3);
+    if (!ctx) return; const t = ctx.currentTime, on = reglage.actif ? 1 : 0; effets.gain.setTargetAtTime(on * courbe(reglage.effets), t, .03); ambiance.gain.setTargetAtTime(on * courbe(reglage.ambiance), t, .3); voix.gain.setTargetAtTime(on * courbe(reglage.voix), t, .03); parler();
     const veut = on && reglage.ambiance > 0 && ctx.state === "running";
     if (veut && !merSrc) { merSrc = ctx.createBufferSource(); merSrc.buffer = cache[" mer"] ||= tampon(mer()); merSrc.loop = true; const v = ctx.createGain(); merSrc.niveau = v; v.gain.value = 0; merSrc.connect(v).connect(ambiance); merSrc.start(); planter(); }
     if (!veut && merSrc) { const m = merSrc; merSrc = null; m.stop(t + 1.5); clearTimeout(minuteur); }
@@ -148,7 +148,18 @@ const Sons = (() => {
     const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = haut; g.gain.value = v; s.connect(g); let f = g;
     if (pan && ctx.createStereoPanner) { f = ctx.createStereoPanner(); f.pan.value = pan; g.connect(f); } f.connect(vers); if (ech) { const e = ctx.createGain(); e.gain.value = ech * .5; f.connect(e).connect(echo); } s.start();
   }
-    function jouer(nom, { v = 1, haut = 1 } = {}) {
+  // Voix : une seule à la fois. dire(n) donne la réplique de l'écran affiché ; elle part dès que le navigateur l'autorise, une fois, et s'arrête quand n change.
+  let replique = null, dite = true, parole = null; const enregistres = {};
+  const enregistrement = n => enregistres[n] ||= (self.VOIX_EMBARQUEES ? Promise.resolve(Uint8Array.from(atob(VOIX_EMBARQUEES[n]), c => c.charCodeAt(0)).buffer) : fetch(`voix/${n}.mp3`).then(r => { if (!r.ok) throw new Error("voix " + n); return r.arrayBuffer(); }))
+    .then(b => new Promise((oui, non) => ctx.decodeAudioData(b, oui, non))).catch(e => { delete enregistres[n]; throw e; });
+  function taire() { if (!parole) return; const { s, g } = parole, t = ctx.currentTime; parole = null; g.gain.setTargetAtTime(0, t, .03); s.stop(t + .2); }
+  function dire(n, encore) { if (typeof VOIX === "undefined" || !VOIX.includes(n)) n = null; if (n === replique && !encore) return parler(); taire(); replique = n; dite = !n; parler(); }
+  function parler() {
+    if (dite || !ctx || ctx.state !== "running" || !reglage.actif || !reglage.voix) return; const n = replique; dite = true;
+    enregistrement(n).then(b => { if (replique !== n || parole) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g).connect(voix); s.onended = () => { if (parole?.s === s) parole = null; }; parole = { s, g, n }; s.start(ctx.currentTime + .3);
+      const suivante = VOIX[VOIX.indexOf(n) + 1]; if (suivante) enregistrement(suivante).catch(() => {}); }).catch(e => console.warn("Voix", e)); // la suivante est chargée d'avance
+  }
+  function jouer(nom, { v = 1, haut = 1 } = {}) {
     joues++; if (!reglage.actif || !reglage.effets || !RECETTES[nom]) return; const ici = performance.now(); if (ici - (dernier[nom] || -1e9) < 45) return; dernier[nom] = ici;
     const partir = () => lancer(son(nom), { v: v * (.92 + Math.random() * .16), ech: RECETTES[nom][2], haut: haut * (.95 + Math.random() * .1) });
     try { if (!ctx) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; monterChaine(); } if (ctx.state === "running") partir(); else ctx.resume().then(() => { appliquer(); if (performance.now() - ici < 500) partir(); }).catch(() => {}); } catch (e) { console.warn("Son impossible", e); }
@@ -161,7 +172,7 @@ const Sons = (() => {
     document.addEventListener("visibilitychange", () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else if (reglage.actif) ctx.resume().then(appliquer).catch(() => {}); });
   }
   return {
-    jouer, eveiller, fabriquer, force, RECETTES, SR, mer, get joues() { return joues; }, get etat() { return ctx?.state || "aucun"; },
+    jouer, dire, eveiller, get voix() { return parole?.n || null; }, fabriquer, force, RECETTES, SR, mer, get joues() { return joues; }, get etat() { return ctx?.state || "aucun"; },
     regler(r) { Object.assign(reglage, r); appliquer(); },
     decor(s) { if (s.carte === scene.carte && s.nuit === scene.nuit && s.chantier === scene.chantier) return; scene = s; appliquer(); },
   };

@@ -457,7 +457,7 @@ const DONNEES = {
   // Première heure guidée. Règles : section « Tutoriel » de moteur.js (S.tuto) ; carte, flèche et cibles : même section dans interface.js.
   // troupe : épéistes demandés ; garde : défense du premier village ; trajet : secondes de marche vers lui, aller comme retour ; demande : la demande courte, qui n'existe que pendant le tutoriel (secondes, gain de chaque ressource).
   // bonus : récompense finale (production et vitesse de formation, en plus). Étapes : bouton = le joueur passe à la suite lui-même ; bat, niv : bâtiment demandé, lancer = la commande suffit ; gain : ressources reçues une fois l'étape accomplie.
-  // {village}, {cite}, {humeur}, {troupe} : valeurs de la partie.
+  // {village}, {cite}, {humeur}, {troupe} : valeurs de la partie. « dit » puis « consigne » sont lus par la voix de l'étape (voix/01.mp3 à 14.mp3, dans l'ordre) : garder les mêmes mots, sans valeur qui change.
   tutoriel: {
     troupe: 8, garde: { epeiste: 1 }, trajet: 20, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
     etapes: [
@@ -469,11 +469,11 @@ const DONNEES = {
       { cle: "caserne", nom: "La caserne", qui: "architecte", dit: "Avec un Sénat et une ferme au niveau 2, la caserne se débloque. D'autres bâtiments s'ouvriront de la même façon.", consigne: "Construis la caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
       { cle: "troupe", nom: "Tes premiers soldats", qui: "capitaine", dit: "Voici de quoi équiper des épéistes. Choisis leur nombre, puis valide.", consigne: "Commande {troupe} épéistes à la caserne." },
       { cle: "accelerer", nom: "Au pas de course", qui: "capitaine", dit: "D'habitude, former une troupe prend du temps. Cette fois, je m'en charge, et c'est gratuit.", consigne: "Accélère la formation.", action: "accelererTuto", bouton2: "Accélérer (gratuit)" },
-      { cle: "attaque", nom: "Le premier village", qui: "capitaine", dit: "{village} n'a qu'un seul soldat pour le défendre. Sélectionne toute ta troupe et lance l'attaque.", consigne: "Conquiers {village}." },
-      { cle: "demande", nom: "Une demande", qui: "paysan", dit: "Tu nous protèges, alors nous partageons. Une demande donne des ressources tout de suite, puis le village se repose. Plus il se repose, plus il donne.", consigne: "Fais la demande de 10 secondes à {village}." },
-      { cle: "pillage", nom: "Un pillage", qui: "capitaine", dit: "Tu peux aussi te servir. Un pillage rapporte le double d'une demande, mais les villageois n'aiment pas ça.", consigne: "Pille {village}." },
-      { cle: "humeur", nom: "L'humeur du village", qui: "paysan", dit: "Tu as vu ? Notre humeur est à {humeur} %. Elle baisse quand tu pilles ou demandes des soldats, et remonte de 2 points par heure. Sous 25 %, chaque nouvel abus peut nous pousser à la révolte. Il faudrait alors nous reconquérir.", bouton: "J'ai compris", gain: [100, 100, 100] },
-      { cle: "ameliorer", nom: "Faire grandir le village", qui: "paysan", dit: "Envoie-nous des ressources, quand tu en as trop. Une fois la barre pleine, le village gagne un niveau et te donne davantage.", consigne: "Envoie des ressources à {village}." },
+      { cle: "attaque", nom: "Le premier village", qui: "capitaine", dit: "Ce village n'a qu'un seul soldat pour le défendre.", consigne: "Sélectionne toute ta troupe et lance l'attaque." },
+      { cle: "demande", nom: "Une demande", qui: "paysan", dit: "Tu nous protèges, alors nous partageons. Une demande donne des ressources tout de suite, puis le village se repose. Plus il se repose, plus il donne.", consigne: "Fais la demande de 10 secondes." },
+      { cle: "pillage", nom: "Un pillage", qui: "capitaine", dit: "Tu peux aussi te servir. Un pillage rapporte le double d'une demande, mais les villageois n'aiment pas ça.", consigne: "Pille le village." },
+      { cle: "humeur", nom: "L'humeur du village", qui: "paysan", dit: "Tu as vu ? Notre humeur a baissé. Elle baisse quand tu pilles ou demandes des soldats, et remonte de 2 points par heure. Sous 25 %, chaque nouvel abus peut nous pousser à la révolte. Il faudrait alors nous reconquérir.", bouton: "J'ai compris", gain: [100, 100, 100] },
+      { cle: "ameliorer", nom: "Faire grandir le village", qui: "paysan", dit: "Envoie-nous des ressources, quand tu en as trop. Une fois la barre pleine, le village gagne un niveau et te donne davantage.", consigne: "Envoie des ressources au village." },
       { cle: "fin", nom: "La ville est lancée", qui: "conseiller", dit: "Tu sais l'essentiel. Le Sénat t'accorde 50 % de production en plus et des troupes formées 50 % plus vite, pendant 6 heures. Le journal de quêtes prend la suite, et des récompenses t'y attendent déjà.", bouton: "Recevoir la récompense" },
     ],
   },
