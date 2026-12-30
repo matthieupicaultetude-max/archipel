@@ -1,0 +1,56 @@
+/* Téléphone : .etroit quand il est tenu debout, .couche quand il est couché (voir cadrer dans interface.js). */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#ihm,#pause{touch-action:manipulation}#ihm button,#vue{-webkit-touch-callout:none}
+#scene{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#panneau{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* Debout : 440 de large. Bandeau du haut, puis les deux colonnes dessous. */
+.etroit #h-barre{height:84px;background-size:auto 84px}
+.etroit #h-nom{left:2px;margin:0}
+.etroit #h-res{left:211px;right:auto;top:2px;width:228px}.etroit .ress{left:calc(var(--i)*57px);width:55px;background-size:auto}.etroit .ress b{font-size:10px;right:1px}
+.etroit #h-outils{left:211px;top:44px;width:228px;display:flex;gap:4px}.etroit #h-outils .outil{position:relative;left:auto!important;flex:none}.etroit #h-outils .g,.etroit #h-outils .nu{display:none}
+.etroit #h-gauche{top:84px}.etroit #h-menu{top:337px}.etroit #h-droite{top:84px}.etroit #h-droite .g:nth-child(2){clip-path:inset(0 0 0 44px)}
+.etroit #h-quete{left:168px;top:92px}
+.etroit #h-recit{left:6px;top:auto;bottom:122px}
+.etroit #h-pirates{left:6px;top:auto;bottom:182px;transform:none}
+.etroit #h-reduites{bottom:96px}
+.etroit #avis{max-width:92%;width:max-content}
+
+/* Fenêtres, debout : en bas de l'écran pour laisser voir la carte ; celles des bâtiments prennent toute la hauteur */
+.etroit #fen{top:auto;bottom:6px;max-height:72%}.etroit #fen.batiment{top:6px;max-height:none}
+.etroit #panneau,.etroit #fen.batiment #panneau{font-size:14px;line-height:1.4}.etroit #fen.batiment #panneau{height:100%;flex:1}
+#ihm.etroit .btn{min-height:32px}
+
+/* Couché : 400 de haut */
+.couche #h-nom{top:38px}
+.couche #h-gauche{top:0}.couche #h-quete{top:62px;left:166px}
+.couche #h-recit{left:166px;top:auto;bottom:98px}
+.couche #h-pirates{left:auto;right:146px;top:auto;bottom:98px;transform:none}
+.couche #h-file{right:140px}
+.couche #fen{top:4px;max-height:calc(100% - 8px)}.couche #fen.batiment{top:4px;max-height:calc(100% - 8px)}
+
+/* Debout, la toile de 768 des bâtiments devient une colonne : chaque cadre prend la largeur de l'écran. */
+.etroit .toile:not(:has(>.echelle)){width:100%;height:auto;display:flex;flex-wrap:wrap;gap:10px 8px;align-items:flex-start}
+.etroit .toile>.croquis,.etroit .toile>.fleches{display:none}
+.etroit .toile>section.cadre,.etroit .toile>.bann,.etroit .toile>.pile,.etroit .toile>.stock,.etroit .toile>.rangee,.etroit .toile>.pantheon,.etroit .toile>.barre-s,.etroit #panneau .toile>.titrefile,.etroit #panneau .toile>.bas,.etroit .simu>section.cadre,.etroit .simu>.barre-s{position:relative;left:auto!important;top:auto!important;width:100%!important}
+.etroit .toile>section.cadre:not(.file),.etroit .simu>section.cadre{height:auto!important}
+.etroit .toile>.rangee{flex-wrap:wrap;height:auto!important}
+.etroit .toile>.tuile{position:relative;left:auto!important;top:auto!important;width:calc(50% - 4px)!important;height:72px!important;grid-template-rows:39px 30px}
+.etroit .toile>.tuile:nth-of-type(1){width:100%!important}
+#ihm.etroit .tuile .btn,#ihm.etroit .tuile .remise{height:30px;min-height:0;line-height:20px}
+.etroit .simu{display:flex;flex-wrap:wrap;gap:10px;width:100%;height:auto}
+.etroit .simu>.barre-s{flex-wrap:wrap;height:auto!important}.etroit .simu .bonus-s,.etroit .simu .table-s{overflow-x:auto}.etroit .simu .dieu-s,.etroit .simu .heros-s{flex-wrap:wrap}
+.etroit .toile>.bann,.etroit .toile>.pantheon{height:auto!important}.etroit .toile>.pile{order:1}
+.etroit .simu .table-s{padding-left:4px}.etroit .simu .table-s>*{flex-shrink:0}
+.etroit .pantheon{grid-template-columns:repeat(4,1fr)}
+.etroit .toile>.speciaux{position:relative;left:auto!important;top:auto!important;width:calc(50% - 4px)!important}
+.etroit .file .adm p{display:none}.etroit .file .adm{left:auto!important;right:6px}
+/* Académie : l'arbre défile de côté, le reste suit l'écran */
+.etroit .toile:has(>.echelle)>.croquis{display:none}
+.etroit .toile:has(>.echelle){height:auto;padding-top:244px}
+.etroit #panneau .toile:has(>.echelle)>section.cadre,.etroit #panneau .toile:has(>.echelle)>.titrefile{position:sticky!important;left:0!important;top:auto!important;width:384px!important;margin:0 0 10px}
+.etroit .toile:has(>.echelle)>section.cadre:not(.file){height:auto!important}
+.etroit .pile .cadre{width:100%!important;height:auto!important}
+.etroit #h-file .admin>div p{display:none}
+.etroit .assaut .troupes{grid-template-columns:1fr 1fr!important}

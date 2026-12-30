@@ -1,0 +1,535 @@
+// ============================================================
+// INTERFACE : lit la partie S, affiche, et appelle les actions du moteur.
+// ============================================================
+{
+const D = DONNEES, M = Moteur, G = Dessins, U = D.unites, B = D.batiments, CLE = "archipel-partie-v1";
+const $ = s => document.querySelector(s), ic = Scene.icone;
+let S, vue = "cite", ouvert = null, courante = 0, form = {}, rapportOuvert = null, pointeur = false, avisFin = 0, chantiers = false, liste = "", titreFen = "", pause = false, nuage = null, modif = 0;
+
+const nb = n => Math.floor(n).toLocaleString("fr-FR");
+const ech = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const de = n => /^[aeiouyhéèêœ]/i.test(n) ? "d'" + n : "de " + n;
+const duree = s => { s = Math.max(0, Math.ceil(s)); if (s >= 172800) return `${Math.floor(s / 86400)} j ${Math.floor(s % 86400 / 3600)} h`; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, "0")}` : m ? `${m} min` : `${s} s`; };
+const moment = t => `Jour ${M.jour(t)}, ${String(Math.floor(M.heure(t))).padStart(2, "0")} h ${String(Math.floor(M.heure(t) * 60 % 60)).padStart(2, "0")}`;
+const cite = () => S.cites[courante];
+const val = (id, d = "") => ech(form[id] ?? d);
+const num = id => Math.max(0, parseInt(form[id], 10) || 0);
+const champ = (id, nom, d = "") => `<input id="${id}" inputmode="numeric" autocomplete="off" aria-label="${ech(nom)}" placeholder="0" value="${val(id, d)}">`;
+const btn = (act, txt, refus, cl = "") => `<button class="btn ${cl}" data-act="${act}" ${refus ? "disabled" : ""}>${txt}</button>`;
+const cout = (c, k, temps) => `<div class="cout">${k.map((v, i) => v ? `<span class="${c.res[M.RES[i]] < v ? "non" : ""}">${ic(M.RES[i])}${nb(v)}</span>` : "").join("")}${temps ? `<span>${ic("temps")}${duree(temps)}</span>` : ""}</div>`;
+const plur = (u, n) => n > 1 ? U[u].pluriel || U[u].nom.replace(/^\S+/, "$&s") : U[u].nom;
+const compte = us => Object.entries(us || {}).filter(([, n]) => n > 0);
+function avis(t) { $("#avis").textContent = t; avisFin = Date.now() + 3200; }
+
+// Remplace le HTML seulement s'il a changé, sans perdre le champ en cours de saisie.
+function poser(sel, html) {
+  const e = $(sel); if (e._h === html) return;
+  if (pointeur && e.contains(pointeur)) return;
+  const a = document.activeElement, id = a && e.contains(a) ? a.id : "", act = a && e.contains(a) ? a.dataset?.act : "", c = id && a.selectionStart, haut = e.scrollTop;
+  e.innerHTML = html; e._h = html; e.scrollTop = haut;
+  const n = id ? document.getElementById(id) : act ? e.querySelector(`[data-act="${CSS.escape(act)}"]`) : null;
+  if (n) { n.focus({ preventScroll: true }); if (id && n.setSelectionRange) try { n.setSelectionRange(c, c); } catch {} }
+}
+
+// ---------- Habillage : images de images/interface/, posées au pixel près ----------
+// Les positions sont celles des planches d'origine ; --k agrandit l'ensemble selon l'écran.
+for (const n in INTERFACE) document.documentElement.style.setProperty("--g-" + n, `url("${new URL(Scene.url(`interface/${n}.webp`), location.href)}")`);
+const PREFS = { son: true, noms: true, echelle: 1, menu: innerWidth >= 900, effets: true, ...(() => { try { return JSON.parse(localStorage.getItem("archipel-prefs")) || {}; } catch { return {}; } })() };
+const garderPrefs = () => { try { localStorage.setItem("archipel-prefs", JSON.stringify(PREFS)); } catch {} };
+const boite = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+const g = (n, x, y, plus = "") => { const [w, h] = INTERFACE[n]; return `<i class="g" style="${boite(x, y, w, h)};background-image:var(--g-${n})" ${plus}></i>`; };
+const pic = n => `<i class="pic" style="width:${INTERFACE[n][0]}px;height:${INTERFACE[n][1]}px;background-image:var(--g-${n})"></i>`;
+// Bouton dont le centre est en (x, y)
+const rond = (act, titre, x, y, dedans, { fond = "disque", survol = "disque2", actif = false } = {}) => { const [w, h] = INTERFACE[fond]; return `<button class="r" data-act="${act}" data-bulle="${ech(titre)}" aria-label="${ech(titre)}" ${actif ? 'aria-current="true"' : ""} style="${boite(x - w / 2, y - h / 2, w, h)};--a:var(--g-${fond});--b:var(--g-${survol})">${dedans ? pic(dedans) : ""}</button>`; };
+const txt = (x, y, w, h, t, cl = "") => `<span class="t ${cl}" style="${boite(x, y, w, h)}">${t}</span>`;
+
+const UNITE_CARTE = 20, coord = p => ({ x: 400 + Math.floor(p.x / UNITE_CARTE), y: 400 + Math.floor(p.y / UNITE_CARTE) });
+const ici = () => coord(vue === "carte" ? Scene.centre() : Scene.place(cite()));
+const mesTrajets = f => S.trajets.filter(m => S.cites[m.de].joueur && f(m));
+const assauts = () => S.trajets.filter(m => !S.cites[m.de].joueur && m.genre === "attaque" && M.but(S, m).joueur);
+const raidsPirates = () => S.pirates.bateaux.filter(b => b.enRoute && b.cible !== null && S.cites[b.cible].joueur);
+const nonLus = l => (l || []).filter(r => !r.lu).length;
+const minuterie = (deb, fin) => `<time data-deb="${deb}" data-fin="${fin}"></time>`;
+const avancee = e => e.fait ? 100 : Math.max(0, Math.min(99, Math.floor(e.v / e.but * 100)));
+
+function dessinerBarre() {
+  const c = cite(), cap = M.capaciteDe(c), mes = S.cites.filter(x => x.joueur), page = ouvert?.page;
+  // Outils
+  const nPrets = S.villages.filter(v => v.conquis && v.pret <= S.t && mes.some(x => x.ile === v.ile)).length, nTroupes = mesTrajets(m => ["attaque", "renfort", "retour", "espion"].includes(m.genre)).length, pir = raidsPirates().length, a = assauts().length + pir;
+  const outil = (i, act, titre, image, n, cl = "") => `<button class="outil ${cl}" data-act="${act}" data-bulle="${ech(titre)}" aria-label="${ech(titre)}" style="left:${i}px">${pic(image)}${n === undefined ? "" : `<b>${n}</b>`}</button>`;
+  poser("#h-outils", outil(0, "page:notes", "Bloc-notes", "i_notes") + outil(29, "page:villages", `Villages : ${nPrets} tribut${nPrets > 1 ? "s" : ""} à récolter`, "i_bourse", nPrets) + outil(58, "page:travaux", "Vue d'ensemble de la ville", "i_oeil")
+    + g("volute", 92, 0) + outil(112, "ouvrir:agora", "Agora : simulateur de combat", "case_vide", undefined, "nu") + outil(141, "page:armee", `Formations en cours : ${c.forme.length}`, "i_casque", c.forme.length)
+    + outil(170, "page:mouvements:troupes", a ? `${pir ? "Attaque ou raid pirate" : "Attaque ennemie"} en route (${a})` : `Mouvements de troupes : ${nTroupes}`, "i_epee", nTroupes + a, a ? "alerte" : "") + outil(199, "page:mouvements:convois", "Convois de ressources", "i_commerce", mesTrajets(m => ["convoi", "offrande"].includes(m.genre)).length)
+    + outil(228, "page:mouvements:conquetes", "Navires de colons en route", "i_conquete", mesTrajets(m => m.unites?.colon > 0 && ["attaque", "fondation"].includes(m.genre)).length) + g("volute", 260, 0, 'data-miroir'));
+  // Nom de la ville et effets en cours
+  const effets = [];
+  if (S.t < S.protection) effets.push(["e_paix", "Protection des débutants : aucune attaque ennemie", S.protection]);
+  if (c.miliceFin) effets.push(["e_milice", `Milice levée : ${c.unites.milice} hommes, production divisée par deux`, c.miliceFin]);
+  if (c.etude) effets.push(["e_etude", `Étude en cours : ${D.recherches[c.etude.id].nom}`, c.etude.fin]);
+  for (const s of c.sorts) effets.push([G.sort(s.id), `${D.sorts[s.id].nom} : ${D.sorts[s.id].texte}`, s.fin]);
+  const seul = mes.length < 2 ? "disabled" : "", fl = (act, nom, x, n) => `<button class="r" data-act="${act}" aria-label="${nom}" ${act === "liste:villes" ? "" : seul} style="${boite(x, 4, 16, 24)};--a:var(--g-${n});--b:var(--g-${n}2);--c:var(--g-${n}3)"></button>`;
+  poser("#h-nom", (PREFS.effets ? g("ville_nom", 0, 0) : `<i class="g coupe" style="${boite(0, 0, 206, 29)};background-image:var(--g-ville_nom)"></i>`) + g("ornement", 56, PREFS.effets ? 55 : 28) + fl("voisine:-1", "Ville précédente", 4, "fl_g") + fl("liste:villes", "Choisir une ville", 169, "fl_b") + fl("voisine:1", "Ville suivante", 186, "fl_d")
+    + `<button class="nomville" data-act="vue:cite" data-bulle="Entrer dans la ville">${ech(c.nom)}</button>` + (PREFS.effets ? `<div class="effets">${effets.map(e => `<span data-bulle="${ech(e[1])}" data-fin="${e[2]}">${e[0][0] === "<" ? e[0] : pic(e[0])}</span>`).join("")}</div>` : "")
+    + `<button class="r" data-act="pref:effets" aria-label="${PREFS.effets ? "Masquer" : "Afficher"} les effets en cours" style="${boite(94, PREFS.effets ? 57 : 30, 19, 14)};--a:var(--g-chevron_${PREFS.effets ? "haut" : "bas"});--b:var(--g-chevron_${PREFS.effets ? "haut" : "bas"}2)"></button>`
+    + (liste === "villes" ? `<div class="liste" style="left:18px;top:29px;width:170px">${mes.map(x => `<button data-act="diriger:${x.id}" ${x === c ? 'aria-current="true"' : ""}>${ech(x.nom)}</button>`).join("")}</div>` : ""));
+  // Ressources
+  const res = (i, image, v, k, bulle, act) => `<button class="ress ${k > .99 ? "plein" : ""}" data-act="${act}" data-bulle="${ech(bulle)}" style="--i:${i}"><i class="arc" style="--v:${(k * 100).toFixed(0)}%"></i>${pic(image)}<b class="${v >= 1000 ? "long" : ""}">${nb(v)}</b></button>`;
+  const libre = M.popLibre(S, c), max = M.popMax(c);
+  poser("#h-res", M.RES.map((r, i) => res(i, ["i_bois", "i_pierre", "i_argent"][i], c.res[r], Math.min(1, c.res[r] / cap), `${D.ressources[r]} : ${nb(c.res[r])} sur ${nb(cap)}\n+${nb(M.production(S, c, r))} par heure`, "ouvrir:" + ["scierie", "carriere", "mine"][i])).join("") + res(3, "i_pop", libre, Math.max(0, libre / max), `Population libre : ${nb(libre)} sur ${nb(max)}`, "ouvrir:ferme").replace(" plein", ""));
+}
+
+function dessinerGauche() {
+  const c = cite(), p = ici(), L = M.classement(S), moi = L.find(x => x.moi), loin = Scene.zoom() < .6, h = Math.floor(M.heure(S.t)), mn = Math.floor(M.heure(S.t) * 60 % 60), page = ouvert?.page, admin = M.adminActif(S);
+  const val2 = (id, v) => `<input id="${id}" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Coordonnée ${id === "co-x" ? "X" : "Y"}" value="${ech(form[id] ?? v)}">`;
+  const CONS = [["administrateur", "Administrateur"], ["negociant", "Négociant"], ["pretresse", "Prêtresse"], ["commandant", "Commandant"], ["capitaine", "Capitaine"]];
+  poser("#h-gauche", `<i class="g mur" style="${boite(0, 33, 138, 129)}"></i>` + g("rond_5", 0, 4) + g("coordonnees", 0, 91) + g("rideau", 0, 117)
+    + rond("monde", "Carte du monde", 18.5, 39.5, "i_monde", { fond: vue === "carte" && loin ? "disque2" : "disque" }) + rond("ile", "Vue de l'île", 51, 22, "i_ile", { fond: vue === "carte" && !loin ? "disque2" : "disque" }) + rond("vue:cite", "Vue de la ville", 86.5, 22, "i_ville", { fond: vue === "cite" ? "disque2" : "disque" }) + rond("viser", "Centrer sur ma ville", 118.5, 39.5, "i_vers_ville")
+    + rond(vue === "cite" ? "marteau" : "pref:noms", vue === "cite" ? (chantiers ? "Masquer les constructions" : "Afficher les constructions") : PREFS.noms ? "Masquer les noms" : "Afficher les noms", 69, 50, "i_roue", { fond: "petit", survol: "petit2" })
+    + txt(66, 69, 31, 14, `${Math.floor(p.x / 100)}${Math.floor(p.y / 100)}`, "or") + `<span class="bulleur" data-bulle="Zone de la carte" style="${boite(42, 60, 56, 30)}"></span>`
+    + rond("signet", "Enregistrer ce lieu", 18, 109, "i_drapeau") + `<div class="coord">${val2("co-x", p.x)}${val2("co-y", p.y)}<button class="r" data-act="liste:lieux" aria-label="Lieux enregistrés" style="${boite(54, 2, 13, 14)};--a:var(--g-fl_b);--b:var(--g-fl_b2)"></button></div>` + rond("aller", "Aller à ces coordonnées", 117, 109, "i_aller")
+    + rond("page:rang", "Tes points", 37, 144, "", { fond: "embleme", survol: "embleme2" }) + txt(53, 137, 56, 14, nb(moi.points), "or petit")
+    + g("bande", 0, 162) + txt(0, 164, 138, 18, `${String(h).padStart(2, "0")}:${String(mn).padStart(2, "0")} &nbsp;Jour ${M.jour(S.t)}`, "heure") + g("bande", 0, 186)
+    + `<div class="vit" role="group" aria-label="Vitesse du temps">${D.reglages.vitesses.map(v => `<button data-act="vitesse:${v}" aria-pressed="${S.vitesse === v}" data-bulle="${v ? `Vitesse ×${v}` : "Pause"}" aria-label="${v ? `Vitesse ×${v}` : "Pause"}">${v ? "×" + v : "II"}</button>`).join("")}<button data-act="saut" data-bulle="Avancer jusqu'au prochain événement" aria-label="Avancer jusqu'au prochain événement">▶I</button></div>`
+    + g("bande_portraits", 0, 210) + CONS.map(([k, nom], i) => `<button class="portrait ${k === "administrateur" && admin || k === "negociant" && M.negociantActif(S) ? "actif" : ""}" data-act="page:conseillers" data-bulle="${nom}${k === "administrateur" && admin ? " : actif" : ""}" aria-label="${nom}" style="${boite(1 + i * 28, 214, 25, 25)};--a:var(--g-p_${k})"></button>`).join("")
+    + (liste === "lieux" ? `<div class="liste" style="left:30px;top:119px;width:150px">${S.cites.filter(x => x.joueur).map(x => { const q = coord(Scene.place(x)); return `<button data-act="allera:${q.x}:${q.y}">${ech(x.nom)} <small>${q.x} | ${q.y}</small></button>`; }).join("")}${(S.signets || []).map((q, i) => `<span><button data-act="allera:${q.x}:${q.y}">${ech(q.nom)} <small>${q.x} | ${q.y}</small></button><button class="x" data-act="oublier:${i}" aria-label="Oublier ce lieu">×</button></span>`).join("")}</div>` : ""));
+  const rap = nonLus(S.rapports), mes = nonLus(S.messages), E = [["page:messages", "Messages" + (mes ? ` (${mes})` : ""), "i_message", mes], ["page:rapports", "Rapports" + (rap ? ` (${rap})` : ""), "i_rapport", rap], ["page:bientot:alliance", "Alliance", "i_alliance"], ["page:bientot:forum_alliance", "Forum d'alliance", "i_forum_alliance"], ["ouvrir:olympe", "Olympus", "i_olympe"], ["page:rang", `Rang (${L.indexOf(moi) + 1})`, "i_rang"], ["page:profil", "Profil", "i_profil"], ["page:bientot:inviter", "Inviter des amis", "i_inviter"], ["page:bientot:forum", "Forum", "i_forum"]];
+  poser("#h-menu", (PREFS.menu ? `<nav aria-label="Menu">${E.map(([act, nom, i, n]) => `<button class="entree ${n ? "neuf" : ""} ${i === "i_forum_alliance" ? "gris" : ""}" data-act="${act}"><i class="disque">${pic(i)}</i>${ech(nom)}</button>`).join("")}</nav>` : "")
+    + `<div class="piedmenu">${g("menu_pied", 0, 0)}${g("lierre_menu", 114, -34)}<button class="r" data-act="pref:menu" aria-label="${PREFS.menu ? "Replier" : "Déplier"} le menu" style="${boite(60, 7, 19, 14)};--a:var(--g-chevron_${PREFS.menu ? "haut" : "bas"});--b:var(--g-chevron_${PREFS.menu ? "haut" : "bas"}2)"></button></div>`);
+}
+
+function dessinerDroite() {
+  const c = cite(), T = compte(c.unites), n = T.reduce((s, [, k]) => s + k, 0), h0 = T.length ? Math.ceil(T.length / 3) * 49 + 5 : 0, h = (debout() || couche()) && h0 > innerHeight / echelle() - (debout() ? 84 : 0) - 372 - 92 ? 0 : h0; // sur téléphone, seulement si la place suffit
+  poser("#h-droite", `<i class="g mur2" style="${boite(4, 126, 136, 125)}"></i>` + g("or_cadre", -40, 3) + g("i_or", 12, 13) + txt(56, 22, 68, 22, nb(S.or || 0), "or grand") + `<button class="acheter" data-act="page:or" style="${boite(9, 64, 127, 23)}">Acheter de l'or</button>`
+    + g("lierre_d", 90, 176) + g("anneau", -3, 125) + (c.dieu ? `<button class="medaillon" data-act="temple:dieu" data-bulle="${D.dieux[c.dieu]} : ouvrir le temple" aria-label="Dieux" style="${boite(32, 141, 76, 86)}">${G.dieu(c.dieu)}</button>` : `<button class="r" data-act="temple:dieu" data-bulle="${c.niv.temple ? "Aucun dieu vénéré : en choisir un" : "Construis le temple pour vénérer un dieu"}" aria-label="Dieux" style="${boite(31, 140, 78, 88)};--a:var(--g-meduse);--b:var(--g-meduse)"></button>`)
+    + g("bras_g", 1, 95) + g("bras_d", 77, 95) + rond("page:reglages", "Réglages", 19.5, 126, "i_reglages") + rond("pref:son", PREFS.son ? "Couper le son" : "Activer le son", 48.5, 109, PREFS.son ? "i_son" : "i_muet", { fond: "petit", survol: "petit2" }) + rond("page:aide", "Aide", 91, 109, "i_aide", { fond: "petit", survol: "petit2" }) + rond("quitter", "Enregistrer et mettre en pause", 121, 126, "i_quitter")
+    + g("faveur", 34, 211) + rond("temple:sorts", c.dieu ? `Lancer un sort. Faveur : ${nb(M.faveur(S, c))} sur ${D.reglages.faveur.max}, +${nb(M.prodFaveur(S, c))} par heure` : "Sorts et faveur divine", 54, 230, "i_eclair") + (c.dieu ? txt(71, 222, 36, 16, nb(M.faveur(S, c)), "or petit") : "")
+    + g("socle_heros", -1, 251) + `<button class="r cadre" data-act="page:bientot:heros" data-bulle="Héros" aria-label="Héros" style="${boite(6, 257, 26, 24)};--a:var(--g-couronne);--b:var(--g-couronne)"></button><button class="btn heros" data-act="page:bientot:heros" style="${boite(36, 256, 102, 26)}">Héros</button>`
+    + g("socle_pieces", 0, 292) + `<span class="jeton rouge" data-bulle="Cités pillées" style="left:7px;top:298px"></span>${txt(24, 298, 42, 15, nb(S.stats.victoires), "or droite petit")}<span class="jeton bleu" data-bulle="Points de recherche disponibles" style="left:80px;top:298px"></span>${txt(96, 298, 40, 15, nb(M.points(c)), "or droite petit")}`
+    + (h ? `<div class="armee-ville" style="height:${h}px">${Object.keys(U).filter(u => c.unites[u] > 0).map(u => `<button class="vign" data-act="troupe:${u}" data-fiche="armee:${u}" aria-label="${nb(c.unites[u])} ${plur(u, c.unites[u])}">${G.portrait(u)}<b>${nb(c.unites[u])}</b></button>`).join("")}</div>` : "") + g("pied", -1, 343 + h) + g("socle_troupes", -1, 318) + `<button class="troupes-ville" data-act="page:armee" data-bulle="Troupes dans la ville" style="${boite(32, 322, 84, 17)}">${pic("i_troupes")}<b>${nb(n)}</b></button>`);
+}
+
+function dessinerBas() {
+  const c = cite(), L = M.quetesEnCours(S).filter(e => e.q), n = L.filter(e => e.fait).length, tete = L.sort((a, b) => avancee(b) - avancee(a))[0], b = M.bilanQuetes(S), pretes = `${n} récompense${n > 1 ? "s" : ""} à recevoir`;
+  poser("#h-quete", g("quete_socle", 4, 57) + `<button class="quete" data-act="page:quete" data-bulle="${ech(n ? pretes : tete ? `Quêtes : ${b.faites} sur ${b.total}\nBientôt finie : ${tete.q.nom}, ${avancee(tete)} %` : "Toutes les quêtes sont accomplies")}" aria-label="Quêtes">${g("quete", -1, 0)}${tete ? g(n ? "quete_signe" : "quete_signe2", 29, -4) : ""}</button>` + txt(6, 59, 58, 11, `${b.faites} / ${b.total}`, "blanc") + rond("page:quete", n ? pretes : "Voir les quêtes", 35, 87, "", { fond: "quete_coffre", survol: "quete_coffre", actif: n > 0 }) + (n ? `<b class="pastille" style="left:49px;top:92px">${n}</b>` : "")
+    + `<button class="savoir-ville" data-act="ouvrir:academie" data-bulle="Points de savoir : ${nb(S.savoir)}\nUn par quête. Ils paient les recherches de l'académie.">${G.savoir()}<b>${nb(S.savoir)}</b></button>`
+    + (n || !S.queteVue ? g("fleche", 78, 52, 'data-fleche') : ""));
+  const ouvertes = vue === "cite" && chantiers, W = Math.min(655, Math.floor(innerWidth / echelle())), places = M.placesFile(S, c), adm = M.adminActif(S), R = D.reglages.administrateur, finSlots = adm ? W - 150 : Math.round(W * .49), x0 = 92, pas = Math.min(105, (finSlots - x0) / Math.max(places, c.file.length));
+  const cases = Array.from({ length: Math.max(places, c.file.length) }, (_, i) => { const f = c.file[i], x = Math.round(x0 + pas * (i + .5) - 20); return f
+    ? `<div class="chantier suivi" style="left:${x}px"><button data-act="ouvrir:${f.b}" data-bulle="${B[f.b].nom}, niveau ${f.n}" aria-label="${B[f.b].nom}, niveau ${f.n}"><img src="${Scene.url(`icones/bat_${f.b}.webp`)}" alt=""><b>${f.n}</b></button><button class="annuler" data-act="annuler:${i}" data-bulle="Annuler et récupérer les ressources" aria-label="Annuler ${B[f.b].nom}">×</button>${i ? `<small>${duree(f.fin - f.deb)}</small>` : `${minuterie(f.deb, f.fin)}<i class="jauge"><i class="rempli"></i></i>`}</div>`
+    : `<button class="libre" data-act="ouvrir:conseil" data-bulle="Emplacement libre" aria-label="Emplacement libre : choisir un bâtiment" style="left:${x}px"></button>`; }).join("");
+  poser("#h-file", `<div style="width:${W}px"><i class="fond"></i>${g("file_g", 0, 0)}${g("file_d", W - 278, 0)}${W < 572 ? g("file_g", 0, 0, 'data-coupe') : ""}`
+    + `<button class="r" data-act="marteau" data-bulle="${ouvertes ? "Fermer les constructions" : "Constructions possibles"}" aria-label="Constructions possibles" aria-pressed="${ouvertes}" style="${boite(21, 17, 58, 58)};--a:var(--g-marteau${ouvertes ? 2 : ""});--b:var(--g-marteau2)"></button>${cases}${g("file_trait", finSlots + 2, 17)}`
+    + `<div class="admin" style="left:${finSlots + 8}px;right:22px">${adm ? `<button class="tete-admin" data-act="page:conseillers" data-bulle="Administrateur actif"></button><p>Encore<br><b>${minuterie(0, S.adminFin)}</b></p>` : `<button class="tete-admin" data-act="page:conseillers" data-bulle="Administrateur"></button><div><p>Activez l'administrateur pendant ${R.jours} jours et débloquez ${D.reglages.fileAdministrateur} emplacements</p><button class="btn" data-act="activer">Activer pour ${R.or} <i class="piece"></i></button></div>`}</div></div>`);
+}
+// Téléphone tenu debout, ou couché
+const debout = () => innerWidth < 900 && innerHeight > innerWidth, couche = () => innerHeight < 500 && innerWidth > innerHeight && innerWidth < 1100;
+function echelle() { // l'écran de référence fait 1383 x 696
+  const w = innerWidth, h = innerHeight; return (debout() ? Math.max(.6, w / 440) : couche() ? Math.max(.6, Math.min(w / 860, h / 400)) : Math.max(.6, Math.min(w / 1383, h / 696, 1.7))) * PREFS.echelle;
+}
+function cadrer() { const i = $("#ihm"), z = echelle(); i.style.zoom = z; i.classList.toggle("etroit", debout()); i.classList.toggle("couche", couche()); }
+function temps() {
+  document.querySelectorAll("time[data-fin]").forEach(e => {
+    const t = duree(e.dataset.fin - S.t); if (e.textContent !== t) e.textContent = t;
+    const b = e.closest(".suivi")?.querySelector(".rempli"); if (b) b.style.width = Math.min(100, Math.max(0, (S.t - e.dataset.deb) / (e.dataset.fin - e.dataset.deb) * 100)) + "%";
+  });
+}
+
+// ---------- Infobulles, sons, déplacement des fenêtres ----------
+addEventListener("pointerover", e => {
+  const b = e.target.closest?.("[data-bulle],[data-fiche]"); if (!b || e.pointerType === "touch") { $("#bulle").hidden = true; return; } bulle(b);
+});
+function bulle(b) {
+  const z = $("#bulle");
+  z.classList.toggle("riche", !!b.dataset.fiche); if (b.dataset.fiche) z.innerHTML = F.fiche(b.dataset.fiche); else z.textContent = b.dataset.bulle + (b.dataset.fin ? `\nEncore ${duree(b.dataset.fin - S.t)}` : ""); z.hidden = false;
+  const r = b.getBoundingClientRect(), w = z.offsetWidth, h = z.offsetHeight; z.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + "px"; z.style.top = (r.bottom + h + 10 > innerHeight ? Math.max(4, r.top - h - 6) : r.bottom + 6) + "px";
+}
+// Au doigt, un appui long montre l'infobulle ; le clic qui suit est ignoré
+let appui = 0, appuiLong = false, depart = null;
+const lacher = () => { clearTimeout(appui); depart = null; };
+addEventListener("pointerdown", e => {
+  lacher(); $("#bulle").hidden = true; appuiLong = false; if (e.pointerType !== "touch" || !e.isPrimary) return;
+  const b = e.target.closest?.("[data-bulle],[data-fiche]"); if (!b) return; depart = [e.clientX, e.clientY];
+  appui = setTimeout(() => { if (!b.isConnected) return; appuiLong = true; bulle(b); }, 480);
+});
+addEventListener("pointermove", e => { if (depart && Math.hypot(e.clientX - depart[0], e.clientY - depart[1]) > 8) lacher(); });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, lacher);
+addEventListener("contextmenu", e => { if (appuiLong || e.pointerType === "touch") e.preventDefault(); });
+document.addEventListener("click", e => { if (appuiLong) { appuiLong = false; e.stopPropagation(); e.preventDefault(); } }, true);
+let audio, dernierMessage;
+function sonner(notes, volume = .04) {
+  if (!PREFS.son) return; try { audio ||= new AudioContext();
+    notes.forEach((f, i) => { const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + i * .11; o.type = "triangle"; o.frequency.value = f; v.gain.setValueAtTime(volume, t); v.gain.exponentialRampToValueAtTime(.0001, t + .22); o.connect(v).connect(audio.destination); o.start(t); o.stop(t + .24); }); } catch {}
+}
+let prise = null, posFen = null;
+addEventListener("pointerdown", e => { const t = e.target.closest?.("#fen-titre"); if (!t || debout() || couche() || e.target.closest("button")) return; const r = $("#fen").getBoundingClientRect(); prise = [e.clientX - r.left, e.clientY - r.top]; t.setPointerCapture(e.pointerId); });
+addEventListener("pointermove", e => { if (!prise) return; const k = echelle(); posFen = [Math.max(-200, Math.min(innerWidth / k - 80, (e.clientX - prise[0]) / k)), Math.max(0, Math.min(innerHeight / k - 50, (e.clientY - prise[1]) / k))]; placerFen(); });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, () => { prise = null; });
+function placerFen() { const f = $("#fen"); f.style.left = posFen ? posFen[0] + "px" : ""; f.style.top = posFen ? posFen[1] + "px" : ""; f.style.maxHeight = posFen ? `calc(100% - ${Math.round(posFen[1]) + 8}px)` : ""; f.classList.toggle("deplacee", !!posFen); }
+
+// ---------- Fenêtres propres à l'interface ----------
+const onglets = p => `<div class="onglets">${[["travaux", "Bâtiments"], ["armee", "Armée"]].map(([k, n]) => `<button data-act="onglet:${k}" ${k === p ? 'aria-current="page"' : ""}>${n}</button>`).join("")}</div>`;
+const NOMS_TRAJET = { attaque: "Attaque", retour: "Retour", espion: "Espion vers", renfort: "Renfort vers", convoi: "Convoi vers", offrande: "Offrande pour", fondation: "Colons vers", illusion: "Illusion vers" };
+function pageMouvements(genre) {
+  const F = { troupes: m => ["attaque", "renfort", "retour", "espion", "illusion"].includes(m.genre), convois: m => ["convoi", "offrande"].includes(m.genre), conquetes: m => m.unites?.colon > 0 && ["attaque", "fondation"].includes(m.genre) }[genre];
+  const ligne = (m, ennemi) => { const v = M.but(S, m); return `<div class="ligne suivi ${ennemi ? "alerte" : ""}"><span><b>${ennemi ? `${ech(S.cites[m.de].nom)} attaque ${ech(v.nom)}` : `${NOMS_TRAJET[m.genre]} ${ech(["attaque", "retour"].includes(m.genre) ? de(v.nom) : v.nom)}`}</b>${!ennemi && m.unites ? `<br><small>${compte(m.unites).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ")}</small>` : ""}${(ennemi ? m.sortsDef : m.sorts)?.length ? `<br><small>Sorts : ${(ennemi ? m.sortsDef : m.sorts).map(s => D.sorts[s].nom).join(", ")}</small>` : ""}${m.res ? `<br><small>${M.RES.filter(r => m.res[r]).map(r => `${nb(m.res[r])} ${D.ressources[r].toLowerCase()}`).join(", ")}</small>` : ""}</span>${minuterie(m.dep, m.arr)}${!ennemi && ["attaque", "renfort", "fondation"].includes(m.genre) ? btn("rappeler:" + m.id, "Rappeler", 0, "sec") : ennemi && Object.values(D.sorts).some(x => x.dieu === cite().dieu && x.cible.includes("assaut")) ? btn("temple:sorts", "Lancer un sort", 0, "sec") : "<span></span>"}<i class="jauge"><i class="rempli"></i></i></div>`; };
+  const L = [...(genre === "troupes" ? [...raidsPirates().map(lignePirate), ...assauts().map(m => ligne(m, 1))] : []), ...mesTrajets(F).map(m => ligne(m))];
+  return L.join("") || `<p>${{ troupes: "Aucune troupe en déplacement. Choisis une cible sur la carte pour lancer une attaque.", convois: "Aucun convoi en route. Un marché et une deuxième cité sont nécessaires.", conquetes: "Aucun navire de colons en route. Il se construit au port, après l'étude « Navire de colonisation »." }[genre]}</p>`;
+}
+const lignePirate = b => `<div class="ligne suivi alerte"><span><b>Pirates vers ${ech(S.cites[b.cible].nom)}</b><br><small>${ech(b.nom)}, niveau ${b.niv}</small></span>${minuterie(b.dep, b.arr)}${btn("voirpirate:" + b.id, "Voir", 0, "sec")}<i class="jauge"><i class="rempli"></i></i></div>`;
+const TRIO = D.reglages.pirates.repaires.trio;
+const cale = x => M.RES.reduce((s, r) => s + Math.floor(x.cale[r]), 0);
+const butinTexte = n => `${nb(n)} ${n > 1 ? "ressources" : "ressource"} à bord`;
+const pagePirates = () => { const Q = S.pirates, N = [...Q.bateaux].sort((a, b) => cale(b) - cale(a));
+  return `<h3>Cités pirates</h3>${Q.cites.length ? `<p class="note">Trois lieux, du plus facile au plus difficile. Ils disparaissent dans ${minuterie(0, Q.cites[0].fin)}.</p>${Q.cites.map(x => `<div class="ligne"><span><b>${ech(x.nom)}</b><br><small>Difficulté ${TRIO[x.type].force}, ${nb(cale(x))} ressources${x.tombe ? ", garnison battue" : ""}</small></span><span></span>${btn("voirpirate:" + x.id, "Voir", 0, "sec")}</div>`).join("")}` : `<p>Aucune cité pirate en ce moment. Elles apparaissent dans ${minuterie(0, Q.repaires)}.</p>`}
+    <h3>Bateaux en mer</h3>${N.map(b => `<div class="ligne"><span><b>${ech(b.nom)}</b><br><small>Niveau ${b.niv}, ${butinTexte(cale(b))}</small></span><span class="${b.cible !== null && S.cites[b.cible].joueur ? "non" : ""}">${b.enRoute ? (b.cible !== null ? "vers " + ech(S.cites[b.cible].nom) : "en mer") : "à l'ancre"}</span>${btn("voirpirate:" + b.id, "Voir", 0, "sec")}</div>`).join("") || "<p>La mer est calme. D'autres viendront.</p>"}`; };
+const villagesProches = () => S.villages.filter(v => v.conquis || S.cites.some(c => c.joueur && c.ile === v.ile)); // les autres demandent d'abord une ville sur leur île
+const pageVillages = () => `<p class="note">Un village conquis verse un tribut aux cités de son île. Fonde une ville sur une autre île pour en atteindre d'autres.</p>${villagesProches().map(v => `<div class="ligne"><span><b>${ech(v.nom)}</b><br><small>Île ${D.iles[v.ile].nom}, niveau ${v.niv}</small></span><span>${!v.conquis ? "à conquérir" : v.pret > S.t ? minuterie(S.t, v.pret) : `<b class="oui">tribut prêt</b>`}</span>${btn("voirvillage:" + v.id, "Voir", 0, "sec")}</div>`).join("")}`;
+const pageMessages = () => (S.messages || []).map(m => `<div class="ligne ${m.lu ? "" : "nonlu"}"><span>${ech(m.texte)}</span><small>${moment(m.t)}</small></div>`).join("") || "<p>Aucun message. Les fins de travaux, d'études et de formations s'afficheront ici.</p>";
+const pageRang = () => `<table><tr><th>Rang</th><th>Maître</th><th>Cités</th><th>Points</th><th>Victoire</th></tr>${M.classement(S).map((l, i) => `<tr class="${l.moi ? "moi" : ""}"><td>${i + 1}</td><td>${ech(l.moi ? "Toi" : `Maître de ${l.nom}`)}</td><td>${l.cites}</td><td>${nb(l.points)}</td><td>${nb(S.concours.victoire[l.moi ? "moi" : l.id] || 0)}</td></tr>`).join("")}</table><p class="note">Les points de victoire se gagnent sur les trois îles des divinités, par le menu Olympus. Les points viennent des bâtiments et de la population des troupes présentes en ville.</p>`;
+function pageProfil() {
+  const L = M.classement(S), i = L.findIndex(x => x.moi), mes = S.cites.filter(c => c.joueur);
+  return `<div class="effet"><span>Rang</span><b>${i + 1} sur ${L.length}</b><span>Points</span><b>${nb(L[i].points)}</b><span>Villages conquis</span><b>${S.villages.filter(v => v.conquis).length} sur ${villagesProches().length}</b><span>Cités pillées</span><b>${S.stats.victoires}</b><span>Difficulté</span><b>${D.reglages.difficultes[S.difficulte].nom}</b></div><h3>Tes cités</h3>${mes.map(c => `<div class="ligne"><span><b>${ech(c.nom)}</b><br><small>Île ${D.iles[c.ile].nom}</small></span><span>${nb(M.pointsCite(S, c))} points</span>${btn("diriger:" + c.id, "Diriger", 0, "sec")}</div>`).join("")}`;
+}
+function pageQuete() {
+  const c = cite(), cap = M.capaciteDe(c), b = M.bilanQuetes(S), or = D.reglages.orParQuete;
+  const carte = e => {
+    const w = e.voie, tete = `<header><img src="${Scene.url(`icones/${w.icone}.webp`)}" alt=""><span>${w.nom}</span><small>${Math.min(e.i + 1, w.quetes.length)} / ${w.quetes.length}</small></header>`;
+    if (!e.q) return `<article class="carte-quete finie">${tete}<h3>Voie accomplie</h3><p>Tu as terminé toutes les quêtes de cette voie.</p></article>`;
+    const perdu = M.RES.some(r => c.res[r] + e.q.gain > cap), voir = e.q.voir || "ouvrir:" + (e.q.but[0] === "bat" ? e.q.but[1] : U[e.q.but[1]].lieu);
+    return `<article class="carte-quete ${e.fait ? "prete" : ""}">${tete}<h3>${e.q.nom}</h3><p>${e.q.texte}</p><div class="jauge grande"><i class="rempli" style="width:${avancee(e)}%"></i><b>${nb(Math.min(e.v, e.but))} / ${nb(e.but)}</b></div>`
+      + `<div class="cout"><span class="don">${G.savoir()}${D.reglages.savoirParQuete}</span><span class="${perdu ? "non" : ""}" ${perdu ? 'data-bulle="L\'entrepôt est trop plein : une partie sera perdue"' : ""}>${M.RES.map(ic).join("")}${nb(e.q.gain)}</span><span><i class="piece"></i>${or}</span></div>`
+      + `<footer>${e.fait ? btn("recevoir:" + w.id, "Recevoir la récompense") : btn(voir, "Y aller", 0, "sec")}</footer></article>`;
+  };
+  return `<div class="tete-quetes">${pic("p_quete")}<div><p><b>${b.faites} ${b.faites > 1 ? "quêtes accomplies" : "quête accomplie"} sur ${b.total}.</b> Six voies avancent en même temps, dans l'ordre que tu veux.</p><p>Chaque quête donne un point de savoir, qui paie une recherche à l'académie. Les ressources vont à ${ech(c.nom)}.</p></div><button class="savoir-total" data-act="ouvrir:academie" data-bulle="Ouvrir l'académie">${G.savoir()}<b>${nb(S.savoir)}</b><small>savoir</small></button></div>${carteRecit()}<div class="cartes-quetes">${M.quetesEnCours(S).map(carte).join("")}</div>`;
+}
+// ---------- Récit : quête scénarisée (réglages : recit dans donnees.js) ----------
+const RECIT = D.recit, NOMS_RECIT = { rescape: "Une rescapée", conseiller: "Ton conseiller", chef: RECIT.chef, poseidon: "Poséidon" };
+const texteRecit = (t, e) => ech(t.replace(/\{(\w+)\}/g, (_, k) => ({ ville: e.cite.nom, deville: de(e.cite.nom), cite: e.base.nom, chef: RECIT.chef })[k])); // noms de la partie
+const portraitRecit = q => q === "poseidon" ? G.dieu("poseidon") : q === "conseiller" ? pic("p_quete") : G.personne(q);
+const jaugeRecit = e => e.etape.cle === "navire" ? "" : `<div class="jauge grande"><i class="rempli" style="width:${avancee(e)}%"></i><b>${nb(Math.min(e.v, e.but))} / ${nb(e.but)}</b></div>`;
+function carteRecit() { // rappel en tête de la page des quêtes
+  const e = M.etatRecit(S); if (!e) return "";
+  return `<article class="carte-recit ${e.fait ? "prete" : ""}"><span class="buste">${portraitRecit(e.etape.qui)}</span><div><h3>${RECIT.nom} <small>${e.i} / ${e.n}</small></h3><p>${texteRecit(e.etape.consigne, e)}</p></div>${btn("page:recit", e.fait ? "Continuer" : "Voir la quête", 0, e.fait ? "" : "sec")}</article>`;
+}
+function exigences(c) { // ce que demande le prochain navire de colons, avec ce qui est déjà rempli
+  const n = M.rangVille(S, c), x = M.exigeColon(S, c), l = (nom, v, ok) => `<span>${nom}</span><b class="${ok ? "oui" : "non"}">${v}</b>`;
+  return `<h3>Navire de colons pour ta ${n}<sup>e</sup> ville</h3><div class="effet">${l("Port", `niveau ${x.port}`, c.niv.port >= x.port)}${l("Académie", `niveau ${x.academie}`, c.niv.academie >= x.academie)}${l("Recherche", D.recherches.colonisation.nom, M.sait(c, "colonisation"))}${l("Prix", `${nb(M.coutUnite(S, c, "colon")[0])} de chaque ressource`, M.coutUnite(S, c, "colon").every((v, i) => c.res[M.RES[i]] >= v))}</div>`;
+}
+function pageRecit() {
+  const e = M.etatRecit(S);
+  if (!e) { if (S.recit.etape < 1) return "<p>Rien à signaler pour l'instant.</p>"; const v = S.cites[S.recit.cite];
+    return `<div class="recit"><span class="buste">${portraitRecit("conseiller")}</span><div><h3>${v ? `${ech(v.nom)} est à toi` : "Île déjà tenue"}</h3><p>${v ? `${RECIT.chef} est vaincu et tu règnes sur une ville de plus.` : "Toutes les places de ton île sont prises."} Pour la suivante, construis toi-même un navire de colons et envoie-le vers un terrain libre. Les conditions montent à chaque ville.</p>${exigences(cite())}</div></div><div class="rang">${btn("ouvrir:port", "Aller au port", 0, "sec")}${btn("fermer", "Fermer")}</div>`; }
+  const x = e.etape, gains = [x.savoir ? `<span class="don">${G.savoir()}${x.savoir}</span>` : "", `<span>${M.RES.map(ic).join("")}${nb(x.gain)}</span>`, x.or ? `<span><i class="piece"></i>${x.or}</span>` : "", x.cle === "navire" ? `<span class="don">1 navire de colons</span>` : ""].join("");
+  return `<ol class="pas-recit" aria-label="Étape ${e.i} sur ${e.n}">${RECIT.etapes.map((p, k) => `<li class="${k + 1 < e.i ? "fait" : k + 1 === e.i ? "ici" : ""}" data-bulle="${k + 1 <= e.i ? p.nom : "À venir"}">${k + 1}</li>`).join("")}</ol>
+    <div class="recit ${x.qui}"><span class="buste">${portraitRecit(x.qui)}</span><div><small>${NOMS_RECIT[x.qui]}</small><h3>${x.nom}</h3>${(e.fait && x.reussi ? [x.reussi] : x.dit).map(p => `<p>${texteRecit(p, e)}</p>`).join("")}</div></div>
+    <div class="but-recit"><p><b>${texteRecit(x.consigne, e)}</b></p>${jaugeRecit(e)}<div class="cout">${gains}</div></div>
+    <div class="rang">${e.fait ? btn("suiteRecit", x.cle === "navire" ? x.bouton : "Recevoir et continuer") : btn("etapeRecit", texteRecit(x.bouton, e))}</div>`;
+}
+function dessinerRecit() {
+  const e = M.etatRecit(S);
+  poser("#h-recit", e ? `<button class="${e.fait ? "prete" : ""}" data-act="page:recit"><span class="buste">${portraitRecit(e.etape.qui)}</span><span><b>${RECIT.nom} <small>${e.i} / ${e.n}</small></b>${e.etape.cle === "navire" ? "Poséidon veut te parler." : e.fait ? "Étape accomplie : continue l'histoire." : texteRecit(e.etape.consigne, e)}${!e.fait && e.but > 1 ? ` (${nb(e.v)} / ${nb(e.but)})` : ""}</span></button>` : "");
+}
+function conter() { // une nouvelle étape, ou une étape accomplie, s'ouvre d'elle-même dès qu'aucune fenêtre ne gêne
+  const e = M.etatRecit(S), cle = e ? e.i + (e.fait ? "f" : "") : "";
+  if (!e || S.recit.montre === cle || ouvert || pause || chantiers) return;
+  S.recit.montre = cle; ouvrir({ page: "recit" }); sonner(e.etape.qui === "chef" && !e.fait ? [196, 185, 147] : [392, 523, 659]);
+}
+function pageOr() {
+  const c = cite(), a = D.reglages.achatOr;
+  return `<p>Tu possèdes <b>${nb(S.or || 0)} or</b>. L'or se gagne avec les quêtes ou s'échange contre des ressources de ${ech(c.nom)}. Aucun argent réel.</p>${[1, 5, 10].map(n => { const k = M.RES.map(() => a.prix * n); return `<div class="ligne"><span><b><i class="piece"></i> ${a.or * n} or</b></span>${cout(c, k)}${btn("achatOr:" + n, "Échanger", !M.peutPayer(c, k))}</div>`; }).join("")}`;
+}
+function pageConseillers() {
+  const R = D.reglages.administrateur, adm = M.adminActif(S), neg = M.negociantActif(S), N = D.reglages.negociant, L = [["pretresse", "Prêtresse"], ["commandant", "Commandant"], ["capitaine", "Capitaine"]];
+  return `<div class="ligne conseiller">${pic("p_administrateur")}<span><b>Administrateur</b><br><small>Ajoute ${D.reglages.fileAdministrateur} emplacements de construction pendant ${R.jours} jours de jeu.${adm ? ` Actif encore ${minuterie(0, S.adminFin)}.` : ""}</small></span>${btn("activer", `${adm ? "Prolonger" : "Activer"} pour ${R.or} <i class="piece"></i>`, (S.or || 0) < R.or)}</div>`
+    + `<div class="ligne conseiller">${pic("p_negociant")}<span><b>Négociant</b><br><small>+${N.bonus * 100} % de production dans toutes tes cités pendant ${N.jours} jours de jeu.${neg ? ` Actif encore ${minuterie(0, S.negociantFin)}.` : ""}</small></span>${btn("negociant", `${neg ? "Prolonger" : "Activer"} pour ${N.or} <i class="piece"></i>`, (S.or || 0) < N.or)}</div>`
+    + L.map(([k, n]) => `<div class="ligne conseiller inactif">${pic("p_" + k)}<span><b>${n}</b><br><small>Son rôle reste à définir.</small></span><span></span></div>`).join("");
+}
+const BIENTOT = { alliance: ["Alliance", "Les rivaux sont dirigés par l'ordinateur : aucune alliance n'est encore possible."], forum_alliance: ["Forum d'alliance", "Il faudra d'abord des alliances."], inviter: ["Inviter des amis", "Le jeu se joue seul pour l'instant."], forum: ["Forum", "Le jeu se joue seul pour l'instant."], heros: ["Héros", "Les héros n'existent pas encore dans le jeu."] };
+const pageBientot = k => `<div class="scene-quete">${k === "heros" ? pic("p_heros") : ""}<div><p>${BIENTOT[k][1]}</p><p class="note">Le bouton est en place, prêt pour la suite.</p></div></div>`;
+const pageAide = () => `<h3>Se déplacer</h3><p>Glisse le décor avec la souris ou le doigt, zoome avec la molette ou en écartant deux doigts. Sur téléphone, garde le doigt appuyé sur un bouton ou une image pour lire son infobulle. Les ronds en haut à gauche passent du monde à l'île et à la ville.</p><h3>Développer la ville</h3><p>Le marteau, en bas, montre les constructions possibles au-dessus de la ville : flèche verte pour construire, grise si une condition manque. Un second clic les referme. Un clic sur un bâtiment ouvre sa fenêtre. Deux chantiers tiennent dans la file, sept avec l'administrateur.</p><h3>Quêtes et savoir</h3><p>Le parchemin, en haut à gauche, ouvre six voies de quêtes, à mener en même temps. Chaque quête donne un point de savoir, et chaque recherche de l'académie en coûte un, sans aucune ressource. Il faut aussi le bon niveau d'académie et assez de points de recherche : 4 par niveau.</p><h3>Fonder des villes</h3><p>Tôt dans la partie, la quête « La cité volée » te guide vers ta deuxième ville. Pour les suivantes, il faut un navire de colons, construit au port. Le port, l'académie, le prix et la durée exigés sont faibles au début, puis montent à chaque ville. Prendre la cité d'un autre joueur demande aussi la recherche « Conquête ». Les villes tenues par un personnage, comme Phorbas, se prennent sans elle.</p><h3>Dieux et sorts</h3><p>Le temple honore une divinité par ville. Elle accorde sa faveur, heure après heure, qui paie ses sorts et ses unités mythiques. L'éclair, à droite sous le médaillon, ouvre les sorts. Ceux de combat se lancent aussi en préparant une attaque sur la carte. Les créatures ailées traversent la mer sans navire. Certains sorts frappent une attaque ennemie pendant qu'elle approche. Arès ajoute la fureur, gagnée en sacrifiant des troupes ou par la Soif de sang. Changer de divinité fait perdre ses créatures.</p><h3>La carte</h3><p>Dix petites îles forment un arc, une par joueur : trois villes au plus, et personne d'autre ne peut y fonder. Vers le centre viennent cinq grandes îles ouvertes à tous, puis les trois îles des divinités, et l'île centrale. Un navire de colons, construit au port, fonde une ville sur un terrain libre.</p><h3>Îles des divinités</h3><p>Trois îles, trois classements : offrandes de ressources à Déméter, règne sur la Cité d'Hadès, dons de faveur aux dieux. Chaque jour à minuit, les trois premiers de chaque île gagnent 3, 2 et 1 points de victoire. Le menu Olympus ouvre les classements. Un navire de colons peut y fonder une ville, qui profite du bonus de l'île.</p><h3>Les pirates</h3><p>Leurs bateaux croisent sur la carte et pillent des cités au hasard. Ils ne tuent personne. Plus il y a de troupes en ville et de remparts, moins ils emportent, et ce qui est caché reste à l'abri. Le butin s'entasse à bord : coule le bateau avec des navires de guerre ou des créatures ailées, et tout te revient, avec des troupes en prime. Deux jours après le début du monde, les cités pirates apparaissent en pleine mer : un avant-poste facile, un poste de garde moyen et l'île pirate, difficile. Elles restent 48 heures, disparaissent 48 heures, puis reviennent. Elles se prennent avec des troupes et des transports. Le drapeau noir, en haut de la carte, montre où ils sont.</p><h3>Le temps</h3><p>Les boutons sous l'heure règlent la vitesse. ▶I avance jusqu'au prochain événement. Fermé, le jeu continue lentement ; le bouton marche-arrêt le fige.</p><h3>Armée et population</h3><p>Forme les troupes à la caserne et les navires au port. Chaque unité occupe de la population, fournie par la ferme ; elle se libère si l'unité tombe au combat. L'armée se voit à droite, sous les héros, et en cliquant sur les remparts.</p><h3>Combattre</h3><p>Choisis une cible sur la carte. Le simulateur se trouve à l'agora, la place à l'obélisque au centre de la ville (ou l'icône aux épées croisées, en haut). Il suit les règles des vraies batailles, sorts et unités mythiques compris ; seuls les héros n'y servent encore que pour les essais.</p>`;
+const pageReglages = () => `<h3>Affichage</h3><div class="rang"><span>Taille de l'interface</span>${[.85, 1, 1.15, 1.3].map(v => `<button class="btn sec" data-act="taille:${v}" aria-pressed="${PREFS.echelle === v}">${Math.round(v * 100)} %</button>`).join("")}</div><div class="rang">${btn("pref:noms", PREFS.noms ? "Masquer les noms de la carte" : "Afficher les noms de la carte", 0, "sec")}${btn("pref:son", PREFS.son ? "Couper le son" : "Activer le son", 0, "sec")}</div>
+  ${S.avantTest ? `<h3>Ville de test</h3><p class="note">Tout est au maximum. Ta partie normale est gardée de côté, figée.</p><div class="rang">${btn("remplir", "Remplir ressources, or et faveur")}${btn("pirates", "Faire venir les pirates")}${btn("recit", "Rejouer « La cité volée »")}${btn("finTest", "Revenir à ma partie", 0, "sec")}</div>` : `<h3>Ville de test</h3><p class="note">Ouvre une ville où tout est au maximum. Ta partie est gardée de côté.</p><div class="rang">${btn("test", "Ouvrir la ville de test", 0, "sec")}</div>
+  <h3>Nouvelle partie</h3><p class="note">Efface la partie en cours. La difficulté règle la vitesse de développement et l'agressivité des rivaux.</p><div class="rang">${Object.entries(D.reglages.difficultes).map(([k, d]) => btn("neuf:" + k, form.neuf === k ? "Confirmer : tout effacer" : d.nom, 0, form.neuf === k ? "" : "sec")).join("")}</div>`}`;
+const PAGES = { // titre, contenu, largeur
+  travaux: ["Vue d'ensemble", () => onglets("travaux") + vueTravaux(), 780], armee: ["Vue d'ensemble", () => onglets("armee") + vueArmee(), 780], rapports: ["Rapports", () => vueRapports(), 640],
+  messages: ["Messages", pageMessages, 560], rang: ["Classement", pageRang, 460], profil: ["Profil", pageProfil, 440], quete: ["Quêtes", pageQuete, 800], recit: [() => RECIT.nom, pageRecit, 560], or: ["Acheter de l'or", pageOr, 480], conseillers: ["Conseillers", pageConseillers, 480], villages: ["Villages", pageVillages, 460],
+  centre: ["Île centrale", () => `<p>C'est ici que se jouera l'événement de fin du monde.</p><p class="note">Ses règles ne sont pas encore écrites : l'île est en place, rien ne s'y passe pour l'instant.</p>`, 400],
+  pirates: ["Pirates", pagePirates, 500], mouvements: ["Mouvements", x => pageMouvements(x), 500], notes: ["Bloc-notes", () => `<textarea id="notes" aria-label="Tes notes" placeholder="Écris ce que tu veux retenir.">${ech(S.notes || "")}</textarea>`, 420], reglages: ["Réglages", pageReglages, 460], aide: ["Aide", pageAide, 460], bientot: [x => BIENTOT[x][0], pageBientot, 400],
+};
+
+// ---------- Vues ----------
+let memoCle, memo; // la scène n'est recomposée que si quelque chose de visible a changé
+const memoriser = (cle, f) => cle === memoCle ? memo : (memoCle = cle, memo = f());
+function vueCite() {
+  const c = cite(), enCours = new Set(c.file.slice(0, 1).map(f => f.b)), heure = M.heure(S.t);
+  const poss = chantiers ? Object.fromEntries(Object.keys(B).map(b => { const n = M.prochainNiveau(c, b); return [b, { n, etat: n > B[b].max ? "max" : M.refusBatiment(S, c, b) ? "non" : "ok" }]; })) : null;
+  return memoriser(JSON.stringify(["cite", c.id, c.niv, [...enCours], Scene.etat(heure), poss]), () => Scene.ville({ nom: c.nom, niv: c.niv, enCours, heure, chantiers: poss }));
+}
+function vueCarte() {
+  return memoriser(JSON.stringify(["carte", courante, Scene.etat(M.heure(S.t)), S.t < S.protection, S.cites.map(c => [c.joueur, c.niv.conseil, c.ile, c.pnj]), S.recit.etape, S.recit.vu, S.recit.breche, S.monuments[1].tenant, S.villages.map(v => [v.conquis, v.niv]), S.trajets.map(m => [m.id, m.genre]), S.pirates.bateaux.map(b => [b.id, b.niv, b.dep, b.enRoute]), S.pirates.cites.map(x => x.id)]), () => Scene.carte(S, courante));
+}
+const mobiles = () => { if (vue === "carte") Scene.deplacer(S); };
+
+const EFFETS = {
+  conseil: n => [["Durée des travaux", Math.round(100 * .95 ** (n - 1)) + " %"]], entrepot: n => [["Capacité par ressource", nb(M.capacite(n))]],
+  scierie: n => [["Bois par heure", nb(M.prodNiveau(n))]], carriere: n => [["Pierre par heure", nb(M.prodNiveau(n))]], mine: n => [["Argent par heure", nb(M.prodNiveau(n))]],
+  ferme: n => [["Population maximale", nb(M.popFerme(n))]], caserne: n => [["Durée de formation", Math.round(100 * .93 ** Math.max(0, n - 1)) + " %"]], port: n => [["Durée de construction navale", Math.round(100 * .93 ** Math.max(0, n - 1)) + " %"]],
+  muraille: n => [["Bonus de défense", "+" + Math.round(n * D.reglages.rempartParNiveau * 100) + " %"]], academie: n => [["Points de recherche", n * D.reglages.pointsParAcademie]],
+  temple: n => [["Faveur divine par heure", nb(n * D.reglages.faveur.parNiveau)]],
+  marche: n => [["Taux d'échange", n ? Math.round(100 * M.tauxMarche({ niv: { marche: n } })) + " %" : "aucun"], ["Charge des convois", nb(500 * n)]], cachette: n => [["Protégé, par ressource", nb(M.cachetteProtege(n))]],
+};
+function amelioration(c, b, court) {
+  const n = M.prochainNiveau(c, b), r = M.refusBatiment(S, c, b); if (n > B[b].max) return `<p class="note">Niveau maximal atteint.</p>`;
+  const pop = M.popBat(b, n) - M.popBat(b, n - 1);
+  return `${cout(c, M.coutBat(b, n, c), M.tempsBat(c, b, n)).replace("</div>", pop ? `<span class="${pop > M.popLibre(S, c) ? "non" : ""}">${ic("pop")}${pop}</span></div>` : "</div>")}
+    <div class="rang">${btn("construire:" + b, c.niv[b] || n > 1 ? `Passer au niveau ${n}` : "Construire", r)}${r ? `<span class="note">${r}</span>` : ""}</div>`;
+}
+function vueTravaux() {
+  const c = cite();
+  return `<div class="contenu"><p class="note">${ech(c.nom)} : ${c.file.length} chantier${c.file.length > 1 ? "s" : ""} sur ${M.placesFile(S, c)} dans la file.</p><div class="cartes">${Object.keys(B).map(b => `<section class="rapport" style="padding:4px 0 12px"><h3>${Scene.vignette(b)}<button class="lien" data-act="ouvrir:${b}">${B[b].nom}</button> <span class="niv">niveau ${c.niv[b]}</span></h3><p class="note">${B[b].texte}</p>${amelioration(c, b)}</section>`).join("")}</div></div>`;
+}
+const statsUnite = u => { const x = U[u]; return `<div class="stats">${x.mer ? `<span>Attaque ${x.att}</span><span>Défense ${x.defMer}</span>${x.places ? `<span>${x.places} places</span>` : ""}` : `<span>Attaque ${ic(x.type)}${x.att}</span><span>Défense ${ic("c")}${x.def.c} ${ic("t")}${x.def.t} ${ic("j")}${x.def.j}</span><span>Butin ${x.butin}</span>`}${x.vol ? "<span><b>Vole</b></span>" : ""}<span>Vitesse ${x.vit}</span><span>${ic("pop")}${x.pop}</span></div>`; };
+function recrutement(c, lieu) {
+  return Object.keys(U).filter(u => U[u].lieu === lieu && (!U[u].dieu || U[u].dieu === "tous" || U[u].dieu === c.dieu || c.unites[u] > 0)).map(u => { const v = M.verrouUnite(S, c, u), m = M.maxRecrues(S, c, u);
+    return `<div class="unite ${v ? "verrou" : ""}">${G.portrait(u)}<div><h3>${U[u].nom}<span>${nb(c.unites[u] || 0)} ici</span></h3><p class="note">${U[u].texte}</p>${statsUnite(u)}</div>
+    <div>${v ? `<p class="non">${v}</p>` : `${cout(c, M.coutUnite(S, c, u), M.tempsUnite(S, c, u)).replace("</div>", U[u].faveur ? `<span class="fav ${U[u].faveur > M.faveur(S, c) ? "non" : ""}">${pic("i_eclair")}${U[u].faveur}</span></div>` : "</div>")}<div class="rang">${champ("r-" + u, "Nombre de " + U[u].nom)}<button class="btn sec" data-act="max:r-${u}:${m}">Max ${m}</button>${btn("recruter:" + u, "Former", !m)}</div>`}</div></div>`; }).join("");
+}
+function vueArmee() {
+  const c = cite(), dehors = {}; for (const m of S.trajets) if (m.de === c.id && m.unites) for (const [u, n] of compte(m.unites)) dehors[u] = (dehors[u] || 0) + n;
+  for (const [u, n] of compte(M.enGarnison(S, c))) dehors[u] = (dehors[u] || 0) + n;
+  const ta = M.attaqueParType(c.unites, c.tech), df = k => M.somme(M.terre(c.unites), u => u.def[k]) * (1 + D.reglages.rempartParNiveau * c.niv.muraille);
+  const mx = Math.max(1, ...Object.values(ta), df("c"), df("t"), df("j"));
+  return `<div class="contenu">${c.forme.length ? `<h3>Formations en cours</h3>${c.forme.map(f => `<div class="ligne suivi"><span>${f.reste} ${plur(f.u, f.reste)}</span>${f.proch !== null ? minuterie(f.proch - f.chaque, f.proch + (f.reste - 1) * f.chaque) : "<span>en attente</span>"}</div>`).join("")}` : ""}<div class="deux"><div><h3>Force d'attaque</h3><div class="bilan">${Object.keys(ta).map(k => `<span>${ic(k)} ${D.types[k]}</span><div class="barre"><i style="width:${ta[k] / mx * 100}%"></i></div><b>${nb(ta[k])}</b>`).join("")}</div></div>
+    <div><h3>Force de défense, rempart compris</h3><div class="bilan">${["c", "t", "j"].map(k => `<span>${ic(k)} ${D.types[k]}</span><div class="barre"><i class="d" style="width:${df(k) / mx * 100}%"></i></div><b>${nb(df(k))}</b>`).join("")}</div></div></div>
+    ${compte(dehors).length ? `<p>En déplacement ou à la Cité d'Hadès : ${compte(dehors).map(([u, n]) => `${n} ${plur(u, n)}`).join(", ")}.</p>` : ""}
+    <h3>Troupes terrestres</h3>${c.niv.caserne ? "" : `<p class="note">Construis la caserne pour former tes premières troupes.</p>`}<div class="cartes">${recrutement(c, "caserne")}</div>
+    <h3>Flotte</h3>${c.niv.port ? "" : `<p class="note">Construis le port pour prendre la mer.</p>`}<div class="cartes">${recrutement(c, "port")}</div></div>`;
+}
+const selection = (pre, c, liste) => `<div class="troupes">${liste.map(u => `<div class="choix ${c && !c.unites[u] ? "absente" : ""}">${G.portrait(u)}<label for="${pre}${u}">${U[u].nom}</label><div>${champ(pre + u, U[u].nom)}${c ? `<button class="x" data-act="max:${pre}${u}:${c.unites[u] || 0}" aria-label="Tous">${nb(c.unites[u] || 0)}</button>` : ""}</div></div>`).join("")}</div>`;
+const lire = pre => Object.fromEntries(Object.keys(U).map(u => [u, num(pre + u)]).filter(([, n]) => n > 0));
+const forces = t => { const m = Math.max(t.attaque, t.defense, 1); return `<div class="bilan"><span>Attaque</span><div class="barre"><i style="width:${t.attaque / m * 100}%"></i></div><b>${nb(t.attaque)}</b><span>Défense</span><div class="barre"><i class="d" style="width:${t.defense / m * 100}%"></i></div><b>${nb(t.defense)}</b></div>`; };
+const pertes = (av, ap) => compte(av).length ? `<table><tr><th>Unité</th><th>Avant</th><th>Pertes</th><th>Reste</th></tr>${compte(av).map(([u, n]) => `<tr><td>${U[u].nom}</td><td>${nb(n)}</td><td class="${n > (ap[u] || 0) ? "non" : ""}">${nb(n - (ap[u] || 0))}</td><td>${nb(ap[u] || 0)}</td></tr>`).join("")}</table>` : `<p class="note">Aucune troupe.</p>`;
+const listeRes = r => M.RES.map(k => `<span>${ic(k)}${nb(r[k] || 0)}</span>`).join("");
+function corpsRapport(r) {
+  if (r.genre === "espion") return r.vu ? `<div class="corps">${r.vu.res ? `<div class="cout">${listeRes(r.vu.res)}</div>` : ""}<h3>Troupes</h3>${compte(r.vu.unites).length ? `<p>${compte(r.vu.unites).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ")}</p>` : "<p>Aucune.</p>"}${r.vu.niv ? `<h3>Bâtiments</h3><p>${Object.entries(r.vu.niv).filter(([, n]) => n).map(([b, n]) => `${B[b].nom} ${n}`).join(", ")}</p>` : ""}<div class="rang">${btn("simuler:" + r.id, "Essayer dans le simulateur", 0, "sec")}</div></div>` : `<div class="corps"><p>L'espion a été démasqué : la grotte adverse contenait plus d'argent. Le montant investi est perdu.</p></div>`;
+  if (r.genre === "pillage") return `<div class="corps"><p>${r.butin ? `Les pirates ont emporté ${Math.max(1, Math.round(r.part * 100))} % des ressources à découvert. Aucune troupe n'est perdue.` : r.part ? "Les pirates n'ont rien trouvé à emporter : tout était caché ou dépensé." : "Tes défenseurs étaient trop nombreux : les pirates repartent les mains vides."}</p>${r.butin ? `<div class="cout">${listeRes(r.butin)}</div>` : ""}<div class="effet"><span>Défense de la ville</span><b>${nb(r.defense)}</b><span>Défense qui les repousse tout à fait</span><b>${nb(r.equipage * D.reglages.pirates.tenue)}</b><span>À l'abri, de chaque ressource</span><b>${nb(r.garde)}</b></div>${r.butin && S.pirates.bateaux.some(b => b.id === r.ref) ? `<p>Le butin est à bord ${de(r.de).replace(/^de Le /, "du ")}. Coule ce bateau pour le reprendre.</p><div class="rang">${btn("voirpirate:" + r.ref, "Voir le bateau")}</div>` : ""}</div>`;
+  if (r.genre === "sort") return `<div class="corps"><p>${ech(r.texte)}</p></div>`;
+  const sortsR = L => (L || []).map(s => `<span class="actif-s" data-fiche="sort:${s}">${G.sort(s)}<span>${D.sorts[s].nom}</span></span>`).join("");
+  return `<div class="corps"><p>Chance ${r.chance >= 0 ? "+" : "−"}${Math.round(Math.abs(r.chance) * 100)} %${r.nuit ? ", bonus de nuit pour la défense" : ""}.</p>${r.conquete ? `<p class="oui"><b>${r.ref === "m1" ? "Tu tiens la Cité d'Hadès. Tes survivants y restent en garnison." : `${ech(r.vers)} t'appartient désormais.`}</b></p>` : ""}${r.navale && !r.aveugle ? `<h3>En mer</h3>${forces(r.navale)}${r.navale.percee ? "<p>La flotte est perdue, mais une partie des transports a percé la défense.</p>" : ""}` : ""}${r.terrestre && !r.aveugle ? `<h3>À terre</h3>${forces(r.terrestre)}` : ""}
+    <div class="deux"><div><h3>${ech(r.de)}</h3>${sortsR(r.sortsAtt)}${pertes(r.attAvant, r.attApres)}</div><div><h3>${ech(r.vers)}</h3>${r.aveugle ? "<p>Aucun survivant n'est revenu décrire les défenses.</p>" : sortsR(r.sortsDef) + pertes(r.defAvant, r.defApres)}${!r.aveugle && r.murAvant ? `<p>Rempart ${r.murAvant}${r.murApres < r.murAvant ? ` → ${r.murApres}` : ""}</p>` : ""}</div></div>${r.butin ? `<h3>Butin</h3><div class="cout">${listeRes(r.butin)}${r.pirate === "bateau" ? "" : `<span class="note">capacité ${nb(r.cap)}</span>`}</div>` : ""}${r.gain && compte(r.gain).length ? `<h3>Troupes gagnées</h3><p class="oui">${compte(r.gain).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ")}. Elles rentrent avec ta flotte.</p>` : ""}${r.reste ? `<p>Il reste ${nb(M.RES.reduce((s, k) => s + Math.floor(r.reste[k]), 0))} ressources dans le repaire. Reviens les chercher avant les autres.</p>` : ""}${r.grele ? `<p>Grêle de pierres. ${r.grele}</p>` : ""}${r.vol ? `<p>Pillage de temple : ${nb(r.vol)} de faveur volée.</p>` : ""}</div>`;
+}
+const vueRapports = () => `<div class="contenu">${S.rapports.length ? S.rapports.map(r => `<article class="rapport"><button data-act="rapport:${r.id}" aria-expanded="${rapportOuvert === r.id}" class="${r.lu ? "" : "nonlu"}"><span class="sceau ${r.bon ? "" : "mal"}">${r.genre === "pillage" ? (r.bon ? "Rien volé" : "Pillage") : r.genre === "sort" ? "Sort" : r.genre === "espion" ? (r.bon ? "Réussi" : "Échec") : r.bon ? "Victoire" : "Défaite"}</span><span>${r.genre === "pillage" ? "Des pirates à" : r.genre === "sort" ? `${D.sorts[r.sort]?.nom || "Sort divin"} sur` : r.genre === "espion" ? "Espionnage de" : r.offensif ? "Attaque sur" : `${ech(r.de)} attaque`} ${ech(r.vers)}</span><span class="note">${moment(r.t)}</span></button>${rapportOuvert === r.id ? corpsRapport(r) : ""}</article>`).join("") : "<p>Aucun rapport pour l'instant. Les combats et les missions d'espionnage s'afficheront ici.</p>"}</div>`;
+
+// ---------- Panneau latéral ----------
+const tete = (t, n, image = "") => { titreFen = t; return `<div class="tete">${image}<span class="niv">${n}</span></div>`; };
+function panneauVillage(v) {
+  const c = cite(), i = D.iles[v.ile].nom; let s = tete(v.nom, `Village de l'île ${i}, niveau ${v.niv}`);
+  if (v.conquis) { const att = v.pret > S.t;
+    s += `<h3>Tribut</h3>${c.ile !== v.ile ? `<p class="note">Choisis une cité de cette île pour percevoir le tribut.</p>` : `<p class="note">Reçu tout de suite. Plus la demande est grosse, plus le village met de temps à se remettre.</p>${att ? `<p>Prêt dans ${minuterie(S.t, v.pret)}.</p>` : ""}<div class="rang">${D.tributs.map((t, k) => [t, k]).filter(([t]) => !t.tech || M.sait(c, t.tech)).sort((a, b) => a[0].min - b[0].min).map(([, k]) => { const o = M.offreTribut(c, v, k); return btn(`tribut:${v.id}:${k}`, `${nb(o.gain)} de chaque, puis ${duree(o.repos)}`, att, "sec"); }).join("")}</div>
+      <h3>Agrandir le village</h3>${v.niv < D.village.max ? cout(c, M.coutVillage(v)) + `<div class="rang">${btn("agrandir:" + v.id, `Passer au niveau ${v.niv + 1}`, !M.peutPayer(c, M.coutVillage(v)))}</div>` : "<p>Niveau maximal atteint.</p>"}`}`;
+    return s; }
+  s += `<p style="margin-top:8px">Bats sa garde pour recevoir un tribut régulier.</p><h3>Garde</h3><p>${compte(v.garde).map(([u, n]) => `${n} ${plur(u, n)}`).join(", ") || "Aucune"}</p>`;
+  return s + (c.ile === v.ile ? panneauAttaque(v.id, "attaque") : `<p class="non" style="margin-top:12px">Il te faut une cité sur cette île pour attaquer ce village.</p>`);
+}
+function panneauLieu(x) {
+  const c = cite();
+  if (x === c) return tete(x.nom, `Île ${D.iles[x.ile].nom}`) + `<p style="margin:10px 0">C'est la cité que tu diriges en ce moment.</p>` + btn("vue:cite", "Entrer dans la cité");
+  if (x.joueur) return tete(x.nom, `Ta cité, île ${D.iles[x.ile].nom}`) + `<div class="rang">${btn("diriger:" + x.id, "Diriger cette cité")}</div>` + panneauAttaque(String(x.id), "renfort")
+    + (c.niv.marche ? `<h3>Convoi de ressources</h3><p class="note">Le marché transporte ${nb(M.capaciteMarche(c))} ressources au plus.</p><div class="rang">${M.RES.map(r => `<label for="v-${r}">${ic(r)}</label>${champ("v-" + r, D.ressources[r])}`).join("")}${btn("convoi:" + x.id, "Envoyer")}</div>` : "");
+  if (x.pnj) return panneauPrise(x);
+  const vu = S.rapports.find(r => r.genre === "espion" && r.ref === String(x.id) && r.vu);
+  return tete(x.nom, `Cité rivale, île ${D.iles[x.ile].nom}`) + `<div class="effet"><span>Sénat</span><b>niveau ${x.niv.conseil}</b><span>Remparts</span><b>niveau ${x.niv.muraille}</b><span>Divinité</span><b>${x.dieu && x.niv.temple ? D.dieux[x.dieu] : "aucune"}</b></div>
+    ${vu ? `<p>Vu ${moment(vu.t).toLowerCase()} : ${compte(vu.vu.unites).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ") || "aucune troupe"}.</p>` : `<p class="note">Ses troupes sont inconnues. Un espion peut te renseigner.</p>`}
+    <h3>Espionner</h3>${c.niv.cachette ? `<p class="note">${nb(c.coffre)} argent dans la grotte. L'espion réussit si tu mises plus que la réserve adverse.</p><div class="rang">${champ("e-n", "Mise de l'espion")}${btn("espionner:" + x.id, "Envoyer l'espion")}</div>` : `<p class="note">Construis une grotte pour former des espions.</p>`}`
+    + (c.dieu && c.niv.temple ? `<h3>Frapper par la magie</h3><p class="note">Faveur ${de(D.dieux[c.dieu])} : ${nb(M.faveur(S, c))}.</p><div class="rang">${Object.keys(D.sorts).filter(s => D.sorts[s].dieu === c.dieu && D.sorts[s].cible.includes("rival")).map(s => { const r = M.refusSort(S, c, s, "rival", x.id); return `<span data-fiche="sort:${s}">${btn(`lancer:${s}:rival:${x.id}`, `${G.sort(s)} ${D.sorts[s].nom} (${D.sorts[s].faveur})`, r, "sort-b")}</span>${r ? `<span class="note">${r}</span>` : ""}`; }).join("")}</div>` : "") + panneauAttaque(String(x.id), "attaque");
+}
+function panneauPrise(x) { // cité tenue par le chef de guerre du récit : sa garnison est connue
+  const c = cite(), e = M.etatRecit(S), us = lire("a-"), final = e.etape.cle === "conquete", p = compte(us).some(([u]) => !U[u].mer) ? M.pronostic(S, c, String(x.id), us) : null;
+  return tete(x.nom, `Prise par ${RECIT.chef}, île ${D.iles[x.ile].nom}`) + `<div class="guide"><b>${RECIT.nom}, étape ${e.i} sur ${e.n}</b><p>${e.fait ? "Étape accomplie." : texteRecit(e.etape.consigne, e)}</p>${e.fait ? btn("page:recit", "Continuer l'histoire") : ""}</div>
+    <h3>Garnison</h3><p>${compte(x.unites).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ") || "Personne : la ville est sans défense."}</p>`
+    + panneauAttaque(String(x.id), "attaque") + (p ? `<p class="${{ sur: "oui", risque: "", perdu: "non" }[p]}"><b>${{ sur: "Victoire certaine avec ces troupes.", risque: "Issue incertaine : la chance décidera. Envoie plus de troupes.", perdu: "Défaite certaine : il faut plus de troupes." }[p]}</b></p>` : "")
+    + (final && !us.colon ? `<p class="note">Sans le navire de colons dans l'attaque, la ville ne changera pas de maître.</p>` : "");
+}
+function panneauTerrain(t) {
+  const c = cite(), i = D.iles[t.ile], us = { colon: 1 }, r = M.refusTrajet(S, c, t.id, us, "fondation"), d = D.monuments.find(m => m.ile === t.ile), n = c.unites.colon || 0;
+  const k = M.proprietaire(S, t.ile), nomIle = d ? d.titre : `Île ${i.nom}`;
+  if (k && k !== "moi") return tete(nomIle + " : terrain réservé", `Île de départ ${de(S.cites[k].nom)}`) + `<p style="margin-top:8px">Cet emplacement est réservé au maître ${de(S.cites[k].nom)}. Il se libère seulement si ce joueur perd toutes ses cités.</p>`;
+  return tete(nomIle + " : terrain libre", "Personne n'y habite encore") + `<p style="margin-top:8px">Un navire de colons y fonde une nouvelle ville, que tu dirigeras.${k ? " Cette île est la tienne : personne d'autre ne peut y fonder." : i.genre === "grande" ? " Cette grande île est ouverte à tous les joueurs." : ""}</p>${i.bonus ? `<h3>Bonus de l'île</h3><p>${F.bonusTexte(i.bonus).replace(/^./, x => x.toUpperCase())}</p>` : ""}`
+    + `<h3>Fonder une ville</h3><div class="effet"><span>Navires de colons à ${ech(c.nom)}</span><b class="${n ? "" : "non"}">${nb(n)}</b><span>Durée du trajet</span><b>${duree(M.dureeTrajet(c, t, us))}</b></div><div class="rang">${btn(`fonder:${t.id}`, "Envoyer les colons", r)}${n ? "" : btn("troupe:colon", "Construire un navire de colons", 0, "sec")}</div>${r && n ? `<p class="non">${r}</p>` : ""}${n ? "" : exigences(c)}`;
+}
+function panneauPirate(ref) {
+  const x = M.lieu(S, ref), c = cite(), E = D.reglages.pirates; if (!x) return tete("Pirates", "Disparus") + `<p style="margin-top:8px">Ces pirates ne sont plus là.</p>${btn("page:pirates", "Voir les autres pirates", 0, "sec")}`;
+  const garde = `<p>${compte(x.unites).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ") || "Personne"}</p>`, essai = c.niv.conseil ? `<div class="rang">${btn("essayer:" + ref, "Essayer dans le simulateur", 0, "sec")}</div>` : "";
+  if (ref[0] === "p") return tete(x.nom, `Difficulté ${TRIO[x.type].force}, niveau ${x.niv}`) + `<div class="effet"><span>Disparaît dans</span><b>${minuterie(0, x.fin)}</b><span>Remparts</span><b>niveau ${x.tombe ? 0 : x.mur}</b></div><h3>Trésor</h3><div class="cout">${listeRes(x.cale)}</div><h3>Garnison</h3>${x.tombe ? "<p>Battue. Il ne reste qu'à emporter le trésor.</p>" : garde + essai}<p class="note">Tes troupes emportent ce qu'elles peuvent porter.${x.tombe ? "" : ` La première victoire donne aussi des troupes${TRIO[x.type].navires ? " et des navires" : ""}.`}</p>` + panneauAttaque(ref, "attaque");
+  const v = x.cible === null ? null : S.cites[x.cible], moi = v?.joueur, part = Math.round(M.partPillee(x, moi ? v : c) * 100), q = moi ? v : c;
+  return tete(x.nom, `Bateau pirate, niveau ${x.niv}`) + `<div class="effet"><span>Cap</span><b class="${moi ? "non" : ""}">${x.enRoute ? (v ? "vers " + ech(v.nom) : "au hasard des vagues") : "à l'ancre"}</b>${moi ? `<span>Arrivée dans</span><b>${minuterie(0, x.arr)}</b>` : ""}<span>Défense de ${ech(q.nom)}</span><b>${nb(M.defensePirates(q))}</b><span>Défense qui les repousse tout à fait</span><b>${nb(M.equipagePirate(x) * E.tenue)}</b><span>Ils y prendraient</span><b class="${part ? "non" : "oui"}">${part ? part + " % des ressources à découvert" : "rien"}</b></div>
+    <h3>Butin à bord</h3>${cale(x) ? `<div class="cout">${listeRes(x.cale)}</div>` : "<p>La cale est vide pour l'instant.</p>"}<h3>Équipage</h3>${garde}${essai}<p class="note">Coulé, il rend tout son butin, et quelques troupes te rejoignent. Il faut des navires de guerre ou des créatures ailées.</p>` + panneauAttaque(ref, "attaque");
+}
+const prixSorts = L => L.reduce((s, x) => s + D.sorts[x].faveur, 0);
+function panneauAttaque(ref, genre) {
+  const c = cite(), v = M.lieu(S, ref), mer = c.ile !== v.ile, bateau = ref[0] === "b", liste = Object.keys(U).filter(u => !(M.enMer(ref) && u === "colon") && !(bateau && !M.abordable(u)) && u !== "milice" && c.unites[u] > 0 && !(genre === "attaque" && U[u].sacrifice) && !(u === "colon" && ref === "m1") && (mer || !U[u].mer || (u === "colon" && ref[0] !== "v")));
+  const complete = genre === "attaque" && !mer ? Object.keys(U).filter(u => liste.includes(u) || (U[u].lieu === "caserne" && !U[u].dieu)) : liste; // à terre, toutes les unités ordinaires sont montrées, même absentes
+  const retours = S.trajets.filter(m => m.genre === "retour" && m.de === c.id && m.unites).sort((a, b) => a.arr - b.arr), attente = retours.length ? `<p class="note">En chemin vers ${ech(c.nom)} : ${retours.map(m => `${compte(m.unites).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ")}, dans ${minuterie(m.dep, m.arr)}`).join(" ; ")}.</p>` : "";
+  let s = `<h3>${genre === "renfort" ? "Envoyer des troupes" : "Attaquer"}</h3>`; if (!liste.length) return s + (complete.length ? selection("a-", c, complete) : "") + `<p class="note">Aucune troupe ${bateau ? "capable de l'aborder" : "disponible"} à ${ech(c.nom)}.</p>` + attente;
+  const us = lire("a-"), r = M.refusTrajet(S, c, ref, us, genre), a = M.attaqueParType(us, c.tech);
+  s += selection("a-", c, complete) + attente;
+  if (genre === "attaque" && c.dieu && c.niv.temple) { const L = Object.keys(D.sorts).filter(x => D.sorts[x].dieu === c.dieu && D.sorts[x].cible.includes("attaque")), pris = form["a-sorts"] || [], prix = prixSorts(pris);
+    if (L.length) s += `<div class="sorts-a"><b>Sorts ${de(D.dieux[c.dieu])}</b>${L.map(x => `<button class="sort-s" data-act="sortAttaque:${x}" aria-pressed="${pris.includes(x)}" data-fiche="sort:${x}">${G.sort(x)}${D.sorts[x].nom} (${D.sorts[x].faveur})</button>`).join("")}<span class="${prix > M.faveur(S, c) ? "non" : ""}">${prix ? `${nb(prix)} sur ` : ""}${nb(M.faveur(S, c))} faveur</span></div>`; }
+  if (compte(us).length) s += `<div class="effet"><span>Arrivée dans</span><b>${duree(M.rejoindre(S, c, ref, us).d)}</b>${genre === "attaque" ? `${Object.keys(a).filter(k => a[k]).map(k => `<span>Attaque (${D.types[k].toLowerCase()})</span><b>${nb(a[k])}</b>`).join("")}${ref === "m1" || bateau ? "" : `<span>Butin transportable</span><b>${nb(M.somme(M.terre(us), u => u.butin))}</b>`}` : ""}${mer && !bateau ? `<span>Places à bord</span><b class="${M.popABord(us) > M.places(us, c.tech) ? "non" : ""}">${nb(M.popABord(us))} sur ${nb(M.places(us, c.tech))}</b>` : ""}</div>`;
+  if (genre === "attaque" && mer && M.sait(c, "percee")) s += `<label class="percee" data-bulle="${D.recherches.percee.texte}"><button class="coche" role="checkbox" aria-checked="${!!form["a-percee"]}" aria-label="Attaquer par percée" data-act="bascule:a-percee">${form["a-percee"] ? pic("t_ok") : ""}</button>Attaquer par percée</label>`;
+  return s + `<div class="rang">${btn(`envoyer:${ref}:${genre}`, genre === "renfort" ? "Envoyer" : "Lancer l'attaque", r)}<button class="btn sec" data-act="toutes">Tout sélectionner</button></div>${r && compte(us).length ? `<p class="non" style="margin-top:8px">${r}</p>` : ""}`;
+}
+
+// Fenêtres des bâtiments : fenetres.js
+const F = Fenetres({ get S() { return S; }, get form() { return form; }, cite, nb, ech, de, duree, btn, cout, champ, num, ic, pic, plur, compte, minuterie, statsUnite, moment, EFFETS, lire, panneauAttaque: (r, g) => panneauAttaque(r, g), mesTrajets, ligneTrajets: x => pageMouvements(x) });
+let reduites = [];
+function contenu() { // titre, HTML et largeur de la fenêtre ouverte
+  const P = PAGES[ouvert.page]; if (P) return [typeof P[0] === "function" ? P[0](ouvert.x) : P[0], P[1](ouvert.x), P[2]];
+  if (ouvert.bat) return [`${F.ILES[ouvert.bat] || (ouvert.bat === "agora" ? "Agora" : B[ouvert.bat].nom)} (Ville ${de(cite().nom)})`, F.fenetre(ouvert.bat), 812];
+  const h = ouvert.pirate ? panneauPirate(ouvert.pirate) : ouvert.terrain ? panneauTerrain(M.lieu(S, ouvert.terrain)) : ouvert.village ? panneauVillage(M.lieu(S, ouvert.village)) : panneauLieu(S.cites[ouvert.cite]); return [titreFen, h, S.cites[ouvert.cite]?.pnj ? 600 : 440];
+}
+function vif() { // pendant qu'un curseur glisse, seuls les éléments « vif » changent
+  const t = document.createElement("template"); t.innerHTML = contenu()[1]; const A = document.querySelectorAll("#panneau .vif"), N = t.content.querySelectorAll(".vif"); if (A.length !== N.length) return;
+  A.forEach((e, i) => { const n = N[i]; if (e.tagName === "INPUT") { if (e !== document.activeElement) e.value = n.getAttribute("value"); if (n.style.cssText) e.style.cssText = n.style.cssText; } else { if (e.innerHTML !== n.innerHTML) e.innerHTML = n.innerHTML; e.className = n.className; if ("disabled" in e) e.disabled = n.disabled; } });
+}
+
+function rendre() {
+  conter();
+  if (!S.cites[courante]?.joueur) courante = S.cites.find(c => c.joueur).id;
+  cadrer(); const v = $("#vue"); v.className = "plan" + (vue === "cite" || PREFS.noms ? "" : " sansnoms");
+  poser("#vue", vue === "carte" ? vueCarte() : vueCite()); Scene.montrer(vue);
+  dessinerBarre(); dessinerRecit(); dessinerGauche(); dessinerDroite(); dessinerBas();
+  const f = $("#fen"); f.hidden = !ouvert;
+  if (ouvert) {
+    const [titre, html, large] = contenu(); f.classList.toggle("batiment", !!ouvert.bat);
+    f.style.width = large + "px"; $("#fen-nom").textContent = titre; poser("#fen-onglets", ouvert.bat ? F.onglets(ouvert.bat) : ""); poser("#panneau", html); placerFen();
+  }
+  poser("#h-reduites", reduites.map((r, i) => `<span><button data-act="restaurer:${i}">${ech(r.titre)}</button><button class="x" data-act="oter:${i}" aria-label="Fermer ${ech(r.titre)}">×</button></span>`).join(""));
+  const Q = S.pirates, menaces = raidsPirates().length; poser("#h-pirates", vue === "carte" || Q.cites.length || menaces ? `<button class="${menaces ? "alerte" : ""}" data-act="page:pirates"><img src="${Scene.url("carte/drapeau_pirate.webp")}" alt=""><span>${menaces ? `Raid pirate dans ${minuterie(0, Math.min(...raidsPirates().map(b => b.arr)))}` : Q.cites.length ? `Cités pirates : ${minuterie(0, Q.cites[0].fin)}` : "Pirates"}</span></button>` : "");
+  $("#pause").hidden = !pause; temps(); mobiles();
+  if (Date.now() > avisFin && $("#avis").textContent) $("#avis").textContent = "";
+  const id = S.messages?.[0]?.id; if (dernierMessage !== undefined && id !== dernierMessage) sonner([523, 659, 784]); dernierMessage = id;
+}
+function ouvrir(o) { ouvert = o; liste = ""; for (const k in form) if (/^(a|e|v|of)-/.test(k)) delete form[k]; $("#panneau").scrollTop = 0; $("#panneau")._h = null; }
+function allerA(x, y) { vue = "carte"; delete form["co-x"]; delete form["co-y"]; Scene.montrer("carte"); poser("#vue", vueCarte()); Scene.allerA((x - 400) * UNITE_CARTE, (y - 400) * UNITE_CARTE, .9); liste = ""; }
+
+const texteAlerte = () => { const m = S.messages[0]; return m?.genre === "pirates" && S.t - m.t < 120 ? m.texte : "Une attaque ennemie est en route"; };
+// ---------- Actions ----------
+const ACTIONS = {
+vue: v => { vue = v; ouvert = null; liste = ""; delete form["co-x"]; delete form["co-y"]; if (v === "carte") Scene.viser(cite()); },
+  monde: () => { ACTIONS.vue("carte"); Scene.cadrerCarte(.01); }, ile: () => { ACTIONS.vue("carte"); const p = Scene.place(cite()); Scene.montrer("carte"); Scene.allerA(p.x, p.y, .9); },
+  page: (p, x) => { const meme = ouvert?.page === p && ouvert.x === x; ouvrir(meme ? null : { page: p, x }); rapportOuvert = null; delete form.neuf; if (p === "quete") S.queteVue = true; },
+  onglet: p => ouvrir({ page: p }), liste: n => { liste = liste === n ? "" : n; }, voirvillage: v => { ACTIONS.vue("carte"); Scene.viser(M.lieu(S, v)); ouvrir({ village: v }); },
+  voisine: d => { const L = S.cites.filter(c => c.joueur), i = L.indexOf(cite()); courante = L[(i + +d + L.length) % L.length].id; if (vue === "carte") Scene.viser(cite()); },
+  signet: () => { const p = ici(), L = S.signets ||= []; if (L.some(q => q.x === p.x && q.y === p.y)) return "Ce lieu est déjà enregistré"; const pres = [...S.cites, ...S.villages].map(l => [l, Math.hypot(Scene.place(l).x / UNITE_CARTE + 400 - p.x, Scene.place(l).y / UNITE_CARTE + 400 - p.y)]).sort((a, b) => a[1] - b[1])[0]; L.push({ ...p, nom: pres[1] < 8 ? pres[0].nom : "Lieu " + (L.length + 1) }); avis("Lieu enregistré"); },
+  oublier: i => { S.signets.splice(+i, 1); }, allera: (x, y) => allerA(+x, +y), aller: () => { const p = ici(), x = form["co-x"] ? num("co-x") : p.x, y = form["co-y"] ? num("co-y") : p.y; const [X, Y] = CARTE.taille.map(v => 400 + Math.floor(v / UNITE_CARTE)); if (x < 400 || x > X || y < 400 || y > Y) return `Coordonnées hors de la carte (400 à ${X}, 400 à ${Y})`; allerA(x, y); },
+  pref: k => { PREFS[k] = !PREFS[k]; garderPrefs(); }, taille: v => { PREFS.echelle = +v; posFen = null; garderPrefs(); },
+  activer: () => { const r = M.activerAdmin(S); if (r) { ouvrir({ page: "or" }); return r; } avis("L'administrateur est à ton service"); }, achatOr: n => M.acheterOr(S, cite(), +n),
+  quitter: () => { pause = true; sauver(true); }, reprendre: () => { pause = false; avant = performance.now(); },
+  marteau: () => { const o = vue === "cite" && chantiers; if (vue !== "cite") ACTIONS.vue("cite"); chantiers = !o; if (chantiers) ouvert = null; }, // un clic ouvre, un clic ferme
+  troupe: u => { const l = U[u].lieu; if (l) form["sel-" + l] = u; ouvrir({ bat: l || "ferme" }); }, annulerForme: i => M.annulerFormation(S, cite(), +i),
+  ouvrir: b => ouvrir({ bat: b }), village: v => ouvrir({ village: v }), terrain: t => ouvrir({ terrain: t }), lieu: c => { ouvrir({ cite: +c }); if (S.cites[c].pnj) S.recit.vu = true; }, fermer: () => { if (ouvert?.page === "messages") for (const m of S.messages || []) m.lu = true; ouvert = null; },
+  reduire: () => { reduites = [...reduites.filter(r => r.titre !== $("#fen-nom").textContent), { o: ouvert, titre: $("#fen-nom").textContent }].slice(-5); ouvert = null; },
+  restaurer: i => { const [r] = reduites.splice(+i, 1); if (r) ouvrir(r.o); }, oter: i => { reduites.splice(+i, 1); },
+  choisir: (k, v) => { form[k] = v; if (k === "sel-dieu") delete form["conf-dieu"]; if (k === "sel-tech") delete form["conf-tech"]; }, negociant: () => { const r = M.activerNegociant(S); if (r) { ouvrir({ page: "or" }); return r; } avis("Le négociant est à ton service"); },
+  remise: b => { const r = M.construire(S, cite(), b, true); if (r === "Pas assez d'or") ouvrir({ page: "or" }); return r; },
+  vitesse: v => { S.vitesse = +v; }, zoom: k => Scene.zoomer(+k), viser: () => { if (vue === "carte") Scene.viser(cite()); else Scene.recentrer(); },
+  saut: () => { const n = S.rapports.length && S.rapports[0].id, att = S.alerte; if (!M.avancer(S, 12 * 3600, true)) avis("Rien de nouveau en 12 heures"); else if (S.alerte !== att) avis(texteAlerte()); else if (S.rapports[0]?.id !== n) avis("Nouveau rapport"); else if (S.messages[0]?.t === S.t && S.messages[0].genre === "pirates") avis(S.messages[0].texte); },
+  construire: b => M.construire(S, cite(), b), annuler: i => M.annulerConstruction(S, cite(), +i),
+  recruter: u => { const r = M.recruter(S, cite(), u, num("r-" + u)); if (!r) delete form["r-" + u]; return r; },
+  etudier: t => M.etudier(S, cite(), t), reinit: t => { form["sel-tech"] = t; if (form["conf-tech"] !== t) { form["conf-tech"] = t; return; } delete form["conf-tech"]; const r = M.oublier(cite(), t); if (r) return r; avis(`${D.recherches[t].nom} : points de recherche rendus`); }, milice: () => M.leverMilice(S, cite()),
+  echanger: () => { const r = M.echanger(S, cite(), form["m-de"] || "b", form["m-vers"] || "p", num("m-n")); if (!r) delete form["m-n"]; return r; },
+  deposer: () => { const r = M.deposerArgent(S, cite(), num("c-n")); if (!r) delete form["c-n"]; return r; },
+  espionner: (x, k = "e-n") => { const r = M.espionner(S, cite(), x, num(k)); if (!r) { delete form[k]; avis("L'espion est parti"); } return r; },
+  convoi: x => { if (x === undefined) x = form["mc-vers"]; const r = M.ravitailler(S, cite(), x, { b: num("v-b"), p: num("v-p"), a: num("v-a") }); if (!r) { for (const k of M.RES) delete form["v-" + k]; avis("Le convoi est parti"); } return r; },
+  temple: o => { form["o-temple"] = o; delete form["conf-dieu"]; if (ouvert?.bat !== "temple") ouvrir({ bat: "temple" }); },
+  venerer: d => { const c = cite(); if (c.dieu && c.dieu !== d && form["conf-dieu"] !== d) { form["conf-dieu"] = d; return; } delete form["conf-dieu"]; const r = M.choisirDieu(S, c, d); if (r) return r;
+    if (S.avantTest) { S.faveur[d] = D.reglages.faveur.max; if (d === "ares") S.fureur = D.reglages.fureurMax; } sonner([392, 523, 659, 784]); avis(`${c.nom} se place sous la protection ${de(D.dieux[d])}`); },
+  lancer: (s, g, ref) => { const n = S.rapports[0]?.id, r = M.lancerSort(S, cite(), s, g, ref); if (r) return r; sonner([880, 1175, 1568]); const q = S.rapports[0]; if (q && q.id !== n) { q.lu = true; if (q.genre === "espion") { ouvrir({ page: "rapports" }); rapportOuvert = q.id; } else return `${D.sorts[s].nom} : ${q.texte}`; } avis(`${D.sorts[s].nom} : le sort est lancé`); },
+  sortAttaque: s => { const L = form["a-sorts"] || []; form["a-sorts"] = L.includes(s) ? L.filter(x => x !== s) : [...L, s]; },
+  envoyer: (x, g) => { const L = g === "attaque" ? form["a-sorts"] || [] : []; if (prixSorts(L) > M.faveur(S, cite())) return "Faveur insuffisante pour ces sorts"; const r = M.envoyer(S, cite(), x, lire("a-"), g, g === "attaque" && !!form["a-percee"]); if (!r) { const id = S.compteur, rate = []; for (const s of L) { const q = M.lancerSort(S, cite(), s, "attaque", id); if (q) rate.push(`${D.sorts[s].nom} : ${q.toLowerCase()}`); } ouvrir(null); avis("Les troupes sont en route" + (rate.length ? `, mais sans un sort. ${rate.join(". ")}` : "")); } return r; },
+  fonder: t => { const r = M.envoyer(S, cite(), t, { colon: 1 }, "fondation"); if (!r) { ouvrir(null); avis("Les colons ont levé l'ancre"); } return r; },
+  offrande: () => { const r = M.ravitailler(S, cite(), "m0", { b: num("v-b"), p: num("v-p"), a: num("v-a") }); if (!r) { for (const k of M.RES) delete form["v-" + k]; avis("L'offrande est en route vers l'autel"); } return r; },
+  offrirFaveur: () => { const n = num("of-n"), r = M.offrirFaveur(S, cite(), n); if (!r) { delete form["of-n"]; sonner([523, 784, 1047]); avis(`${nb(n)} de faveur offerte aux dieux`); } return r; },
+  quitterHades: () => { const r = M.quitterHades(S, cite()); if (!r) avis("Tes troupes rentrent"); return r; },
+  voirterre: i => Scene.allerIle(+i),
+  voirile: r => { ACTIONS.vue("carte"); Scene.montrer("carte"); const p = Scene.place(M.lieu(S, r)); Scene.allerA(p.x, p.y, .9); },
+  toutes: () => { const c = cite(); for (const u in U) if (u !== "milice" && u !== "colon" && !U[u].sacrifice && c.unites[u] > 0 && !(ouvert.pirate?.[0] === "b" && !M.abordable(u))) form["a-" + u] = c.unites[u]; const v = M.lieu(S, ouvert.pirate || ouvert.village || ouvert.bat || String(ouvert.cite)); if (v?.ile === c.ile) for (const u in U) if (U[u].mer) delete form["a-" + u]; if (v?.pnj && S.recit.etape === 5 && c.unites.colon) form["a-colon"] = 1; },
+  pirate: r => ouvrir({ pirate: r }), voirpirate: r => { const x = M.lieu(S, r); if (!x) return "Ces pirates ont disparu"; ACTIONS.vue("carte"); Scene.montrer("carte"); const p = Scene.place(x); Scene.allerA(p.x, p.y, .9); ouvrir({ pirate: r }); },
+  pirates: () => { const r = M.appelerPirates(S, cite()); if (r) return r; ouvrir({ page: "pirates" }); },
+  essayer: r => { const x = M.lieu(S, r); if (!x) return "Ces pirates ont disparu"; ACTIONS.vider(); for (const [u, n] of compte(x.unites)) form["sm-d-" + u] = n; form["sm-mur"] = x.mur || 0; const t = F.inserer("mer"); if (r[0] === "b") for (const u in U) if (!M.abordable(u)) delete form["sm-a-" + u]; ouvrir({ bat: "agora" }); return t; },
+  max: (id, n) => { form[id] = n; }, rappeler: i => M.rappeler(S, +i),
+  tribut: (v, i) => M.tribut(S, cite(), M.lieu(S, v), +i), agrandir: v => M.ameliorerVillage(S, cite(), M.lieu(S, v)),
+  suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; sonner([523, 659, 784, 1047]); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
+  etapeRecit: () => { // mène au bon endroit, tout préparé
+    const e = M.etatRecit(S); if (!e) return "Le récit est terminé"; const k = e.etape.cle;
+    if (k === "rebatir") return ACTIONS.diriger(e.cite.id); courante = e.base.id; if (k === "troupe") { vue = "cite"; form["sel-caserne"] = "epeiste"; return ouvrir({ bat: "caserne" }); }
+    vue = "carte"; Scene.montrer("carte"); const p = Scene.place(e.cite), large = innerWidth >= 900; Scene.allerA(p.x - (large ? 390 * echelle() / .9 : 0), p.y + (large ? 0 : 260), .9); ouvrir({ cite: e.cite.id }); /* la cité reste visible à côté de sa fenêtre */ if (k === "nouvelle") { S.recit.vu = true; return; }
+    for (const [u, n] of compte(e.base.unites)) if (!U[u].mer && u !== "milice") form["a-" + u] = n; if (k === "conquete") form["a-colon"] = 1; },
+  recit: () => { const r = M.relancerRecit(S); if (r) return r; ouvert = null; },
+  recevoir: w => { const r = M.encaisserQuete(S, cite(), w); if (r) return r; sonner([523, 659, 784, 1047]); avis("Quête accomplie : +1 point de savoir"); }, diriger: c => { courante = +c; vue = "cite"; ouvert = null; liste = ""; },
+  rapport: i => { rapportOuvert = rapportOuvert === +i ? null : +i; const r = S.rapports.find(x => x.id === +i); if (r) r.lu = true; },
+  simuler: i => { const r = S.rapports.find(x => x.id === +i), c = cite(); ACTIONS.vider(); for (const [u, n] of compte(r.vu.unites)) form[(r.assaut ? "sm-a-" : "sm-d-") + u] = n; if (r.assaut) { const t = F.inserer("defense"); ouvrir({ bat: "agora" }); return t; } form["sm-mur"] = r.ref === "m1" ? D.reglages.concours.hades.mur : r.vu.niv?.muraille || 0; const t = F.inserer(M.lieu(S, r.ref).ile === c.ile ? "terre" : "mer"); ouvrir({ bat: "agora" }); return t; },
+  simulation: () => { $("#avis").textContent = ""; F.simuler(); S.stats.simulations = (S.stats.simulations || 0) + 1; }, inserer: () => F.inserer(form["sm-inserer"] || "terre"), vider: () => { for (const k in form) if (/^sm-/.test(k)) delete form[k]; },
+  bascule: k => { form[k] = !form[k]; }, sort: (camp, s) => { const k = `sm-${camp}-sorts`, L = form[k] || []; form[k] = L.includes(s) ? L.filter(x => x !== s) : [...L, s]; },
+  test: () => { ouvrirTest(); vue = "cite"; ouvert = null; sauver(true); },
+  finTest: () => { S = M.moderniser({ ...JSON.parse(S.avantTest), testVu: true }); courante = 0; form = {}; reduites = []; vue = "cite"; ouvert = null; sauver(true); avis("Te revoilà dans ta partie"); },
+  remplir: () => { M.remplir(S, cite()); avis("Ressources, or et faveur remplis"); },
+  neuf: d => { if (form.neuf !== d) { form.neuf = d; return; } form = {}; reduites = []; S = M.nouvelle(d); S.testVu = true; courante = 0; vue = "cite"; ouvert = null; sauver(true); },
+};
+function agir(e) {
+  const b = e.target.closest?.("[data-act]"); if (!b) { if (liste && !e.target.closest?.(".liste")) { liste = ""; rendre(); } return; } if (b.disabled) return; if (!b.closest("#vue")) sonner([420], .02); $("#bulle").hidden = true;
+  pointeur = false; const [a, ...p] = b.dataset.act.split(":"); if (a !== "liste" && a !== "oublier") liste = ""; const r = ACTIONS[a](...p); if (typeof r === "string") avis(r);
+  modif++; rendre(); sauver();
+}
+document.addEventListener("click", agir);
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest?.("g[data-act]")) { e.preventDefault(); agir(e); } if (e.key === "Escape" && (ouvert || chantiers)) { if (ouvert) ACTIONS.fermer(); else chantiers = false; rendre(); } if (e.key === "Enter" && /^sm-/.test(e.target.id) && e.target.tagName === "INPUT") { ACTIONS.simulation(); rendre(); } if (e.key === "Enter" && /^co-/.test(e.target.id)) { const r = ACTIONS.aller(); if (r) avis(r); e.target.blur(); rendre(); } });
+document.addEventListener("input", e => { if (!e.target.id) return; if (e.target.id === "notes") { S.notes = e.target.value; $("#panneau")._h = PAGES.notes[1](); return; } if (e.target.id.startsWith("g-")) { form[e.target.id.slice(2)] = e.target.value; vif(); if (pointeur) return; } else form[e.target.id] = e.target.value; rendre(); });
+document.addEventListener("pointerdown", e => { pointeur = e.target; }); for (const t of ["pointerup", "pointercancel"]) document.addEventListener(t, () => setTimeout(() => { pointeur = false; }, 0));
+
+// ---------- Sauvegarde : navigateur d'abord, puis compte du joueur ----------
+function ouvrirTest() { // la partie en cours est rangée dans la partie de test, et rendue telle quelle ensuite
+  const garde = JSON.stringify(S), c = S.cites.find(x => x.joueur); S = JSON.parse(garde); S.avantTest = garde; S.testVu = true; courante = c.id; form = {}; reduites = [];
+  M.villeTest(S, S.cites[c.id]); avis("Ville de test : bâtiments au maximum. Dépense tes points à l'académie");
+}
+const testAuto = () => { if (D.reglages.villeTest && !S.testVu) ouvrirTest(); };
+let dernierNuage = 0, ecrit = false;
+function sauver(tout) {
+  S.sauve = Date.now(); S.fige = pause;
+  try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {}
+  if (nuage && !ecrit && (tout || Date.now() - dernierNuage > 30000)) { ecrit = true; dernierNuage = Date.now(); nuage.set({ partie: JSON.stringify(S), sauve: S.sauve }).catch(() => {}).finally(() => { ecrit = false; }); }
+}
+function horsLigne() { // la cité travaille pendant l'absence, sans nouvel assaut contre le joueur
+  const s = Math.min((Date.now() - (S.sauve || Date.now())) / 1000 * D.reglages.horsLigneVitesse, D.reglages.horsLigneMaxHeures * 3600);
+  if (s < 600 || !S.vitesse || S.fige) return; S.calme = true; M.avancer(S, s); S.calme = false; avis(`Pendant ton absence, ${duree(s)} de jeu se sont écoulées`);
+}
+const valide = p => p && p.v === 1 && Array.isArray(p.cites) && p.cites.length >= 9 && p.cites.some(c => c.joueur);
+async function brancherNuage(local) {
+  try {
+    const db = await self.claude?.use?.("db"), user = await self.claude?.use?.("user"); if (!db || !user) return;
+    const doc = db.doc(`data/users/${await user.id()}/partie`), s = await doc.get();
+    if (s.exists) { const d = s.data(), p = JSON.parse(d.partie); if (d.sauve > local && valide(p) && !modif) { S = M.moderniser(p); courante = 0; ouvert = null; horsLigne(); testAuto(); rendre(); } }
+    else if (s.metadata?.fromCache) return;
+    nuage = doc; sauver(true);
+  } catch (e) { console.warn("Sauvegarde du compte indisponible", e); }
+}
+let avant = 0;
+function boucle(t) {
+  const dt = Math.min(1, (t - avant) / 1000); avant = t; if (S.vitesse && !pause) { const al = S.alerte; M.avancer(S, dt * S.vitesse); if (S.alerte !== al) avis(texteAlerte()); }
+  mobiles();
+}
+function demarrer(d) {
+  let l = null; try { l = JSON.parse(localStorage.getItem(CLE)); } catch {}
+  const chaud = d?.S; S = [chaud, l].filter(valide).sort((a, b) => (b.sauve || 0) - (a.sauve || 0))[0]; const local = S?.sauve || 0;
+  if (!S) S = M.nouvelle(); M.moderniser(S);
+  if (d?.vue) { vue = d.vue === "carte" ? "carte" : "cite"; form = d.form || {}; ouvert = d.ouvert?.page === "simu" ? { bat: "agora" } : d.ouvert || null; courante = d.courante || 0; }
+  Scene.brancher($("#vue")); horsLigne(); testAuto(); pause = !!S.fige; addEventListener("resize", rendre); rendre(); avant = performance.now();
+  setInterval(() => boucle(performance.now()), 100); setInterval(rendre, 400); setInterval(sauver, 5000);
+  addEventListener("pagehide", () => sauver(true));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sauver(true); else { horsLigne(); avant = performance.now(); } });
+  brancherNuage(local);
+  if (location.hostname === "localhost") self.jeu = { get S() { return S; }, rendre, M, set ouvert(o) { ouvrir(o); } };
+}
+self.claude?.hot?.snapshot?.(() => ({ S: { ...S, sauve: Date.now() }, vue, form, ouvert, courante }));
+self.claude?.hot?.ready ? self.claude.hot.ready(demarrer) : demarrer(self.claude?.hot?.data);
+}

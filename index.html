@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Archipel, jeu de stratégie</title>
+<meta name="claude:search" content="Jeu de stratégie solo en français dans un archipel de la Grèce antique, du genre gestion de cité en ligne. On améliore treize bâtiments, on vénère une divinité, on lance des sorts et on lève des créatures mythiques, on étudie des recherches, on forme des troupes et des navires, on pille et conquiert les cités rivales dirigées par l'ordinateur. Vue de la cité en perspective isométrique, carte marine, simulateur de combat.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2b241b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Archipel">
+<script>if (/iPhone|iPad|iPod/.test(navigator.userAgent)) document.querySelector("meta[name=viewport]").content += ", maximum-scale=1"; // évite le zoom forcé d'iOS dans les champs</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ihm.css">
+<link rel="stylesheet" href="fenetres.css">
+<link rel="stylesheet" href="telephone.css">
+</head>
+<body>
+<main id="scene">
+  <div id="vue"></div>
+  <div id="ihm">
+    <div id="h-barre"></div>
+    <div id="h-outils" role="toolbar" aria-label="Outils"></div>
+    <div id="h-res" aria-label="Ressources"></div>
+    <div id="h-nom"></div>
+    <div id="h-quete"></div>
+    <div id="h-pirates"></div>
+    <div id="h-recit"></div>
+    <aside id="h-gauche" aria-label="Navigation"></aside>
+    <aside id="h-menu"></aside>
+    <aside id="h-droite" aria-label="Or, réglages et troupes"></aside>
+    <div id="h-file" aria-label="File de construction"></div>
+    <section id="fen" role="dialog" aria-labelledby="fen-nom" hidden>
+      <header id="fen-titre"><h2 id="fen-nom"></h2><div id="fen-onglets"></div><button class="fenbtn reduire" data-act="reduire" aria-label="Réduire"></button><button class="fenbtn fermer" data-act="fermer" aria-label="Fermer"></button></header>
+      <div id="panneau"></div>
+    </section>
+    <div id="h-reduites" aria-label="Fenêtres réduites"></div>
+    <div id="avis" role="status" aria-live="polite"></div>
+  </div>
+  <div id="pause" hidden><div><h2>Partie en pause</h2><p>Ta partie est enregistrée. Tu peux fermer la page.</p><button class="btn" data-act="reprendre">Reprendre</button></div></div>
+  <div id="bulle" role="tooltip" hidden></div>
+</main>
+<script src="carte.js"></script>
+<script src="donnees.js"></script>
+<script src="moteur.js"></script>
+<script src="images.js"></script>
+<script src="images_interface.js"></script>
+<script src="plan.js"></script>
+<script src="dessins.js"></script>
+<script src="mythes.js"></script>
+<script src="scene.js"></script>
+<script src="fenetres.js"></script>
+<script src="interface.js"></script>
+</body>
+</html>

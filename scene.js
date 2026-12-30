@@ -1,0 +1,136 @@
+// ============================================================
+// SCÈNE : la ville et la carte, composées avec les images du dossier images/.
+// Les positions sont dans plan.js, les tailles dans images.js.
+// ============================================================
+const Scene = (() => {
+  const V = PLAN.ville, K = CARTE, B = DONNEES.batiments;
+  const ech = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const EMBARQUE = self.IMAGES_EMBARQUEES || {}; // version en un seul fichier
+  const url = f => EMBARQUE[f] || "images/" + f;
+  const img = (nom, x, y, k = 1, plus = "") => { const d = IMAGES[nom]; return d ? `<image href="${url(nom + ".webp")}" x="${(x - d[2] * k).toFixed(1)}" y="${(y - d[3] * k).toFixed(1)}" width="${(d[0] * k).toFixed(1)}" height="${(d[1] * k).toFixed(1)}" ${plus}/>` : ""; };
+  const brut = (f, x, y, w, h, plus = "") => `<image href="${url(f)}" x="${x}" y="${y}" width="${w}" height="${h}" ${plus}/>`;
+  const stade = (n, b) => n ? (PLAN.wiki[b] || PLAN.stades).filter(s => n >= s).length : 0;
+  const zone = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="60" ry="36" fill="#ffe9a8" class="zone"/>`;
+  const etat = h => h < 5 || h >= 21 ? "nuit" : h < 7 ? "aube" : h >= 19 ? "soir" : "jour";
+  const VOILE = { aube: ["#2b3f7a", .24], soir: ["#5a2a4a", .26] };
+  // Étiquette à taille lisible quel que soit le zoom (voir --e dans camera)
+  const etiquette = (x, y, nom, n, fond, puce, encre) => { const L = nom.length * 8.4 + (n === null ? 20 : 44); return `<g transform="translate(${x} ${y})"><g class="nom"><rect x="${-L / 2}" width="${L}" height="23" rx="3" fill="${fond}" stroke="#c79a45" stroke-width="1.4"/><text x="${n === null ? 0 : -L / 2 + 9}" y="16.500" ${n === null ? 'text-anchor="middle"' : ""} fill="#fff" font-size="14.500" font-weight="600">${ech(nom)}</text>${n === null ? "" : `<rect x="${L / 2 - 26}" y="3" width="23" height="17" rx="2.500" fill="${puce}"/><text x="${L / 2 - 14.5}" y="16" text-anchor="middle" font-size="13.500" font-weight="700" fill="${encre}">${n}</text>`}</g></g>`; };
+
+  // Constructions possibles : nom, niveau, puis bouton pour construire le niveau suivant
+  function plaque(b, x, y, n, travaux, { n: suivant, etat: e }) {
+    const nom = B[b].nom, T = nom.length * 8.4 + 16, L = T + 27 + 27, g = -L / 2, ok = e === "ok";
+    const fleche = e === "max" ? `<text x="${g + L - 14}" y="15.500" text-anchor="middle" font-size="9" font-weight="700" fill="#cdb891">MAX</text>`
+      : `<g class="batir ${e}" data-act="construire:${b}" data-fiche="bat:${b}" role="button" tabindex="0" aria-label="${n ? `Améliorer ${nom} au niveau ${suivant}` : `Construire ${nom}`}"><rect x="${g + L - 26}" y="2" width="24" height="19" rx="2.500" fill="${ok ? "#2f7d2b" : "#6f675a"}" stroke="${ok ? "#c9f08a" : "#968c7a"}"/><path d="M${g + L - 14} 5.500l6.500 7h-4v5h-5v-5h-4z" fill="${ok ? "#fff" : "#b9b09f"}"/></g>`;
+    return `<g class="plaque" data-act="ouvrir:${b}" data-fiche="bat:${b}"><g transform="translate(${x} ${y})"><g class="nom"><rect x="${g}" width="${L}" height="23" rx="3" fill="${n ? "#2b241b" : "#6b532c"}" stroke="${ok ? "#ffd766" : "#8d7446"}" stroke-width="1.4"/><text x="${g + 9}" y="16.500" fill="#fff" font-size="14.500" font-weight="600">${ech(nom)}</text><rect x="${g + T}" y="3" width="24" height="17" rx="2.500" fill="${travaux ? "#d2492a" : n ? "#f6e3b4" : "#e2cf9f"}"/><text x="${g + T + 12}" y="16" text-anchor="middle" font-size="13.500" font-weight="700" fill="${travaux ? "#fff" : "#12262e"}">${n}</text>${fleche}</g></g></g>`;
+  }
+
+  // ---------- Ville ----------
+  // chantiers : null, ou pour chaque bâtiment { n : prochain niveau, etat : "ok" | "non" | "max" } quand le marteau est ouvert
+  function ville({ nom, niv, enCours, heure, chantiers }) {
+    const e = etat(heure), t = e === "nuit" ? "nuit" : "jour", [W, H] = V.taille, objets = [];
+    const bat = n => "ville/batiments/" + n;
+    for (const b in V.batiments) {
+      const [x, y] = V.batiments[b], n = niv[b], s = stade(n, b), travaux = enCours.has(b), wiki = PLAN.wiki[b]; let d;
+      // Conseil et ferme, stade 1 : ces maisons sont déjà peintes sur le décor, il suffit de les rendre cliquables.
+      if (!n && wiki) d = travaux ? img(bat(`${b}_0_${t}`), x, y) : zone(x, y);
+      else if (!n) d = img(bat("chantier_0_" + t), x, y);
+      else if (wiki && !IMAGES[bat(`${b}_${s}_${t}`)]) d = `<ellipse cx="${x - 12}" cy="${y - 16}" rx="76" ry="48" fill="#ffe9a8" class="zone"/>`;
+      else d = img(bat(`${b}_${s}_${t}`), x, y);
+      if (travaux && !wiki) d += img(bat("echafaudage_0_" + t), x, y, b === "ferme" ? .85 : 1);
+      objets.push([y, `<g class="bat" data-act="ouvrir:${b}" role="button" tabindex="0" data-bulle="${B[b].nom}, ${n ? "niveau " + n : "à construire"}" aria-label="${B[b].nom}, ${n ? "niveau " + n : "à construire"}">${d}</g>`]);
+    }
+    const [ax, ay] = V.agora; objets.push([ay, `<g class="bat" data-act="ouvrir:agora" role="button" tabindex="0" data-bulle="Agora : simulateur de combat" aria-label="Agora : simulateur de combat"><ellipse cx="${ax}" cy="${ay}" rx="32" ry="17" fill="#ffe9a8" class="zone"/><path d="M${ax - 9} ${ay}V${ay - 34}L${ax} ${ay - 42}L${ax + 9} ${ay - 34}V${ay}Z" fill="#ffe9a8" class="zone"/></g>`]);
+    V.bateaux.filter(q => niv.port >= q[3]).forEach(([n, x, y], i) => objets.push([y, `<g class="flotte fixe" style="animation-delay:-${i * 1.3}s">${img(`ville/bateaux/${n}_${t}`, x, y)}</g>`]));
+    const x = t === "jour" ? "gif" : "webp";
+    objets.push([V.fermier[1], brut(`ville/fermier_${t}.${x}`, V.fermier[0], V.fermier[1], 40, 36, 'class="fixe"')], [V.bucheron[1], brut(`ville/bucheron_${t}.${x}`, V.bucheron[0], V.bucheron[1], 33, 37, 'class="fixe"')]);
+    objets.sort((a, b) => a[0] - b[0]);
+    let s = brut(`ville/fond_${t}.jpg`, 0, 0, W, H) + objets.map(o => o[1]).join("");
+    if (VOILE[e]) s += `<rect width="${W}" height="${H}" fill="${VOILE[e][0]}" opacity="${VOILE[e][1]}" class="fixe"/>`;
+    if (chantiers) for (const b in V.batiments) { const [x, y] = V.batiments[b], [dx, dy] = V.etiquettes[b] || [0, 40]; s += plaque(b, x + dx, y + dy, niv[b], enCours.has(b), chantiers[b]); }
+    return `<svg class="grand" role="group" aria-label="Vue de ${ech(nom)}">${s}</svg>`;
+  }
+
+  // ---------- Carte ----------
+  const centreIle = i => { const [x, y] = K.iles[i].pos; return { x: x * K.unite, y: y * K.unite }; };
+  const place = l => { if (l.ile === "mer") return { x: l.x * K.unite, y: l.y * K.unite, sens: 1 }; const c = centreIle(l.ile), r = String(l.terrain || l.id); return { x: c.x + l.dx * K.unite, y: c.y + l.dy * K.unite, sens: 1 + (+r.replace(/\D/g, "") || 0) % 4 }; };
+  function ile(i) { // image centrée sur la position de l'île, retournée si miroir
+    const q = K.iles[i], c = centreIle(i), nom = "carte/ile_" + q.image, [w, h] = IMAGES[nom];
+    return `<g class="fixe" transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) scale(${q.miroir ? -q.k : q.k} ${q.k})">${brut(nom + ".webp", -w / 2, -h / 2, w, h)}</g>`;
+  }
+  // Nom d'île, affiché seulement quand la carte est vue de loin
+  function titreIle(S, i) {
+    const l = DONNEES.iles[i], c = centreIle(i), q = K.iles[i], bas = c.y + IMAGES["carte/ile_" + q.image][1] * q.k * .4, k = Moteur.proprietaire(S, i);
+    const [nom, fond] = l.genre === "depart" ? [k === "moi" ? "Ton île" : k ? S.cites[k].nom : l.nom, k === "moi" ? "#1c4f80" : k ? "#8f2f1a" : "#4a4436"] : l.genre === "grande" ? [l.nom, "#3f6b2a"] : l.genre === "centre" ? [DONNEES.centre.nom, "#4b2f6b"] : [DONNEES.monuments.find(m => m.ile === i).titre, "#7a5a12"];
+    const L = nom.length * 8.4 + 20; return `<g class="titre-ile" data-act="voirterre:${i}" role="button" tabindex="0" aria-label="Voir : ${ech(nom)}" transform="translate(${c.x.toFixed(1)} ${bas.toFixed(1)})"><g class="nom-ile"><rect x="${-L / 2}" width="${L}" height="23" rx="3" fill="${fond}" stroke="${k === "moi" ? "#ffd766" : "#c79a45"}" stroke-width="${k === "moi" ? 2.4 : 1.4}"/><text y="16.500" text-anchor="middle" fill="#fff" font-size="14.500" font-weight="600">${ech(nom)}</text></g></g>`;
+  }
+  const fumee = (x, y) => `<g class="fumee fixe">${[[-22, 0, 0], [16, 6, 1.1], [-2, -6, 2.1]].map(([dx, dy, a]) => `<circle cx="${x + dx}" cy="${y + dy}" r="9" style="animation-delay:-${a}s"/>`).join("")}</g>`; // cité tout juste prise
+  const allerIle = i => { const c = centreIle(i); allerA(c.x, c.y, .8); };
+  const visibles = S => S.trajets.filter(m => S.cites[m.de].joueur || (m.genre === "attaque" && Moteur.but(S, m).joueur));
+  function carte(S, active) {
+    const e = etat(Moteur.heure(S.t)), t = e === "nuit" ? "nuit" : "jour", [W, H] = K.taille;
+    let s = `<defs><pattern id="mer" width="1024" height="512" patternUnits="userSpaceOnUse">${brut("carte/mer.webp", 0, 0, 1024, 512)}</pattern></defs><rect width="${W}" height="${H}" fill="url(#mer)"/>`;
+    for (const [n, x, y] of K.decor) s += img("carte/" + n, x, y, 1, 'class="fixe"');
+    for (let i = 0; i < K.iles.length; i++) s += ile(i);
+    const v = e === "nuit" ? ["#050d2e", .52] : VOILE[e]; if (v) s += `<rect width="${W}" height="${H}" fill="${v[0]}" opacity="${v[1]}" class="fixe"/>`;
+    for (const m of visibles(S)) { const a = place(S.cites[m.de]), b = place(Moteur.but(S, m)); s += `<path class="route" d="M${a.x},${a.y}L${b.x},${b.y}" stroke="${S.cites[m.de].joueur ? "#fff" : "#ff6a45"}"/>`; }
+    for (const b of S.pirates.bateaux) if (b.enRoute && b.cible !== null && S.cites[b.cible].joueur) s += `<path class="route" d="M${b.route.map(p => `${(p.x * K.unite).toFixed(1)},${(p.y * K.unite).toFixed(1)}`).join("L")}" stroke="#ff6a45"/>`;
+    const lieux = [];
+    for (const x of S.pirates.cites) { const p = place(x); lieux.push([p.y, `<g class="lieu repaire" data-act="pirate:${x.id}" role="button" tabindex="0" aria-label="${ech(x.nom)}, repaire pirate"><g transform="translate(${p.x} ${p.y})"><g class="grossir">${img(`carte/${{ avantposte: "avantposte_pirate", garde: "garde_pirate" }[x.type] || "repaire_pirate"}_${t}`, 0, 0, x.type === "ile" ? 1.2 : 1)}</g></g>${etiquette(p.x, p.y + (x.type === "ile" ? 76 : 52), x.nom, null, { avantposte: "#3f6b2a", garde: "#8a5a12" }[x.type] || "#7a1a14")}</g>`]); }
+    for (const v of S.villages) { const p = place(v), n = Math.min(6, v.niv + 1); lieux.push([p.y, `<g class="lieu village" data-act="village:${v.id}" role="button" tabindex="0" aria-label="${ech(v.nom)}, village">${img(`carte/villages/village_${n}_${t}`, p.x, p.y, 1.6)}${img("carte/marqueurs/" + (v.conquis ? "tribut" : "attaque_grise"), p.x + 38, p.y - 26, .55)}${etiquette(p.x, p.y + 26, v.nom, v.niv, v.conquis ? "#1c6485" : "#6b532c", "#f6e3b4", "#12262e")}</g>`]); }
+    const recit = Moteur.etatRecit(S), viseRecit = recit && ["nouvelle", "breche", "conquete"].includes(recit.etape.cle) && !recit.fait;
+    for (const c of S.cites) { const p = place(c), n = Math.max(1, stade(c.niv.conseil)), moi = c.joueur;
+      if (c.pnj) { lieux.push([p.y, `<g class="lieu" data-act="lieu:${c.id}" role="button" tabindex="0" aria-label="${ech(c.nom)}, cité prise par ${DONNEES.recit.chef}">${img(`carte/villes/ville_${p.sens}_${n}_${t}`, p.x, p.y, 1.9)}${fumee(p.x, p.y - 16)}${img("carte/marqueurs/drapeau_rouge", p.x + 4, p.y - 30, 1.6)}${etiquette(p.x, p.y + 40, c.nom, c.niv.conseil, "#4a2430", "#f6e3b4", "#12262e")}${viseRecit ? `<path class="vise fixe" d="M${p.x} ${p.y - 74}l-19 -23h11v-25h16v25h11z"/>` : ""}</g>`]); continue; }
+      lieux.push([p.y, `<g class="lieu" data-act="lieu:${c.id}" role="button" tabindex="0" aria-label="${ech(c.nom)}, ${moi ? "ta cité" : "cité rivale"}">${c.id === active ? `<ellipse cx="${p.x}" cy="${p.y + 4}" rx="74" ry="40" class="active"/>` : ""}${moi && S.t < S.protection ? img("carte/marqueurs/bouclier", p.x, p.y + 22, 1.6, 'opacity=".5"') : ""}${img(`carte/villes/ville_${p.sens}_${n}_${t}`, p.x, p.y, 1.9)}${img("carte/marqueurs/drapeau_" + (moi ? "bleu" : "rouge"), p.x + 4, p.y - 30, 1.6)}${etiquette(p.x, p.y + 40, c.nom, c.niv.conseil, moi ? "#1c4f80" : "#8f2f1a", "#f6e3b4", "#12262e")}</g>`]); }
+    S.monuments.forEach((m, i) => { const p = place(m), d = DONNEES.monuments[i], h = d.cle === "hades";
+      lieux.push([p.y, `<g class="lieu" data-act="ouvrir:${m.id}" role="button" tabindex="0" aria-label="${ech(d.nom)}">${img(`carte/monument_${d.cle}_${t}`, p.x, p.y)}${h && m.tenant !== null ? img("carte/marqueurs/drapeau_" + (m.joueur ? "bleu" : "rouge"), p.x + 58, p.y - 74, 1.6) : ""}${etiquette(p.x, p.y + 62, d.nom, null, h ? "#5a1420" : i ? "#3d5f8f" : "#7a5a12")}</g>`]); });
+    for (const x of Moteur.TERRAINS) if (Moteur.terrainLibre(S, x.id)) { const p = place(x), ouvert = Moteur.terrainOuvert(S, "moi", x), nom = ouvert ? "Terrain libre" : "Réservé"; lieux.push([p.y, `<g class="lieu village terrain${ouvert ? "" : " reserve"}" data-act="terrain:${x.id}" role="button" tabindex="0" aria-label="${ouvert ? "Terrain libre" : "Terrain réservé"}">${img("carte/terrain_" + t, p.x, p.y, .85)}${etiquette(p.x, p.y + 26, nom, null, "#4a4436")}</g>`]); }
+    { const c = DONNEES.centre, p = place(c); lieux.push([p.y, `<g class="lieu" data-act="page:centre" role="button" tabindex="0" aria-label="${c.nom}">${img("carte/centre", p.x, p.y, 2)}${etiquette(p.x, p.y + 74, c.nom, null, "#4b2f6b")}</g>`]); }
+    s += lieux.sort((a, b) => a[0] - b[0]).map(l => l[1]).join("");
+    for (let i = 0; i < K.iles.length; i++) s += titreIle(S, i);
+    for (const m of visibles(S)) { const parMer = S.cites[m.de].ile !== Moteur.but(S, m).ile; s += `<g class="mobile fixe" data-id="${m.id}">${parMer && m.genre !== "espion" ? img(`ville/bateaux/voilier_seul_${t}`, 0, 0, 1.3) : ""}${img("carte/marqueurs/" + (m.genre === "attaque" ? "attaque" : ["convoi", "offrande"].includes(m.genre) ? "tribut" : "retour"), 0, parMer && m.genre !== "espion" ? -48 : 0, .62)}</g>`; }
+    for (const b of S.pirates.bateaux) s += `<g class="lieu village pirate" data-bateau="${b.id}" data-act="pirate:${b.id}" role="button" tabindex="0" aria-label="${ech(b.nom)}, bateau pirate"><g class="grossir"><g class="cap">${img("carte/bateau_pirate_" + t, 0, 0, .62)}</g></g>${etiquette(0, 20, b.nom, b.niv, "#3a1512", "#f6e3b4", "#12262e")}</g>`;
+    return `<svg class="grand" role="group" aria-label="Carte de l'archipel">${s}</svg>`;
+  }
+  function deplacer(S) {
+    document.querySelectorAll(".pirate").forEach(e => { const b = S.pirates.bateaux.find(x => x.id === e.dataset.bateau); if (!b) return; const p = Moteur.positionPirate(b, S.t); e.setAttribute("transform", `translate(${(p.x * K.unite).toFixed(1)} ${(p.y * K.unite).toFixed(1)})`); e.querySelector(".cap").setAttribute("transform", `scale(${Moteur.capPirate(b, S.t)} 1)`); });
+    document.querySelectorAll(".mobile").forEach(e => { const m = S.trajets.find(x => x.id === +e.dataset.id); if (!m) return; let a = place(S.cites[m.de]), b = place(Moteur.but(S, m)); if (m.genre === "retour") [a, b] = [b, a]; const k = Math.min(1, (S.t - m.dep) / (m.arr - m.dep)); e.setAttribute("transform", `translate(${(a.x + (b.x - a.x) * k).toFixed(1)} ${(a.y + (b.y - a.y) * k).toFixed(1)})`); }); }
+
+  // ---------- Caméra : glisser, molette, pincement ----------
+  // x, y : point du décor au centre de l'écran ; z : pixels d'écran par pixel de décor.
+  const CAM = { cite: { x: V.centre[0], y: V.centre[1], z: 0, taille: V.taille, marge: 5, max: 2.2, depart: .8 }, carte: { x: 0, y: 0, z: 0, taille: K.taille, marge: 0, max: 2, depart: .9 } };
+  let cadre, vue = null, glisse = false; const doigts = new Map();
+  const bornes = (v, a, b) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v));
+  function camera() {
+    const svg = cadre.querySelector("svg.grand"), c = CAM[vue]; if (!svg || !c) return; const w = cadre.clientWidth, h = cadre.clientHeight; if (!w || !h) return;
+    const [W, H] = c.taille, m = c.marge, min = Math.max(w / (W - 2 * m), h / (H - 2 * m));
+    c.z = Math.max(min, Math.min(Math.max(c.max, min), c.z || c.depart));
+    const l = w / c.z / 2, k = h / c.z / 2; c.x = bornes(c.x, m + l, W - m - l); c.y = bornes(c.y, m + k, H - m - k);
+    svg.setAttribute("viewBox", `${c.x - l} ${c.y - k} ${l * 2} ${k * 2}`); svg.style.setProperty("--e", Math.max(.8, Math.min(2.4, .95 / c.z)).toFixed(3)); svg.style.setProperty("--i", (.9 / c.z).toFixed(3)); svg.classList.toggle("loin", vue === "carte" && c.z < .5); svg.classList.toggle("monde", vue === "carte" && c.z < .34);
+  }
+  const montrer = v => { vue = CAM[v] ? v : null; if (vue) camera(); };
+  const viser = l => { const p = place(l); CAM.carte.x = p.x; CAM.carte.y = p.y; if (vue === "carte") camera(); };
+  const zoom = () => CAM.carte.z || CAM.carte.depart;
+  const cadrerCarte = z => { CAM.carte.z = z; if (vue === "carte") camera(); };
+  const recentrer = () => { Object.assign(CAM.cite, { x: V.centre[0], y: V.centre[1], z: 0 }); if (vue === "cite") camera(); };
+  const centre = () => ({ x: CAM.carte.x, y: CAM.carte.y });
+  const allerA = (x, y, z) => { CAM.carte.x = x; CAM.carte.y = y; if (z) CAM.carte.z = z; if (vue === "carte") camera(); };
+  function zoomer(k, X = cadre.clientWidth / 2, Y = cadre.clientHeight / 2) { const c = CAM[vue]; if (!c) return; const dx = X - cadre.clientWidth / 2, dy = Y - cadre.clientHeight / 2, px = c.x + dx / c.z, py = c.y + dy / c.z; c.z *= k; camera(); c.x = px - dx / c.z; c.y = py - dy / c.z; camera(); }
+  function brancher(el) {
+    cadre = el; new ResizeObserver(camera).observe(el);
+    const loc = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    el.addEventListener("wheel", e => { if (!vue) return; e.preventDefault(); zoomer(Math.exp(-Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 30 : 1))) * .0016), ...loc(e)); }, { passive: false });
+    el.addEventListener("pointerdown", e => { if (!vue || e.button) return; if (e.isPrimary) doigts.clear(); if (!doigts.size) glisse = false; doigts.set(e.pointerId, [...loc(e), 0]); });
+    addEventListener("pointermove", e => {
+      const d = doigts.get(e.pointerId), c = CAM[vue]; if (!d || !c) return; const [x, y] = loc(e), dx = x - d[0], dy = y - d[1];
+      if (doigts.size === 2) { const o = [...doigts].find(q => q[0] !== e.pointerId)[1], k = Math.hypot(x - o[0], y - o[1]) / (Math.hypot(d[0] - o[0], d[1] - o[1]) || 1); glisse = true; d[0] = x; d[1] = y; zoomer(k, (x + o[0]) / 2, (y + o[1]) / 2); c.x -= dx / 2 / c.z; c.y -= dy / 2 / c.z; camera(); return; }
+      if (!glisse && Math.hypot(dx, dy) < 6) return; glisse = true; el.classList.add("tire"); d[0] = x; d[1] = y; c.x -= dx / c.z; c.y -= dy / c.z; camera();
+    });
+    for (const t of ["pointerup", "pointercancel"]) addEventListener(t, e => { doigts.delete(e.pointerId); if (!doigts.size) el.classList.remove("tire"); });
+    document.addEventListener("click", e => { if (glisse && el.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } glisse = false; }, true); // un glissé n'est pas un clic
+    el.addEventListener("dragstart", e => e.preventDefault());
+  }
+  const ICONES = { b: "bois", p: "pierre", a: "argent", pop: "population", temps: "temps" };
+  const icone = i => ICONES[i] ? `<img class="ic" src="${url(`icones/${ICONES[i]}.webp`)}" alt="" draggable="false">` : Dessins.icone(i);
+  const vignette = b => `<img class="vignette" src="${url(`icones/bat_${b}.webp`)}" alt="" width="40" height="40" draggable="false">`;
+  return { url, zoom, cadrerCarte, recentrer, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
+})();
