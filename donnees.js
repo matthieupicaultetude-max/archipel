@@ -482,7 +482,7 @@ const DONNEES = {
   // ---------- Quêtes de construction ----------
   // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois qu'elle est terminée : une par bâtiment à débloquer, menées en parallèle. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
   // Étape : [nom, bâtiment ou liste de bâtiments, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
-  // Une étape { cle } est une scène jouée sur la carte (« La discipline d'abord ») : règles dans la section « Discipline » de moteur.js. dit : avant ; reussi : une fois accomplie ; attente : consigne quand aucun village ne convient. {village}, {soldats}, {frondeurs} : remplacés à l'affichage ; « six » et « trente » sont écrits en toutes lettres dans les textes.
+  // Une étape { cle } est une scène jouée sur la carte (« La discipline d'abord ») : règles dans la section « Discipline » de moteur.js. dit : avant ; reussi : une fois accomplie ; attente : consigne quand aucun village ne convient. {village}, {soldats}, {frondeurs} : remplacés à l'affichage, dans consigne seulement. dit et reussi seront lus par la voix du capitaine : garder les mêmes mots, sans valeur qui change, comme le nom d'un village ; « six » et « trente » sont écrits en toutes lettres dans les textes.
   // Réglages des scènes. soldats : renfort minimal au village encerclé ; frondeurs : ceux qui se rendent ; garde : défense du deuxième village ; trajet : durée maximale de la marche, en secondes, aller comme retour.
   discipline: { serie: "s_academie", soldats: 5, frondeurs: 6, garde: { frondeur: 30 }, trajet: 30 },
   series: [
@@ -543,7 +543,7 @@ const DONNEES = {
       { cle: "siege", nom: "Des frondes dans la nuit", gain: [100, 100, 100], consigne: "Envoie au moins {soldats} soldats à {village}.", attente: "Tiens un village de ton île.", bouton: "Envoyer les soldats",
         reussi: ["Ils ont vu nos boucliers et ils ont posé leurs frondes. Pas un mort. Ce sont six déserteurs, affamés, sans maître et sans solde.", "Ils demandent à servir sous ton drapeau. Prends-les : un homme qui sait viser, ça ne se refuse pas."] },
       { cle: "assaut", nom: "Six contre trente", gain: [250, 250, 250], consigne: "Attaque {village} avec tes {frondeurs} frondeurs.", attente: "Tous les villages de ton île sont déjà à toi.", bouton: "Préparer l'attaque",
-        dit: ["Regarde-les tirer. Un seul frondeur frappe plus fort que quatre épéistes. Mais il ne porte ni casque ni bouclier : si l'ennemi l'atteint, il tombe.", "{village} est gardé par trente hommes, tous des frondeurs. Trente ! Et pourtant, je n'enverrais que nos six. Tu vas comprendre pourquoi."],
+        dit: ["Regarde-les tirer. Un seul frondeur frappe plus fort que quatre épéistes. Mais il ne porte ni casque ni bouclier : si l'ennemi l'atteint, il tombe.", "Tu vois cet autre village ? Trente hommes le gardent, tous des frondeurs. Trente ! Et pourtant, je n'enverrais que nos six. Tu vas comprendre pourquoi."],
         reussi: ["Six contre trente, et le village est à nous ! Retiens la leçon : un frondeur est fait pour attaquer. En défense, il ne vaut presque rien : à trente, ils n'ont pas tenu.", "Il serait malin de former nos propres frondeurs. Mais la fronde s'apprend, et pour l'apprendre, il nous faut une académie."] },
       ["Un toit pour les recrues", "caserne", 2, [230, 130, 200]],
       ["Des instructeurs exigeants", "caserne", 3, [260, 160, 230]],
@@ -553,7 +553,7 @@ const DONNEES = {
       ["Le Sénat fait venir les maîtres", "conseil", 8, [460, 460, 320]],
       ["Les portes s'ouvrent", "academie", 1, [520, 520, 390], 20],
     ], dit: [
-      "Des hommes armés encerclent {village} ! Une petite bande, avec des frondes. Les paysans se sont enfermés chez eux. Envoie nos soldats avant que les granges ne brûlent.",
+      "Des hommes armés encerclent notre village ! Une petite bande, avec des frondes. Les paysans se sont enfermés chez eux. Envoie nos soldats avant que les granges ne brûlent.",
       "Regarde-les tirer. Un seul frondeur frappe plus fort que quatre épéistes, mais il ne porte ni casque ni bouclier.",
       "Avant l'académie, la discipline. Des recrues qui dorment dehors n'écoutent personne : agrandis la caserne.",
       "J'ai vu les recrues viser un tonneau. Le tonneau va très bien. Il leur faut de vrais instructeurs, et de la place.",
