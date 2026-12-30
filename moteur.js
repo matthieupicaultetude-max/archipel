@@ -1071,37 +1071,37 @@ const Moteur = (D => {
   const finirSeries = S => { for (const w of D.series) S.quetes[w.id] = w.etapes.length; }; // ville de test : tout y est déjà bâti
 
   // ---------- Récit : la quête scénarisée de la première conquête ----------
-  // S.recit : { etape : 0 avant, puis 1 à 6, 7 à la fin ; cite : numéro de la cité prise ; vu, breche : ce qui est accompli ; don : ville qui garde le navire de Poséidon ; base : niveaux de la cité à sa reprise ; montre : dernière page ouverte d'elle-même }
+  // S.recit : { etape : 0 avant, puis 1 à 6, 7 à la fin ; cite : numéro de la cité prise ; vu, breche : ce qui est accompli ; don : ville qui garde le navire de Poséidon ; base : niveaux de la cité à sa reprise ; troupe : habitants demandés, absent d'une quête commencée avec les anciens chiffres ; montre : dernière page ouverte d'elle-même }
   // La cité prise porte « pnj » : elle ne pense pas, ne compte pas parmi les rivaux et les pirates l'ignorent. Elle devient une cité comme les autres une fois reprise.
   const RECIT = D.recit, FIN_RECIT = RECIT.etapes.length + 1, neufRecit = () => ({ etape: 0, cite: null, vu: false, breche: false, don: null, base: 0 });
   const sommeNiv = c => Object.values(c.niv).reduce((s, n) => s + n, 0), deNom = n => /^[aeiouyhéèêœ]/i.test(n) ? "d'" + n : "de " + n;
   const maMaison = S => +(Object.keys(S.maisons).find(i => S.maisons[i] === "moi") ?? -1);
   const terrainRecit = S => TERRAINS.find(t => t.ile === maMaison(S) && terrainLibre(S, t.id) && !S.trajets.some(m => m.genre === "fondation" && m.vers === t.id));
   const chezMoi = S => S.cites.find(c => c.joueur && c.ile === maMaison(S)); // d'où part la reconquête : à pied, sans transports
-  function commencerRecit(S) {
-    if (!S.avantTest && (S.quetes[RECIT.apres.voie] || 0) < RECIT.apres.quetes) return;
-    const t = terrainRecit(S), base = chezMoi(S); if (!t || !base) { S.recit.etape = FIN_RECIT; S.recit.sans = true; return; } // île déjà pleine : pas de récit
+  const chiffresRecit = S => S.recit.troupe ? RECIT : RECIT.avant; // une quête commencée avant garde sa petite garnison
+  function commencerRecit(S, force = S.avantTest && !S.aZero) { // force : ville de test au maximum, ou bouton « Rejouer »
+    const t = terrainRecit(S), base = chezMoi(S); if (!force && base && manque(base, RECIT.apres).length) return; if (!t || !base) { S.recit.etape = FIN_RECIT; S.recit.sans = true; return; } // île déjà pleine : pas de récit
     const c = Object.assign(creerCite({ nom: t.nom, ile: t.ile, dx: t.dx, dy: t.dy, terrain: t.id, profil: "defense" }, S.cites.length, S.t), { pnj: true, unites: clone(RECIT.garde) }); Object.assign(c.niv, RECIT.niv);
-    S.cites.push(c); Object.assign(S.recit, neufRecit(), { etape: 1, cite: c.id }); noter(S, "recit", `${RECIT.chef} s'est emparé ${deNom(c.nom)}, sur ton île.`); S.signal++;
+    S.cites.push(c); Object.assign(S.recit, neufRecit(), { etape: 1, cite: c.id, troupe: RECIT.troupe }); noter(S, "recit", `${RECIT.chef} s'est emparé ${deNom(c.nom)}, sur ton île.`); S.signal++;
   }
   const troupeATerre = c => somme(terre(c.unites), (u, id) => id === "milice" ? 0 : u.pop);
   function etatRecit(S) { // où en est l'étape en cours : { etape, i, n, cite, base, v, but, fait }, ou null hors du récit
     const Q = S.recit; if (!Q || Q.etape < 1 || Q.etape >= FIN_RECIT) return null;
     const etape = RECIT.etapes[Q.etape - 1], cite = S.cites[Q.cite], base = chezMoi(S);
-    const [v, but] = { nouvelle: [+Q.vu, 1], troupe: [troupeATerre(base), RECIT.troupe], breche: [+Q.breche, 1], navire: [0, 1], conquete: [+cite.joueur, 1], rebatir: [cite.joueur ? Math.max(0, sommeNiv(cite) - Q.base) : 0, 1] }[etape.cle];
+    const [v, but] = { nouvelle: [+Q.vu, 1], troupe: [troupeATerre(base), chiffresRecit(S).troupe], breche: [+Q.breche, 1], navire: [0, 1], conquete: [+cite.joueur, 1], rebatir: [cite.joueur ? Math.max(0, sommeNiv(cite) - Q.base) : 0, 1] }[etape.cle];
     return { etape, i: Q.etape, n: RECIT.etapes.length, cite, base, v, but, fait: etape.cle === "navire" || v >= but };
   }
   function suivreRecit(S, c) { // passe à l'étape suivante et donne la récompense à la cité c
     const e = etatRecit(S); if (!e) return "Le récit est terminé"; if (!e.fait) return "Étape pas encore accomplie";
     const { gain: g, savoir, or } = e.etape; offrir(c, [g, g, g]); S.savoir += savoir; S.or = (S.or || 0) + or;
-    if (e.etape.cle === "navire") { ajouter(e.base, { colon: 1 }); S.recit.don = e.base.id; ajouter(e.cite, RECIT.releve);
+    if (e.etape.cle === "navire") { ajouter(e.base, { colon: 1 }); S.recit.don = e.base.id; ajouter(e.cite, chiffresRecit(S).releve);
       for (const m of S.trajets.filter(m => m.genre === "retour" && m.de === e.base.id && m.vers === String(e.cite.id))) { S.trajets.splice(S.trajets.indexOf(m), 1); arriver(S, m); } // les troupes sont là pour l'assaut final
     } // offert même si la population est dépassée
     S.recit.etape++; return null;
   }
   function relancerRecit(S) { // ville de test : rejoue la quête, s'il reste un terrain sur l'île
     if (etatRecit(S)) return "La quête est déjà en cours"; if (!terrainRecit(S)) return "Il ne reste aucun terrain libre sur ton île";
-    S.recit = neufRecit(); commencerRecit(S); return null;
+    S.recit = neufRecit(); commencerRecit(S, true); return null;
   }
   function pronostic(S, c, ref, us) { // assaut contre la cité du récit, dont la garnison est connue : "sur", "risque" ou "perdu"
     const x = lieu(S, ref), nuit = estNuit(S.t + dureeTrajet(c, x, us)), essai = chance => combattre({ att: { unites: us, tech: c.tech }, def: { unites: x.unites, tech: x.tech }, rempart: x.niv.muraille, chance, nuit, parMer: c.ile !== x.ile }).gagne;
@@ -1255,8 +1255,11 @@ const Moteur = (D => {
     const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
     Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
     if (!ports(S).length) { S.large = null; S.marchand = neufMarchand(S.graine); for (const b of S.pirates.bateaux) if (b.cible === c.id) b.cible = null; } // les pirates et le marchand attendent de nouveau le port
-    const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite]; // le navire offert est parti avec la flotte : la quête reprend à sa première étape
-    if (x && x.pnj && chezMoi(S) === c) { x.unites = clone(RECIT.garde); S.recit = { ...neufRecit(), etape: 1, cite: x.id }; }
+    const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite];
+    if (x && x.pnj && chezMoi(S) === c) {
+      if (x.id === S.cites.length - 1) { S.trajets = S.trajets.filter(m => m.vers !== String(x.id)); S.cites.pop(); S.recit = neufRecit(); } // la quête attendra que la ville grandisse
+      else { x.unites = clone(RECIT.garde); S.recit = { ...neufRecit(), etape: 1, cite: x.id, troupe: RECIT.troupe }; } // un rival a fondé une ville depuis : les numéros ne bougent pas, la quête reprend au début
+    }
   }
 
   // ---------- Parties enregistrées avant le temple et les dieux ----------
@@ -1310,7 +1313,7 @@ const Moteur = (D => {
     S.academie = 1; S.recit ||= neufRecit();
     S.villages.forEach((v, i) => { if (v.humeur === undefined) S.villages[i] = { ...neufVillage(S.t), ...v }; }); // villages d'avant l'humeur : conquêtes, niveaux et repos gardés
     const pris = S.recit.etape && S.cites[S.recit.cite]; // garnison d'avant les chiffres de Grepolis, trop forte pour vingt-cinq épéistes
-    if (pris?.pnj) pris.unites.epeiste = Math.min(pris.unites.epeiste || 0, (S.recit.etape < 5 ? RECIT.garde : RECIT.releve).epeiste);
+    if (pris?.pnj && !S.recit.troupe) pris.unites.epeiste = Math.min(pris.unites.epeiste || 0, (S.recit.etape < 5 ? RECIT.avant.garde : RECIT.avant.releve).epeiste);
     if (!S.pirates) { S.pirates = neufsPirates(S.graine, S.t);  if (S.avantTest) ouvrirRepaires(S); }
     if (S.pirates.v !== 2) { S.pirates.v = 2; S.pirates.cites = []; S.pirates.repaires = Math.max(P.repaires.premier * 3600, S.t + 3600); if (S.avantTest) ouvrirRepaires(S); } // avant le trio : trois repaires semblables
     if (!S.marchand) { S.marchand = neufMarchand(S.graine); S.large = null; if (ports(S).length) ouvrirLarge(S, false); else for (const b of S.pirates.bateaux) if (b.cible !== null && S.cites[b.cible]?.joueur) b.cible = null; }
