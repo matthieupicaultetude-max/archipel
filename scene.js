@@ -66,7 +66,13 @@ const Scene = (() => {
   const fumee = (x, y) => `<g class="fumee fixe">${[[-22, 0, 0], [16, 6, 1.1], [-2, -6, 2.1]].map(([dx, dy, a]) => `<circle cx="${x + dx}" cy="${y + dy}" r="9" style="animation-delay:-${a}s"/>`).join("")}</g>`; // cité tout juste prise
   const allerIle = i => { const c = centreIle(i); allerA(c.x, c.y, .8); };
   const visibles = S => S.trajets.filter(m => S.cites[m.de].joueur || (m.genre === "attaque" && Moteur.but(S, m).joueur));
-  function carte(S, active) {
+  // Boutons autour d'un village tenu : [action, image, titre, place]
+  const CERCLE = [["info", "info", "Informations", 0, -84], ["commerce", "commerce", "Commerce", -84, 0], ["demande", "demande", "Demande", 0, 0], ["pillage", "pillage", "Pillage", 84, 0], ["unites", "unites", "Unités", 0, 84]];
+  function cercleVillage(v) {
+    const p = place(v);
+    return `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="cercle" role="group" aria-label="${ech(v.nom)}"><ellipse rx="84" ry="50" class="fixe"/>${CERCLE.map(([a, i, nom, x, y]) => `<g class="rb" data-act="ov:${v.id}:${a}" data-bulle="${nom}" role="button" tabindex="0" aria-label="${nom} : ${ech(v.nom)}">${img("villages/b_" + i, x, y)}<text x="${x}" y="${y + 41}" text-anchor="middle">${nom === "Informations" ? "Infos" : nom}</text></g>`).join("")}</g></g>`;
+  }
+  function carte(S, active, cercle) {
     const e = etat(Moteur.heure(S.t)), t = e === "nuit" ? "nuit" : "jour", [W, H] = K.taille;
     let s = `<defs><pattern id="mer" width="1024" height="512" patternUnits="userSpaceOnUse">${brut("carte/mer.webp", 0, 0, 1024, 512)}</pattern></defs><rect width="${W}" height="${H}" fill="url(#mer)"/>`;
     for (const [n, x, y] of K.decor) s += img("carte/" + n, x, y, 1, 'class="fixe"');
@@ -76,7 +82,7 @@ const Scene = (() => {
     for (const b of S.pirates.bateaux) if (b.enRoute && b.cible !== null && S.cites[b.cible].joueur) s += `<path class="route" d="M${b.route.map(p => `${(p.x * K.unite).toFixed(1)},${(p.y * K.unite).toFixed(1)}`).join("L")}" stroke="#ff6a45"/>`;
     const lieux = [];
     for (const x of S.pirates.cites) { const p = place(x); lieux.push([p.y, `<g class="lieu repaire" data-act="pirate:${x.id}" role="button" tabindex="0" aria-label="${ech(x.nom)}, repaire pirate"><g transform="translate(${p.x} ${p.y})"><g class="grossir">${img(`carte/${{ avantposte: "avantposte_pirate", garde: "garde_pirate" }[x.type] || "repaire_pirate"}_${t}`, 0, 0, x.type === "ile" ? 1.2 : 1)}</g></g>${etiquette(p.x, p.y + (x.type === "ile" ? 76 : 52), x.nom, null, { avantposte: "#3f6b2a", garde: "#8a5a12" }[x.type] || "#7a1a14")}</g>`]); }
-    for (const v of S.villages) { const p = place(v), n = Math.min(6, v.niv + 1); lieux.push([p.y, `<g class="lieu village" data-act="village:${v.id}" role="button" tabindex="0" aria-label="${ech(v.nom)}, village">${img(`carte/villages/village_${n}_${t}`, p.x, p.y, 1.6)}${img("carte/marqueurs/" + (v.conquis ? "tribut" : "attaque_grise"), p.x + 38, p.y - 26, .55)}${etiquette(p.x, p.y + 26, v.nom, v.niv, v.conquis ? "#1c6485" : "#6b532c", "#f6e3b4", "#12262e")}</g>`]); }
+    for (const v of S.villages) { const p = place(v), n = Math.min(6, v.niv + 1); lieux.push([p.y, `<g class="lieu village" data-act="village:${v.id}" role="button" tabindex="0" aria-label="${ech(v.nom)}, village">${img(`carte/villages/village_${n}_${t}`, p.x, p.y, 1.6)}${img("villages/fanion" + (v.conquis ? "" : "_rouge"), p.x - 30, p.y - 6, .3)}${v.conquis && v.pret <= S.t ? img("carte/marqueurs/tribut", p.x + 38, p.y - 26, .55) : ""}${v.id === cercle ? "" : etiquette(p.x, p.y + 26, v.nom, v.niv, v.conquis ? "#2f6b2a" : "#7a3a1c", "#f6e3b4", "#12262e")}</g>`]); }
     const recit = Moteur.etatRecit(S), viseRecit = recit && ["nouvelle", "breche", "conquete"].includes(recit.etape.cle) && !recit.fait;
     for (const c of S.cites) { const p = place(c), n = Math.max(1, stade(c.niv.conseil)), moi = c.joueur;
       if (c.pnj) { lieux.push([p.y, `<g class="lieu" data-act="lieu:${c.id}" role="button" tabindex="0" aria-label="${ech(c.nom)}, cité prise par ${DONNEES.recit.chef}">${img(`carte/villes/ville_${p.sens}_${n}_${t}`, p.x, p.y, 1.9)}${fumee(p.x, p.y - 16)}${img("carte/marqueurs/drapeau_rouge", p.x + 4, p.y - 30, 1.6)}${etiquette(p.x, p.y + 40, c.nom, c.niv.conseil, "#4a2430", "#f6e3b4", "#12262e")}${viseRecit ? `<path class="vise fixe" d="M${p.x} ${p.y - 74}l-19 -23h11v-25h16v25h11z"/>` : ""}</g>`]); continue; }
@@ -87,7 +93,8 @@ const Scene = (() => {
     { const c = DONNEES.centre, p = place(c); lieux.push([p.y, `<g class="lieu" data-act="page:centre" role="button" tabindex="0" aria-label="${c.nom}">${img("carte/centre", p.x, p.y, 2)}${etiquette(p.x, p.y + 74, c.nom, null, "#4b2f6b")}</g>`]); }
     s += lieux.sort((a, b) => a[0] - b[0]).map(l => l[1]).join("");
     for (let i = 0; i < K.iles.length; i++) s += titreIle(S, i);
-    for (const m of visibles(S)) { const parMer = S.cites[m.de].ile !== Moteur.but(S, m).ile; s += `<g class="mobile fixe" data-id="${m.id}">${parMer && m.genre !== "espion" ? img(`ville/bateaux/voilier_seul_${t}`, 0, 0, 1.3) : ""}${img("carte/marqueurs/" + (m.genre === "attaque" ? "attaque" : ["convoi", "offrande"].includes(m.genre) ? "tribut" : "retour"), 0, parMer && m.genre !== "espion" ? -48 : 0, .62)}</g>`; }
+    const choisi = cercle && S.villages.find(v => v.id === cercle); if (choisi) s += cercleVillage(choisi);
+    for (const m of visibles(S)) { const parMer = S.cites[m.de].ile !== Moteur.but(S, m).ile; s += `<g class="mobile fixe" data-id="${m.id}">${parMer && m.genre !== "espion" ? img(`ville/bateaux/voilier_seul_${t}`, 0, 0, 1.3) : ""}${img("carte/marqueurs/" + (m.genre === "attaque" ? "attaque" : ["convoi", "offrande", "troc"].includes(m.genre) ? "tribut" : "retour"), 0, parMer && m.genre !== "espion" ? -48 : 0, .62)}</g>`; }
     for (const b of S.pirates.bateaux) s += `<g class="lieu village pirate" data-bateau="${b.id}" data-act="pirate:${b.id}" role="button" tabindex="0" aria-label="${ech(b.nom)}, bateau pirate"><g class="grossir"><g class="cap">${img("carte/bateau_pirate_" + t, 0, 0, .62)}</g></g>${etiquette(0, 20, b.nom, b.niv, "#3a1512", "#f6e3b4", "#12262e")}</g>`;
     return `<svg class="grand" role="group" aria-label="Carte de l'archipel">${s}</svg>`;
   }
@@ -114,6 +121,10 @@ const Scene = (() => {
   const recentrer = () => { Object.assign(CAM.cite, { x: V.centre[0], y: V.centre[1], z: 0 }); if (vue === "cite") camera(); };
   const centre = () => ({ x: CAM.carte.x, y: CAM.carte.y });
   const allerA = (x, y, z) => { CAM.carte.x = x; CAM.carte.y = y; if (z) CAM.carte.z = z; if (vue === "carte") camera(); };
+  function degager(l, [g, h, d, b]) { // déplace la carte juste assez pour que ce lieu tombe dans la zone libre de l'écran (bords en pixels)
+    const p = place(l), c = CAM.carte, x = (p.x - c.x) * c.z + cadre.clientWidth / 2, y = (p.y - c.y) * c.z + cadre.clientHeight / 2;
+    c.x += (x - bornes(x, g, d)) / c.z; c.y += (y - bornes(y, h, b)) / c.z; camera();
+  }
   function zoomer(k, X = cadre.clientWidth / 2, Y = cadre.clientHeight / 2) { const c = CAM[vue]; if (!c) return; const dx = X - cadre.clientWidth / 2, dy = Y - cadre.clientHeight / 2, px = c.x + dx / c.z, py = c.y + dy / c.z; c.z *= k; camera(); c.x = px - dx / c.z; c.y = py - dy / c.z; camera(); }
   function brancher(el) {
     cadre = el; new ResizeObserver(camera).observe(el);
@@ -132,5 +143,5 @@ const Scene = (() => {
   const ICONES = { b: "bois", p: "pierre", a: "argent", pop: "population", temps: "temps" };
   const icone = i => ICONES[i] ? `<img class="ic" src="${url(`icones/${ICONES[i]}.webp`)}" alt="" draggable="false">` : Dessins.icone(i);
   const vignette = b => `<img class="vignette" src="${url(`icones/bat_${b}.webp`)}" alt="" width="40" height="40" draggable="false">`;
-  return { url, zoom, cadrerCarte, recentrer, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
+  return { url, zoom, degager, cadrerCarte, recentrer, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
 })();

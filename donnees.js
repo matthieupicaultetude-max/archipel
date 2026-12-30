@@ -168,12 +168,12 @@ const DONNEES = {
     archerie:     { nom: "Archer", aca: 1, pts: 8, cout: [550, 100, 400], min: 20, texte: "Débloque l'archer." },
     garde:        { nom: "Garde de la ville", aca: 1, pts: 3, cout: [400, 300, 300], min: 20, texte: "+5 miliciens par niveau de ferme." },
     hoplite:      { nom: "Hoplite", aca: 4, pts: 8, cout: [600, 200, 850], min: 45, texte: "Débloque l'hoplite." },
-    diplomatie:   { nom: "Diplomatie", aca: 4, pts: 3, cout: [100, 400, 200], min: 45, texte: "+15 % de ressources sur les tributs des villages." },
+    diplomatie:   { nom: "Diplomatie", aca: 4, pts: 3, cout: [100, 400, 200], min: 45, texte: "+15 % de ressources sur les demandes et les pillages dans les villages." },
     meteo:        { nom: "Météorologie", aca: 4, pts: 4, cout: [2500, 1700, 6500], min: 45, texte: "Les troupes de la caserne se déplacent 10 % plus vite." },
     espionnage:   { nom: "Espionnage", aca: 7, pts: 3, cout: [900, 900, 1100], min: 90, texte: "Tes espions sont 20 % plus forts." },
-    butin:        { nom: "Butin", aca: 7, pts: 3, cout: [1200, 1200, 1200], min: 90, texte: "8 tributs au choix dans les villages, au lieu de 4." },
+    butin:        { nom: "Butin", aca: 7, pts: 3, cout: [1200, 1200, 1200], min: 90, texte: "8 demandes et 8 pillages au choix dans les villages, au lieu de 4." },
     ceramique:    { nom: "Céramique", aca: 7, pts: 4, cout: [700, 1500, 900], min: 90, texte: "L'entrepôt contient 2 500 de plus de chaque ressource." },
-    loyaute:      { nom: "Loyauté des villageois", aca: 7, pts: 6, cout: [1300, 1300, 1300], min: 90, texte: "+115 % de ressources sur les tributs, mais les villages mettent deux fois plus de temps à se remettre." },
+    loyaute:      { nom: "Loyauté des villageois", aca: 7, pts: 6, cout: [1300, 1300, 1300], min: 90, texte: "+115 % de ressources sur les demandes et les pillages, mais les villages mettent deux fois plus de temps à se remettre." },
     equitation:   { nom: "Cavalier", aca: 10, pts: 8, cout: [1400, 700, 1800], min: 150, texte: "Débloque le cavalier." },
     architecture: { nom: "Architecture", aca: 10, pts: 6, cout: [1900, 2100, 1300], min: 150, texte: "Les bâtiments coûtent 15 % de ressources en moins." },
     instructeur:  { nom: "Instructeur", aca: 10, pts: 4, cout: [800, 1300, 1600], min: 150, texte: "Troupes de la caserne formées 10 % plus vite, sauf les unités mythiques." },
@@ -252,7 +252,7 @@ const DONNEES = {
     purification: { dieu: "artemis", nom: "Purification", faveur: 200, cible: ["ville", "rival", "assaut"], purge: 1, texte: "Lève tous les sorts qui agissent sur une ville ou une troupe, sauf si Athéna la protège." },
     narcisse:     { dieu: "aphrodite", nom: "Narcissisme", faveur: 350, cible: ["rival"], camp: "att", ville: { heures: 12 }, effet: { ennemiTerre: -0.1, ennemiMer: -0.1 }, texte: "Les unités qui défendent la ville sont 10 % moins efficaces pendant 12 h." },
     festival:     { dieu: "aphrodite", nom: "Festival caritatif", faveur: 130, cible: ["ville"], attente: "Il n'y a pas encore de marches triomphales dans le jeu", texte: "Réduit le coût de la prochaine marche triomphale. Sans usage pour l'instant : ces marches n'existent pas encore dans le jeu." },
-    hymne:        { dieu: "aphrodite", nom: "Hymne à Aphrodite", faveur: 140, cible: ["ville"], ville: { heures: 2, tribut: { base: 0.2, parSort: 0.015, max: 0.5 } }, texte: "Tributs des villages : +20 %, et +1,5 % par sort actif sur la ville, pendant 2 h." },
+    hymne:        { dieu: "aphrodite", nom: "Hymne à Aphrodite", faveur: 140, cible: ["ville"], ville: { heures: 2, tribut: { base: 0.2, parSort: 0.015, max: 0.5 } }, texte: "Demandes et pillages dans les villages : +20 %, et +1,5 % par sort actif sur la ville, pendant 2 h." },
     pygmalion:    { dieu: "aphrodite", nom: "Pygmalion", faveur: 0, cible: [], passif: { popFerme: 5 }, texte: "+5 de population maximale par niveau de ferme, tant que la ville vénère Aphrodite." },
     sacrifice:    { dieu: "ares", nom: "Le sacrifice d'Arès", faveur: 100, cible: ["troupes"], sacrifice: { pop: 50, fureur: 2 }, texte: "Sacrifie jusqu'à 50 habitants de troupes non mythiques : 2 points de fureur par habitant." },
     armee:        { dieu: "ares", nom: "L'armée d'Arès", faveur: 380, fureur: 1, cible: ["attaque"], renfort: { unite: "sparte", par: 10 }, texte: "Consume toute la fureur : un sparte rejoint l'attaque pour chaque tranche de 10." },
@@ -265,10 +265,23 @@ const DONNEES = {
     bellerophon: ["Bellérophon", "cavalier"], achille: ["Achille", "char"], ulysse: ["Ulysse", "bireme"], jason: ["Jason", "eperon"],
   } },
 
-  // Tributs des villages : durée d'attente et quantité de chaque ressource au niveau 1
-  tributs: [{ min: 15, gain: 30 }, { min: 60, gain: 80 }, { min: 240, gain: 200 }, { min: 480, gain: 320 }, // tech : à étudier d'abord
-    { min: 5, gain: 12, tech: "butin" }, { min: 30, gain: 50, tech: "butin" }, { min: 120, gain: 130, tech: "butin" }, { min: 720, gain: 420, tech: "butin" }],
-  village: { max: 5, cout: 500 },
+  // ---------- Villages de paysans ----------
+  // Relevé sur les captures de Grepolis, pour un village de niveau 3 : les quatre premières demandes, le pillage qui rapporte le double, l'humeur perdue,
+  // les unités, l'échange à 1,25, les 19 200 ressources du niveau 4 et le plafond de 35 000 ressources par jour. Tout le reste est choisi.
+  // min : repos du village ; gain : de chaque ressource, au niveau 3 ; humeur : perdue en cas de pillage ; tech : à étudier d'abord.
+  tributs: [{ min: 5, gain: 56, humeur: 6 }, { min: 20, gain: 125, humeur: 12 }, { min: 90, gain: 273, humeur: 24 }, { min: 240, gain: 533, humeur: 48 },
+    { min: 10, gain: 80, humeur: 9, tech: "butin" }, { min: 40, gain: 180, humeur: 17, tech: "butin" }, { min: 180, gain: 430, humeur: 38, tech: "butin" }, { min: 480, gain: 850, humeur: 70, tech: "butin" }],
+  village: {
+    max: 6, parNiveau: [0.45, 0.72, 1, 1.3, 1.65, 2.05], // rendement selon le niveau
+    pillage: 2, parJour: 35000,                          // ressources en tout, par village, jusqu'à minuit
+    humeurParHeure: 2,
+    niveaux: [0, 2400, 7800, 19200, 36000, 60000],       // ressources à envoyer pour atteindre chaque niveau
+    // nombre : selon le niveau du village
+    unites: [{ u: "epeiste", nombre: [1, 1, 1, 2, 2, 3], min: 120, humeur: 12 }, { u: "frondeur", nombre: [2, 3, 4, 6, 8, 10], min: 720, humeur: 40 },
+      { u: "archer", nombre: [1, 1, 1, 2, 2, 3], min: 120, humeur: 12 }, { u: "hoplite", nombre: [2, 3, 4, 6, 8, 10], min: 720, humeur: 40 }],
+    // Le taux baisse à chaque échange, puis remonte. baisse : pour 100 ressources données.
+    echange: { min: 100, taux: 1.25, plancher: 0.5, baisse: 0.01, parHeure: 0.05 },
+  },
 
   // La carte, du bord vers le centre. Positions : carte.js, écrit par outils/placer_carte.py.
   // depart : petite île réservée à un seul joueur, trois villes au plus, attribuée au début de la partie. grande : ouverte à tous.
@@ -401,12 +414,12 @@ const DONNEES = {
     ] },
     { id: "commerce", nom: "Marchand", icone: "bat_marche", quetes: [
       { nom: "Place au commerce", texte: "Construis le marché.", but: ["bat", "marche", 1], gain: 200 },
-      { nom: "La part du maître", texte: "Récolte 3 tributs dans tes villages.", but: ["stat", "tributs", 3], gain: 300, voir: "page:villages" },
+      { nom: "La part du maître", texte: "Fais 3 demandes de ressources dans tes villages. Les pillages comptent aussi.", but: ["stat", "tributs", 3], gain: 300, voir: "page:villages" },
       { nom: "Bois contre argent", texte: "Échange 500 ressources au marché.", but: ["stat", "echanges", 500], gain: 400, voir: "ouvrir:marche" },
       { nom: "Un bas de laine", texte: "Dépose 1 000 pièces d'argent dans la grotte.", but: ["stat", "depots", 1000], gain: 600, voir: "ouvrir:cachette" },
-      { nom: "Bon seigneur", texte: "Améliore un village que tu tiens.", but: ["stat", "ameliorations", 1], gain: 700, voir: "page:villages" },
+      { nom: "Bon seigneur", texte: "Fais gagner un niveau à un village que tu tiens, en y envoyant des ressources.", but: ["stat", "ameliorations", 1], gain: 700, voir: "page:villages" },
       { nom: "L'abondance", texte: "Produis 2 500 ressources par heure, tout compris.", but: ["production", 2500], gain: 1000, voir: "ouvrir:conseil" },
-      { nom: "Un impôt régulier", texte: "Récolte 25 tributs.", but: ["stat", "tributs", 25], gain: 1500, voir: "page:villages" },
+      { nom: "Un impôt régulier", texte: "Fais 25 demandes ou pillages dans tes villages.", but: ["stat", "tributs", 25], gain: 1500, voir: "page:villages" },
       { nom: "Fin négociant", texte: "Échange 10 000 ressources au marché.", but: ["stat", "echanges", 10000], gain: 2200, voir: "ouvrir:marche" },
       { nom: "Un village prospère", texte: "Porte un village au niveau 5.", but: ["village", 5], gain: 3000, voir: "page:villages" },
       { nom: "D'une rive à l'autre", texte: "Mène à bon port 3 convois entre tes cités.", but: ["stat", "convois", 3], gain: 4000, voir: "ouvrir:marche" },
