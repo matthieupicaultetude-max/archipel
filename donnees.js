@@ -482,6 +482,9 @@ const DONNEES = {
   // ---------- Quêtes de construction ----------
   // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois qu'elle est terminée : une par bâtiment à débloquer, menées en parallèle. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
   // Étape : [nom, bâtiment ou liste de bâtiments, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
+  // Une étape { cle } est une scène jouée sur la carte (« La discipline d'abord ») : règles dans la section « Discipline » de moteur.js. dit : avant ; reussi : une fois accomplie ; attente : consigne quand aucun village ne convient. {village}, {soldats}, {frondeurs} : remplacés à l'affichage ; « six » et « trente » sont écrits en toutes lettres dans les textes.
+  // Réglages des scènes. soldats : renfort minimal au village encerclé ; frondeurs : ceux qui se rendent ; garde : défense du deuxième village ; trajet : durée maximale de la marche, en secondes, aller comme retour.
+  discipline: { serie: "s_academie", soldats: 5, frondeurs: 6, garde: { frondeur: 30 }, trajet: 30 },
   series: [
     { id: "s_production", nom: "Lancer la production", etapes: [
       ["De la place pour demain", "entrepot", 2, [200, 180, 140]],
@@ -536,8 +539,13 @@ const DONNEES = {
       "Seuls quelques anciens doivent savoir où nous cachons l'argent. Choisissons-les bien.",
       "J'ai trouvé une grotte sèche, avec une seule entrée. Personne d'autre ne la connaît.",
     ] },
-    { id: "s_academie", bat: "academie", apres: "s_production", etapes: [
-      ["La discipline d'abord", "caserne", 2, [230, 130, 200]],
+    { id: "s_academie", nom: "La discipline d'abord", bat: "academie", apres: "s_production", qui: "capitaine", etapes: [
+      { cle: "siege", nom: "Des frondes dans la nuit", gain: [100, 100, 100], consigne: "Envoie au moins {soldats} soldats à {village}.", attente: "Tiens un village de ton île.", bouton: "Envoyer les soldats",
+        reussi: ["Ils ont vu nos boucliers et ils ont posé leurs frondes. Pas un mort. Ce sont six déserteurs, affamés, sans maître et sans solde.", "Ils demandent à servir sous ton drapeau. Prends-les : un homme qui sait viser, ça ne se refuse pas."] },
+      { cle: "assaut", nom: "Six contre trente", gain: [250, 250, 250], consigne: "Attaque {village} avec tes {frondeurs} frondeurs.", attente: "Tous les villages de ton île sont déjà à toi.", bouton: "Préparer l'attaque",
+        dit: ["Regarde-les tirer. Un seul frondeur frappe plus fort que quatre épéistes. Mais il ne porte ni casque ni bouclier : si l'ennemi l'atteint, il tombe.", "{village} est gardé par trente hommes, tous des frondeurs. Trente ! Et pourtant, je n'enverrais que nos six. Tu vas comprendre pourquoi."],
+        reussi: ["Six contre trente, et le village est à nous ! Retiens la leçon : un frondeur est fait pour attaquer. En défense, il ne vaut presque rien : à trente, ils n'ont pas tenu.", "Il serait malin de former nos propres frondeurs. Mais la fronde s'apprend, et pour l'apprendre, il nous faut une académie."] },
+      ["Un toit pour les recrues", "caserne", 2, [230, 130, 200]],
       ["Des instructeurs exigeants", "caserne", 3, [260, 160, 230]],
       ["Une ville qui s'agrandit", "ferme", 6, [320, 260, 200], 10],
       ["Débattre jusqu'à l'aube", "conseil", 7, [420, 320, 230]],
@@ -545,13 +553,15 @@ const DONNEES = {
       ["Le Sénat fait venir les maîtres", "conseil", 8, [460, 460, 320]],
       ["Les portes s'ouvrent", "academie", 1, [520, 520, 390], 20],
     ], dit: [
-      "Les maîtres veulent une ville calme. La caserne y veillera.",
-      "Nos instructeurs veulent plus de place, et ils ont raison.",
-      "Des familles s'installent chaque semaine. Il faut les nourrir.",
-      "La moitié du Sénat ne voit pas l'utilité d'une école. L'autre parle fort.",
-      "Un officier qui lit une carte vaut dix hommes qui la tiennent à l'envers.",
-      "Le vote est passé, de deux voix. Écrivons aux maîtres avant qu'ils ne changent d'avis.",
-      "Les bancs sont prêts, l'encre aussi. Ouvrons les portes.",
+      "Des hommes armés encerclent {village} ! Une petite bande, avec des frondes. Les paysans se sont enfermés chez eux. Envoie nos soldats avant que les granges ne brûlent.",
+      "Regarde-les tirer. Un seul frondeur frappe plus fort que quatre épéistes, mais il ne porte ni casque ni bouclier.",
+      "Avant l'académie, la discipline. Des recrues qui dorment dehors n'écoutent personne : agrandis la caserne.",
+      "J'ai vu les recrues viser un tonneau. Le tonneau va très bien. Il leur faut de vrais instructeurs, et de la place.",
+      "Un frondeur qui a faim lance de travers. Remplis les assiettes, je m'occupe du reste.",
+      "J'ai demandé une académie au Sénat. La moitié des anciens n'en voit pas l'utilité, l'autre parle fort. Donne-leur une salle plus grande, qu'on en finisse.",
+      "Un officier qui lit une carte vaut dix hommes qui la tiennent à l'envers. Les maîtres n'enseigneront qu'à des soldats sérieux.",
+      "Le vote est passé, de deux voix. Faisons venir les maîtres avant qu'ils ne changent d'avis.",
+      "Les bancs sont prêts, l'encre aussi. Ouvre les portes : la première leçon sera la fronde, et nous aurons enfin nos propres frondeurs.",
     ] },
     { id: "s_temple", bat: "temple", apres: "s_production", etapes: [
       ["Des jarres pleines", "entrepot", 5, [260, 290, 160]],

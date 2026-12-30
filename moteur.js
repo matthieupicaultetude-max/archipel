@@ -517,6 +517,7 @@ const Moteur = (D => {
     }
     const parMer = c.ile !== cible.ile;
     if (ref[0] === "v" && parMer) return "Ce village n'est attaquable que depuis son île";
+    if (ref[0] === "v" && genre === "renfort") return !assiege(S, cible) ? "Ce village n'a pas besoin de renforts" : popTerre(us) < SCENE.soldats ? `Envoie au moins ${SCENE.soldats} soldats` : null;
     if (!parMer && genre === "attaque" && choix.some(([u]) => U[u].mer && u !== "colon")) return "Les navires ne servent que vers une autre île";
     if (us.colon && (genre !== "attaque" || ref[0] === "v")) { if (ref[0] === "v") return "Un village ne se colonise pas"; }
     if (us.colon && genre === "attaque" && !cible.pnj && !sait(c, "conquete")) return "À étudier : " + T.conquete.nom;
@@ -592,7 +593,7 @@ const Moteur = (D => {
     us = Object.fromEntries(Object.entries(us).filter(([, n]) => n > 0));
     if (!Object.keys(us).length) return;
     const de = S.cites[m.de];
-    S.trajets.push({ id: ++S.compteur, genre: "retour", de: m.de, vers: m.vers, unites: us, butin, dep: S.t, arr: S.t + (marcheTuto(S, de, m.vers) ? Math.min(TUTO.trajet, dureeTrajet(de, but(S, m), us)) : dureeTrajet(de, but(S, m), us)), ...(m.point ? { point: m.point } : {}) });
+    S.trajets.push({ id: ++S.compteur, genre: "retour", de: m.de, vers: m.vers, unites: us, butin, dep: S.t, arr: S.t + Math.min(marcheCourte(S, de, m.vers), dureeTrajet(de, but(S, m), us)), ...(m.point ? { point: m.point } : {}) });
   }
   function ajouter(c, us) { for (const u in us) c.unites[u] = (c.unites[u] || 0) + us[u]; }
   function deposer(c, res) { if (res) for (const r of RES) c.res[r] = Math.max(c.res[r], Math.min(capaciteDe(c), c.res[r] + (res[r] || 0))); }
@@ -613,6 +614,7 @@ const Moteur = (D => {
     if (enMer(m.vers)) { assautPirates(S, m, de); return; }
     if (m.vers === "m1" && (m.genre === "renfort" || m.genre === "attaque")) { assautHades(S, m, de); return; }
     if (m.genre === "renfort") {
+      if (village && assiege(S, cible)) { S.discipline.sauve = true; S.signal++; noter(S, "quete", `${cible.nom} est sauvé : les assaillants se rendent sans combattre.`); }
       if (cible.joueur === de.joueur) { ajouter(cible, m.unites); S.signal++; } else rentrer(S, m, m.unites, null);
       return;
     }
@@ -846,7 +848,7 @@ const Moteur = (D => {
 
   // Une flotte vise l'endroit où elle croisera le bateau ; s'il jette l'ancre avant, elle l'y trouve
   function rejoindre(S, c, ref, us) {
-    const l = lieu(S, ref); if (!enMer(ref)) { const d = dureeTrajet(c, l, us); return { d: marcheTuto(S, c, ref) ? Math.min(d, TUTO.trajet) : d }; } const point = p => ({ ile: "mer", nom: l.nom, x: p.x, y: p.y });
+    const l = lieu(S, ref); if (!enMer(ref)) { const d = dureeTrajet(c, l, us); return { d: Math.min(d, marcheCourte(S, c, ref)) }; } const point = p => ({ ile: "mer", nom: l.nom, x: p.x, y: p.y });
     if (ref[0] === "b" && l.enRoute) for (let d = 60, k = Math.max(60, (l.arr - S.t) / 240); S.t + d < l.arr; d += k) { const p = point(positionPirate(l, S.t + d)); if (dureeTrajet(c, p, us) <= d) return { d: Math.round(d), point: p }; }
     const p = point(ref[0] === "b" ? l.route[l.route.length - 1] : l); return { d: Math.max(dureeTrajet(c, p, us), ref[0] === "b" && l.enRoute ? l.arr - S.t : 0), point: p };
   }
@@ -980,7 +982,7 @@ const Moteur = (D => {
     const g = Math.round(o.gain * V.parNiveau[v.niv - 1] * (1 + bonusTribut(c) + (sait(c, "diplomatie") ? E.diplomatie : 0)) * (l ? 1 + E.loyaute.gain : 1));
     return { gain: pillage ? g * V.pillage : g, repos: o.min * 60 * (l ? E.loyaute.delai : 1), humeur: pillage ? o.humeur : 0 };
   }
-  const refusVillage = (S, c, v) => !v.conquis || v.ile !== c.ile ? "Village hors de portée" : v.pret > S.t ? "Le village prépare encore la prochaine demande" : null;
+  const refusVillage = (S, c, v) => !v.conquis || v.ile !== c.ile ? "Village hors de portée" : assiege(S, v) ? "Le village est encerclé : envoie d'abord des soldats" : v.pret > S.t ? "Le village prépare encore la prochaine demande" : null;
   function refusTribut(S, c, v, i, pillage = false) {
     const e = etapeTuto(S, v); if (i === COURTE && e !== "demande") return "Cette demande ne sert que pendant le tutoriel"; if (e === "demande" && i !== COURTE) return "Commence par la demande de 10 secondes"; if (e === "pillage" && !pillage) return "Essaie d'abord un pillage";
     const o = i === COURTE ? TUTO.demande : D.tributs[i]; if (!o) return "Demande inconnue"; if (o.tech && !sait(c, o.tech)) return "À étudier : " + T[o.tech].nom;
@@ -1037,6 +1039,7 @@ const Moteur = (D => {
   const cleTuto = S => tutoActif(S) ? TUTO.etapes[S.tuto.etape - 1].cle : null;
   const etapeTuto = (S, v) => S.tuto?.v === v.id ? cleTuto(S) : null; // étape en cours, si elle concerne ce village
   const marcheTuto = (S, c, ref) => tutoActif(S) && c.joueur && ref === S.tuto.v; // le premier village est tout près
+  const marcheCourte = (S, c, ref) => marcheTuto(S, c, ref) ? TUTO.trajet : c.joueur && sceneVise(S, ref) ? SCENE.trajet : Infinity; // durée maximale d'une marche guidée
   const numeroTuto = cle => 1 + TUTO.etapes.findIndex(e => e.cle === cle);
   function commencerTuto(S, c = chezMoi(S)) { // le premier village de l'île redevient libre, presque sans défense
     const v = S.villages.find(v => v.ile === c.ile); Object.assign(v, neufVillage(S.t), { conquis: false, garde: clone(TUTO.garde), niv: D.villages[+v.id.slice(1)].niv });
@@ -1118,6 +1121,7 @@ const Moteur = (D => {
   function serieEnCours(S, w) {
     if (attendSerie(S, w)) return { serie: w, i: 0, q: null, fait: false, verrou: true };
     const i = rangQuete(S, w), e = w.etapes[i]; if (!e) return { serie: w, i, q: null, fait: false };
+    if (e.cle) { const fait = etatDiscipline(S).fait; return { serie: w, i, q: { or: 0, ...e, bats: [], niveaux: [] }, v: +fait, but: 1, fait }; } // scène jouée sur la carte
     const [nom, b, niv, gain, or = 0] = e, bats = [].concat(b), mes = S.cites.filter(c => c.joueur), n = x => MESURES.bat(S, mes, x), faits = bats.filter(x => n(x) >= niv).length;
     const [v, but] = bats.length > 1 ? [faits, bats.length] : [n(b), niv]; return { serie: w, i, q: { nom, bats, bat: bats.find(x => n(x) < niv) || bats[0], niv, gain, or, niveaux: bats.map(n) }, v, but, fait: v >= but }; // bat : le prochain à agrandir
   }
@@ -1125,7 +1129,32 @@ const Moteur = (D => {
   const bilanSeries = S => { const L = seriesEnCours(S); return { faites: L.reduce((t, e) => t + e.i, 0), total: D.series.reduce((t, w) => t + w.etapes.length, 0), pretes: L.filter(e => e.fait).length }; };
   function encaisserSerie(S, c, id) {
     const w = D.series.find(x => x.id === id), e = w && serieEnCours(S, w); if (!e?.fait) return "Quête pas encore accomplie";
-    offrir(c, e.q.gain); S.or = (S.or || 0) + e.q.or; S.quetes[id] = e.i + 1; return null;
+    offrir(c, e.q.gain); S.or = (S.or || 0) + e.q.or; if (e.q.cle === "siege") ajouter(chezMoi(S) || c, { frondeur: SCENE.frondeurs }); // offerts même si la population est dépassée
+    S.quetes[id] = e.i + 1; suivreDiscipline(S); return null;
+  }
+  // Discipline : les deux scènes qui ouvrent la série du capitaine.
+  // S.discipline : { v1 : village encerclé ; sauve : les assaillants se sont rendus ; v2 : village aux frondeurs ; pris : il est tombé ; sans : plus aucun village libre sur l'île ; montre : dernière page ouverte d'elle-même }, ou null avant.
+  const SCENE = D.discipline, serieD = D.series.find(w => w.id === SCENE.serie);
+  const cleScene = S => attendSerie(S, serieD) ? null : serieD.etapes[rangQuete(S, serieD)]?.cle || null;
+  const assiege = (S, v) => !!S.discipline && S.discipline.v1 === v.id && !S.discipline.sauve && cleScene(S) === "siege";
+  const sceneVise = (S, ref) => { const k = S.discipline && cleScene(S); return k === "siege" ? ref === S.discipline.v1 : k === "assaut" && ref === S.discipline.v2; };
+  const enMarche = (S, ref) => S.trajets.find(m => m.vers === ref && S.cites[m.de].joueur && m.unites);
+  function etatDiscipline(S) { // scène en cours : { cle, c : ville de départ, v : village visé ou null, enRoute, fait }, ou null
+    const cle = cleScene(S), Q = S.discipline || {}, ref = { siege: Q.v1, assaut: Q.v2 }[cle]; if (!cle) return null;
+    const v = ref ? lieu(S, ref) : null, enRoute = ref ? enMarche(S, ref) : null; return { cle, c: chezMoi(S), v, enRoute, fait: cle === "siege" ? !!Q.sauve : !!Q.sans || (!!Q.pris && !enRoute) }; // le capitaine attend le retour des troupes
+  }
+  function suivreDiscipline(S) { // prépare la scène, et veille à ce qu'elle ait toujours une issue
+    const k = cleScene(S), c = k && chezMoi(S); if (!c) return; const Q = S.discipline ||= { v1: null, v2: null, sauve: false, pris: false, sans: false }, L = S.villages.filter(v => v.ile === c.ile);
+    if (k === "siege") { const v = !Q.v1 && L.find(v => v.conquis); if (v) { Q.v1 = v.id; S.signal++; noter(S, "siege", `Une bande armée encercle ${v.nom} !`); } return; }
+    if (!Q.v2 && !Q.sans) { const v = L.find(v => !v.conquis && !enMarche(S, v.id)); if (v) { Q.v2 = v.id; v.garde = clone(SCENE.garde); } else if (L.every(v => v.conquis)) Q.sans = true; }
+    if (!Q.v2 || Q.pris) return; if (lieu(S, Q.v2).conquis) { Q.pris = true; return; }
+    const n = SCENE.frondeurs - (c.unites.frondeur || 0); if (n > 0 && !S.trajets.some(m => m.unites?.frondeur > 0 && S.cites[m.de].joueur)) { ajouter(c, { frondeur: n }); S.signal++; noter(S, "troupes", `${n > 1 ? `${n} autres déserteurs rejoignent` : "Un autre déserteur rejoint"} ${c.nom} : tu as de nouveau ${SCENE.frondeurs} frondeurs.`); } // perdus ailleurs, ils seraient introuvables avant l'académie
+  }
+  function relancerDiscipline(S) { // ville de test : rejoue la série depuis le village encerclé
+    const c = chezMoi(S); if (!c) return "Il faut une cité sur ton île de départ"; const [a, b] = S.villages.filter(v => v.ile === c.ile);
+    for (const m of S.trajets.filter(m => [a.id, b.id].includes(m.vers) && m.unites && S.cites[m.de].joueur)) { S.trajets.splice(S.trajets.indexOf(m), 1); ajouter(S.cites[m.de], m.unites); }
+    if (!a.conquis) Object.assign(a, neufVillage(S.t), { conquis: true, garde: {} }); Object.assign(b, neufVillage(S.t), { conquis: false, niv: D.villages[+b.id.slice(1)].niv, garde: clone(D.villages[+b.id.slice(1)].garde) });
+    const n = TUTO.troupe - popTerre(c.unites); if (n > 0) ajouter(c, { epeiste: n }); S.discipline = null; S.quetes[serieD.apres] = D.series.find(w => w.id === serieD.apres).etapes.length; S.quetes[SCENE.serie] = 0; suivreDiscipline(S); return null;
   }
   const finirSeries = S => { for (const w of D.series) S.quetes[w.id] = w.etapes.length; }; // ville de test : tout y est déjà bâti
 
@@ -1280,7 +1309,7 @@ const Moteur = (D => {
     }
     const arrives = S.trajets.filter(m => m.arr <= S.t).sort((a, b) => a.arr - b.arr || a.id - b.id);
     for (const m of arrives) { if (!S.trajets.includes(m)) continue; S.trajets.splice(S.trajets.indexOf(m), 1); arriver(S, m); }
-    if (S.recit.etape === 0) commencerRecit(S); traiterLarge(S);
+    if (S.recit.etape === 0) commencerRecit(S); traiterLarge(S); suivreDiscipline(S);
   }
   function avancer(S, dt, arretAuSignal = false) {
     const fin = S.t + dt, signal = S.signal;
@@ -1312,7 +1341,7 @@ const Moteur = (D => {
     S.trajets = S.trajets.filter(m => m.de !== c.id); // ses troupes en route disparaissent avec les autres
     for (const m of [...S.trajets]) if (m.genre === "attaque" && m.vers === String(c.id)) { S.trajets.splice(S.trajets.indexOf(m), 1); rentrer(S, m, m.unites, null); }
     const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
-    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, tuto: null, elanFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
+    Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, tuto: null, discipline: null, elanFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
     if (!ports(S).length) { S.large = null; S.marchand = neufMarchand(S.graine); for (const b of S.pirates.bateaux) if (b.cible === c.id) b.cible = null; } // les pirates et le marchand attendent de nouveau le port
     const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite];
     if (x && x.pnj && chezMoi(S) === c) {
@@ -1356,10 +1385,13 @@ const Moteur = (D => {
       S.savoir = S.avantTest ? R.savoirTest : 0; S.stats.etudes ??= somme2(c => c.tech.length);
       S.stats.chantiers ??= somme2(c => Object.values(c.niv).reduce((s, n) => s + n, 0));
     }
-    if (S.series !== 2) { // parties d'avant « Lancer la production » : ses étapes ont été retirées des autres séries
+    if (!(S.series >= 2)) { // parties d'avant « Lancer la production » : ses étapes ont été retirées des autres séries
       const Q = S.quetes, pris = [Q.s_marche, Math.min(Q.s_port || 0, Q.s_muraille || 0, Q.s_cachette || 0), Q.s_academie, Q.s_temple], i = pris.findIndex(n => !n); S.series = 2;
       const fini = S.avantTest && !S.aZero; for (const [id, n] of Object.entries({ s_marche: 2, s_port: 1, s_muraille: 1, s_cachette: 1, s_academie: 1, s_temple: 1 })) if (Q[id]) Q[id] = Math.max(0, Q[id] - n);
       delete Q.s_caserne; Q.s_production = i < 0 ? pris.length : i; if (fini) finirSeries(S);
+    }
+    if (S.series === 2) { // parties d'avant « La discipline d'abord » : l'académie commencée continue après les deux scènes ajoutées
+      const Q = S.quetes; S.series = 3; if (Q.s_academie) Q.s_academie = Math.min(serieD.etapes.length, Q.s_academie + 2);
     }
     S.faveur ||= {}; S.fureur ??= S.avantTest ? R.fureurMax : 0;
     if (S.magie !== 2) { // sorts d'avant les chiffres de Grepolis : ceux qui étaient en cours s'arrêtent
@@ -1383,7 +1415,7 @@ const Moteur = (D => {
     if (S.tuto === undefined) { // parties d'avant le tutoriel : proposé seulement si rien n'a vraiment commencé
       const c = chezMoi(S); S.tuto = null; S.elanFin = 0; if (!S.avantTest && c && !c.niv.caserne && !S.villages.some(v => v.conquis) && S.cites.filter(x => x.joueur).length === 1) commencerTuto(S, c);
     }
-    return S;
+    suivreDiscipline(S); return S;
   }
 
   // ---------- Nouvelle partie ----------
@@ -1408,13 +1440,13 @@ const Moteur = (D => {
     return c;
   }
   function nouvelle(difficulte = "equilibre", graine = Date.now() | 0) {
-    const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, series: 2, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
+    const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, series: 3, discipline: null, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
     S.carte = 2; const { places, iles } = attribuer(DEPARTS[Math.floor(alea(S) * DEPARTS.length)]); S.maisons = iles;
     S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit(); S.large = null; S.marchand = neufMarchand(S.graine); commencerTuto(S);
     return S;
   }
 
-  return { elan, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
