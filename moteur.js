@@ -1351,6 +1351,15 @@ const Moteur = (D => {
     }
   }
 
+  function commencerRuee(S) { // ville de test : la cité comme au sortir du tutoriel et de « Lancer la production », prête pour « Ruée vers l'argent ! »
+    const c = chezMoi(S); if (!c) return "Il faut une cité sur ton île de départ"; remettreAZero(S, c);
+    const w = D.series.find(x => x.id === "s_production"), monter = (b, n) => { c.niv[b] = Math.max(c.niv[b], n); }; monter("caserne", 1);
+    for (const e of w.etapes) for (const b of [].concat(e[1])) monter(b, e[2]);
+    S.villages.forEach((v, i) => { if (v.ile === c.ile) Object.assign(v, neufVillage(S.t), { conquis: false, niv: D.villages[i].niv, garde: clone(D.villages[i].garde) }); });
+    Object.assign(S.villages.find(v => v.ile === c.ile), { conquis: true, garde: {} }); c.unites.epeiste = TUTO.troupe; for (const r of RES) c.res[r] = capaciteDe(c);
+    S.or = w.etapes.reduce((t, e) => t + (e[4] || 0), 0); S.quetes = { [w.id]: w.etapes.length }; S.stats.chantiers = 0; S.elanFin = S.t + TUTO.bonus.heures * 3600; suivreDiscipline(S); return null;
+  }
+
   // ---------- Parties enregistrées avant le temple et les dieux ----------
   function nouvellesRecherches(S, c) { // parties d'avant l'académie de Grepolis : chaque étude devient son équivalente
     if (S.avantTest && c.joueur && c.niv.academie === 25) { c.niv.academie = B.academie.max; c.tech = [...R.rechercheTest]; c.etude = null; c.file = c.file.filter(f => f.b !== "academie"); return; }
@@ -1452,7 +1461,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { commencerRuee, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
