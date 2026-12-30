@@ -80,3 +80,8 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 .etroit .page-m{grid-template-columns:minmax(0,1fr);gap:12px}.etroit .portrait-m{aspect-ratio:526/210;background-position:50% 12%}.etroit .duo-m{height:120px}.etroit #h-pirates{flex-direction:column-reverse;align-items:flex-start;gap:5px}.couche #h-pirates{flex-direction:column;align-items:flex-end;gap:4px}
 .etroit .case-m{height:78px}#ihm.etroit .case-m input{font-size:16px;height:24px;width:58px;left:4px}.etroit .case-m .recu{height:24px;line-height:24px;width:58px;left:4px}#ihm.etroit .ardoise-m .valider{width:34px;height:32px;bottom:20px!important}.etroit .ardoise-m{padding-right:46px}.etroit .prix-m{margin-right:0}
 .couche.encercle #h-pirates button{visibility:hidden}
+/* Journal de quêtes, debout : la liste d'abord, puis la fiche à sa place */
+.etroit #fen.quetes{height:min(620px,78%);max-height:78%}.etroit .journal{grid-template-columns:minmax(0,1fr)}.etroit .journal:not(.fiche)>.fiche-q,.etroit .journal.fiche>.liste-q{display:none}
+#ihm.etroit .retour-q{display:block;margin-bottom:9px}.etroit .groupe-q{height:36px;font-size:14px}.etroit .signe-q{top:8px}.etroit .liste-q>header{height:34px;font-size:14px}.etroit .liste-q>header button{font-size:14px;padding:0 8px}
+.etroit .mots-q b{font-size:14px}.etroit .mots-q small{font-size:12px}.etroit .rang-q{padding:8px!important}.etroit #panneau .fiche-q h3{font-size:16px}.etroit #panneau .fiche-q h4{font-size:14px}.etroit #panneau .suite-q,.etroit .recit-q small,.etroit .conditions small,.etroit .conditions span{font-size:12px}
+.couche .journal{grid-template-columns:320px minmax(0,1fr)}

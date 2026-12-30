@@ -25,8 +25,8 @@ function avis(t) { $("#avis").textContent = t; avisFin = Date.now() + 3200; }
 function poser(sel, html) {
   const e = $(sel); if (e._h === html) return;
   if (pointeur && e.contains(pointeur)) return;
-  const a = document.activeElement, id = a && e.contains(a) ? a.id : "", act = a && e.contains(a) ? a.dataset?.act : "", c = id && a.selectionStart, haut = e.scrollTop;
-  e.innerHTML = html; e._h = html; e.scrollTop = haut;
+  const a = document.activeElement, id = a && e.contains(a) ? a.id : "", act = a && e.contains(a) ? a.dataset?.act : "", c = id && a.selectionStart, haut = e.scrollTop, defile = [...e.querySelectorAll("[data-defile]")].map(x => [x.dataset.defile, x.scrollTop]);
+  e.innerHTML = html; e._h = html; e.scrollTop = haut; for (const [k, y] of defile) if (y) { const x = e.querySelector(`[data-defile="${CSS.escape(k)}"]`); if (x) x.scrollTop = y; }
   const n = id ? document.getElementById(id) : act ? e.querySelector(`[data-act="${CSS.escape(act)}"]`) : null;
   if (n) { n.focus({ preventScroll: true }); if (id && n.setSelectionRange) try { n.setSelectionRange(c, c); } catch {} }
 }
@@ -111,9 +111,9 @@ function dessinerDroite() {
 }
 
 function dessinerBas() {
-  const c = cite(), L = [...M.seriesEnCours(S), ...M.quetesEnCours(S)].filter(e => e.q), n = L.filter(e => e.fait).length, tete = L.sort((a, b) => avancee(b) - avancee(a))[0], bv = M.bilanQuetes(S), bs = M.bilanSeries(S), b = { faites: bv.faites + bs.faites, total: bv.total + bs.total }, pretes = `${n} récompense${n > 1 ? "s" : ""} à recevoir`;
-  poser("#h-quete", g("quete_socle", 4, 57) + `<button class="quete" data-act="page:quete" data-bulle="${ech(n ? pretes : tete ? `Quêtes : ${b.faites} sur ${b.total}\nBientôt finie : ${tete.q.nom}, ${avancee(tete)} %` : "Toutes les quêtes sont accomplies")}" aria-label="Quêtes">${g("quete", -1, 0)}${tete ? g(n ? "quete_signe" : "quete_signe2", 29, -4) : ""}</button>` + txt(6, 59, 58, 11, `${b.faites} / ${b.total}`, "blanc") + rond("page:quete", n ? pretes : "Voir les quêtes", 35, 87, "", { fond: "quete_coffre", survol: "quete_coffre", actif: n > 0 }) + (n ? `<b class="pastille" style="left:49px;top:92px">${n}</b>` : "")
-    + `<button class="savoir-ville" data-act="ouvrir:academie" data-bulle="Points de savoir : ${nb(S.savoir)}\nUn par quête des grandes voies. Ils paient les recherches de l'académie.">${G.savoir()}<b>${nb(S.savoir)}</b></button>`
+  const c = cite(), L = [...M.seriesEnCours(S), ...M.quetesEnCours(S)].filter(e => e.q), n = L.filter(e => e.fait).length + (M.etatRecit(S)?.fait ? 1 : 0), tete = L.sort((a, b) => avancee(b) - avancee(a))[0], bv = M.bilanQuetes(S), bs = M.bilanSeries(S), b = { faites: bv.faites + bs.faites, total: bv.total + bs.total }, pretes = `${n} récompense${n > 1 ? "s" : ""} à recevoir`;
+  poser("#h-quete", g("quete_socle", 4, 57) + `<button class="quete" data-act="page:quete" data-bulle="${ech(n ? pretes : tete ? `Quêtes : ${b.faites} sur ${b.total}\nBientôt finie : ${tete.q.nom}, ${avancee(tete)} %` : "Toutes les quêtes sont accomplies")}" aria-label="Quêtes">${g("quete", -1, 0)}${tete || n ? g(n ? "quete_signe" : "quete_signe2", 29, -4) : ""}</button>` + txt(6, 59, 58, 11, `${b.faites} / ${b.total}`, "blanc") + rond("page:quete", n ? pretes : "Voir les quêtes", 35, 87, "", { fond: "quete_coffre", survol: "quete_coffre", actif: n > 0 }) + (n ? `<b class="pastille" style="left:49px;top:92px">${n}</b>` : "")
+    + `<button class="savoir-ville" data-act="ouvrir:academie" data-bulle="Points de savoir : ${nb(S.savoir)}\nUn par quête des grandes voies et de la mer. Ils paient les recherches de l'académie.">${G.savoir()}<b>${nb(S.savoir)}</b></button>`
     + (n || !S.queteVue ? g("fleche", 78, 52, 'data-fleche') : ""));
   const ouvertes = vue === "cite" && chantiers, W = Math.min(655, Math.floor(innerWidth / echelle())), places = M.placesFile(S, c), adm = M.adminActif(S), R = D.reglages.administrateur, finSlots = adm ? W - 150 : Math.round(W * .49), x0 = 92, pas = Math.min(105, (finSlots - x0) / Math.max(places, c.file.length));
   const cases = Array.from({ length: Math.max(places, c.file.length) }, (_, i) => { const f = c.file[i], x = Math.round(x0 + pas * (i + .5) - 20); return f
@@ -217,46 +217,53 @@ function pageProfil() {
   const L = M.classement(S), i = L.findIndex(x => x.moi), mes = S.cites.filter(c => c.joueur);
   return `<div class="effet">${Compte.session ? `<span>Joueur</span><b>${ech(Compte.session.nom)}</b>` : ""}<span>Rang</span><b>${i + 1} sur ${L.length}</b><span>Points</span><b>${nb(L[i].points)}</b><span>Villages conquis</span><b>${S.villages.filter(v => v.conquis).length} sur ${villagesProches().length}</b><span>Cités pillées</span><b>${S.stats.victoires}</b><span>Difficulté</span><b>${D.reglages.difficultes[S.difficulte].nom}</b></div><h3>Tes cités</h3>${mes.map(c => `<div class="ligne"><span><b>${ech(c.nom)}</b><br><small>Île ${D.iles[c.ile].nom}</small></span><span>${nb(M.pointsCite(S, c))} points</span>${btn("diriger:" + c.id, "Diriger", 0, "sec")}</div>`).join("")}`;
 }
-// Deux onglets : les séries de construction (une par bâtiment à débloquer) et les grandes voies, qui donnent le savoir.
+// ---------- Journal de quêtes : liste à groupes repliables à gauche, fiche de la quête choisie à droite ----------
 const LES = { conseil: "le Sénat", scierie: "la scierie", carriere: "la carrière", mine: "la mine d'argent", ferme: "la ferme", entrepot: "l'entrepôt", caserne: "la caserne", muraille: "les remparts", academie: "l'académie", marche: "le marché", cachette: "la grotte", port: "le port", temple: "le temple" };
-let ongletQuete = null; // choisi par le joueur ; sinon, les constructions tant qu'il en reste
+const GROUPES_Q = { ile: "Quête d'île", series: "Constructions", voies: "Grandes voies", mer: "Quêtes de la mer", finies: "Quêtes accomplies" };
+let choixQ = null, ficheQ = false, groupesQ = {}; // quête choisie ; fiche affichée (téléphone debout) ; groupes ouverts ou fermés par le joueur
+const iconeB = b => `<img src="${Scene.url(`icones/bat_${b}.webp`)}" alt="">`;
+const lotRes = (g, or, savoir) => [...M.RES.map((r, i) => [`<i class="pic" style="width:50px;height:50px;background-image:var(--g-g_${r})"></i>`, g[i], D.ressources[r]]), [G.savoir(), savoir, "Points de savoir, pour les recherches"], [`<i class="pic" style="width:40px;height:40px;background-image:var(--g-i_or)"></i>`, or, "Or"]];
+function journal() { // toutes les quêtes sous une même forme, dans l'ordre de la liste
+  const c = cite(), L = [], r = M.etatRecit(S);
+  if (r) { const x = r.etape; L.push({ id: "recit", groupe: "ile", nom: x.nom, suite: `${RECIT.nom}, étape ${r.i} sur ${r.n}`, qui: x.qui, voix: NOMS_RECIT[x.qui], mots: (r.fait && x.reussi ? [x.reussi] : x.dit).map(p => texteRecit(p, r)), but: texteRecit(x.consigne, r), icone: iconeB({ troupe: "caserne", navire: "port", rebatir: "conseil" }[x.cle] || "muraille"), e: r, sansJauge: x.cle === "navire",
+    lots: [...lotRes([x.gain, x.gain, x.gain], x.or, x.savoir), ...(x.cle === "navire" ? [[G.portrait("colon"), 1, "Navire de colons"]] : [])], action: r.fait ? btn("suiteRecit", x.cle === "navire" ? x.bouton : "Recevoir et continuer") : btn("etapeRecit", texteRecit(x.bouton, r)) }); }
+  for (const e of M.seriesEnCours(S)) { const w = e.serie, x = B[w.bat], base = { id: w.id, qui: "architecte", voix: D.personnages.architecte, icone: iconeB(w.bat) };
+    if (!e.q) { L.push({ ...base, groupe: "finies", nom: x.nom, suite: `${w.etapes.length} étapes sur ${w.etapes.length}`, finie: "Série accomplie", mots: [`${x.nom} : toutes les étapes sont faites. Au suivant !`] }); continue; }
+    L.push({ ...base, groupe: "series", nom: e.q.nom, suite: `${x.nom}, étape ${e.i + 1} sur ${w.etapes.length}`, mots: [w.dit[e.i]], but: e.but === 1 ? `Construis ${LES[e.q.bat]}.` : `Améliore ${LES[e.q.bat]} au niveau ${e.but}.`, icone: iconeB(e.q.bat), e, lots: lotRes(e.q.gain, e.q.or, 0),
+      plus: `<div class="conditions"><small>Pour construire ${LES[w.bat]} :</small>${Object.entries(x.requis).map(([b, n]) => `<span class="${c.niv[b] >= n ? "oui" : "non"}">${B[b].nom} ${n}</span>`).join("")}</div>`, action: e.fait ? btn("recevoirSerie:" + w.id, "Recevoir la récompense") : btn("ouvrir:" + e.q.bat, "Y aller") }); }
+  for (const e of M.quetesEnCours(S)) { const w = e.voie, q = e.q, n = w.quetes.length, base = { id: w.id, groupe: w.port ? "mer" : "voies", qui: w.qui, voix: D.personnages[w.qui], icone: w.icone ? iconeB(w.icone.slice(4)) : iconeB("port") };
+    if (e.verrou) { L.push({ ...base, nom: w.nom, suite: "S'ouvre au premier port", verrou: true, mots: ["Cette suite de quêtes s'ouvre quand tu construis un port."], action: btn("ouvrir:port", "Voir le port") }); continue; }
+    if (!q) { L.push({ ...base, groupe: "finies", nom: w.nom, suite: `${n} quêtes sur ${n}`, finie: "Voie accomplie", mots: ["Tu as terminé toutes les quêtes de cette voie."] }); continue; }
+    const [k, x] = q.but, voir = q.voir || "ouvrir:" + (k === "bat" ? x : U[x].lieu);
+    L.push({ ...base, nom: q.nom, suite: `${w.nom}, quête ${e.i + 1} sur ${n}`, mots: [q.dit], but: q.texte, icone: k === "bat" ? iconeB(x) : k === "unite" ? G.portrait(x) : base.icone, e, lots: lotRes([q.gain, q.gain, q.gain], D.reglages.orParQuete, D.reglages.savoirParQuete), action: e.fait ? btn("recevoir:" + w.id, "Recevoir la récompense") : btn(voir, "Y aller") }); }
+  return L.sort((a, b) => !!b.e?.fait - !!a.e?.fait); // à réclamer d'abord ; l'ordre reste le même pour les autres
+}
+const groupeOuvert = (k, L) => groupesQ[k] ?? (k === "ile" || k === "series" || (k === "voies" && !L.some(q => q.groupe === "series"))); // au départ : la quête d'île et les constructions
+function quetesOuvertes() { // le bouton du journal : montre d'abord ce qui se réclame
+  const L = journal(), p = L.find(q => q.e?.fait); ficheQ = false; if (p && !L.find(q => q.id === choixQ)?.e?.fait) { choixQ = p.id; groupesQ[p.groupe] = true; }
+}
+const suivanteQ = w => { if (journal().find(q => q.id === w)?.finie) { choixQ = null; quetesOuvertes(); } }; // série terminée : on passe à une autre quête
+const jaugeQ = e => `<div class="jauge-q ${e.fait ? "pleine" : ""}"><i style="width:${avancee(e)}%"></i><b>${nb(Math.min(e.v, e.but))} / ${nb(e.but)}</b></div>`;
+const signeQ = () => `<span class="signe-q" role="img" aria-label="Récompense à recevoir">${pic("quete_signe")}</span>`;
 function pageQuete() {
-  const s = M.bilanSeries(S), v = M.bilanQuetes(S), k = ongletQuete || (s.faites < s.total ? "series" : "voies");
-  return `<div class="onglets onglets-q">${[["series", "Constructions", s], ["voies", "Grandes voies", v]].map(([id, nom, b]) => `<button data-act="ongletQuete:${id}" ${id === k ? 'aria-current="page"' : ""}>${nom} <small>${b.faites} / ${b.total}</small>${b.pretes ? `<b class="pret">${b.pretes}</b>` : ""}</button>`).join("")}</div>${carteRecit()}${k === "series" ? pageSeries(s) : pageVoies()}`;
+  const L = journal(), prets = L.filter(q => q.e?.fait && q.id !== "recit").length, q = L.find(x => x.id === choixQ) || L.find(x => groupeOuvert(x.groupe, L)) || L[0];
+  const rangee = x => `<button class="rang-q ${x.e?.fait ? "prete" : ""} ${x.verrou || x.finie ? "terne" : ""}" data-act="choisirQ:${x.id}" ${x === q ? 'aria-current="true"' : ""}><span class="buste">${x.groupe === "series" ? x.icone : portraitRecit(x.qui)}</span><span class="mots-q"><b>${x.nom}</b><small>${x.but || x.suite}</small>${x.e && !x.sansJauge ? jaugeQ(x.e) : ""}</span>${x.e?.fait || x.finie ? pic("q_fait") : ""}</button>`;
+  const groupe = k => { const l = L.filter(x => x.groupe === k); if (!l.length) return ""; const o = groupeOuvert(k, L); return `<button class="groupe-q" data-act="groupeQ:${k}" aria-expanded="${o}"><i></i>${GROUPES_Q[k]}${o ? "" : ` (${l.length})`}${l.some(x => x.e?.fait) ? signeQ() : ""}</button>${o ? l.map(rangee).join("") : ""}`; };
+  return `<div class="journal ${ficheQ ? "fiche" : ""}"><section class="liste-q"><header>Liste de quêtes<button data-act="ouvrir:academie" data-bulle="Points de savoir : ${nb(S.savoir)}\nUn par quête des grandes voies et de la mer. Ils paient les recherches de l'académie." aria-label="Points de savoir : ${nb(S.savoir)}. Ouvrir l'académie">${G.savoir()}${nb(S.savoir)}</button></header><div class="defile-q" data-defile="liste">${Object.keys(GROUPES_Q).map(groupe).join("")}</div>${prets > 1 ? `<footer>${btn("toutRecevoir", "Tout recevoir")}</footer>` : ""}</section>${ficheQuete(q)}</div>`;
 }
-function pageSeries(b) {
-  const c = cite(), carte = e => {
-    const w = e.serie, x = B[w.bat], tete = `<header><img src="${Scene.url(`icones/bat_${w.bat}.webp`)}" alt=""><span>${x.nom}</span><small>${Math.min(e.i + 1, w.etapes.length)} / ${w.etapes.length}</small></header>`;
-    if (!e.q) return `<article class="carte-quete finie">${tete}<h3>Série accomplie</h3><p>${x.nom} : toutes les étapes sont faites.</p></article>`;
-    const conditions = Object.entries(x.requis).map(([r, n]) => `<span class="${c.niv[r] >= n ? "oui" : "non"}">${B[r].nom} ${n}</span>`).join("");
-    return `<article class="carte-quete ${e.fait ? "prete" : ""}">${tete}<h3>${e.q.nom}</h3><p>${e.but === 1 ? `Construis ${LES[e.q.bat]}.` : `Améliore ${LES[e.q.bat]} au niveau ${e.but}.`}</p><div class="conditions"><small>Pour construire ${LES[w.bat]} :</small>${conditions}</div><div class="jauge grande"><i class="rempli" style="width:${avancee(e)}%"></i><b>${nb(Math.min(e.v, e.but))} / ${nb(e.but)}</b></div>`
-      + `<div class="cout">${M.RES.map((r, i) => `<span>${ic(r)}${nb(e.q.gain[i])}</span>`).join("")}${e.q.or ? `<span><i class="piece"></i>${e.q.or}</span>` : ""}</div>`
-      + `<footer>${e.fait ? btn("recevoirSerie:" + w.id, "Recevoir la récompense") : btn("ouvrir:" + e.q.bat, "Y aller", 0, "sec")}</footer></article>`;
-  };
-  return `<div class="tete-quetes">${pic("p_quete")}<div><p><b>Une série par bâtiment à débloquer.</b> Chaque étape te rapproche de ses conditions.</p><p>Les ressources vont à ${ech(c.nom)}, même si l'entrepôt est plein.</p></div>${b.pretes > 1 ? btn("toutRecevoir", "Tout recevoir") : ""}</div><div class="cartes-quetes">${M.seriesEnCours(S).sort((a, b) => !a.q - !b.q || b.fait - a.fait).map(carte).join("")}</div>`;
-}
-function pageVoies() {
-  const c = cite(), b = M.bilanQuetes(S), or = D.reglages.orParQuete;
-  const carte = e => {
-    const w = e.voie, tete = `<header>${w.qui ? `<span class="buste">${portraitRecit(w.qui)}</span>` : `<img src="${Scene.url(`icones/${w.icone}.webp`)}" alt="">`}<span>${w.nom}</span><small>${Math.min(e.i + 1, w.quetes.length)} / ${w.quetes.length}</small></header>`;
-    if (e.verrou) return `<article class="carte-quete finie">${tete}<h3>Au premier port</h3><p>Cette voie s'ouvre quand tu construis un port.</p><footer>${btn("ouvrir:port", "Voir le port", 0, "sec")}</footer></article>`;
-    if (!e.q) return `<article class="carte-quete finie">${tete}<h3>Voie accomplie</h3><p>Tu as terminé toutes les quêtes de cette voie.</p></article>`;
-    const voir = e.q.voir || "ouvrir:" + (e.q.but[0] === "bat" ? e.q.but[1] : U[e.q.but[1]].lieu);
-    return `<article class="carte-quete ${e.fait ? "prete" : ""}">${tete}<h3>${e.q.nom}</h3>${e.q.dit ? `<p class="dit">« ${e.q.dit} »</p>` : ""}<p>${e.q.texte}</p><div class="jauge grande"><i class="rempli" style="width:${avancee(e)}%"></i><b>${nb(Math.min(e.v, e.but))} / ${nb(e.but)}</b></div>`
-      + `<div class="cout"><span class="don">${G.savoir()}${D.reglages.savoirParQuete}</span><span>${M.RES.map(ic).join("")}${nb(e.q.gain)}</span><span><i class="piece"></i>${or}</span></div>`
-      + `<footer>${e.fait ? btn("recevoir:" + w.id, "Recevoir la récompense") : btn(voir, "Y aller", 0, "sec")}</footer></article>`;
-  };
-  return `<div class="tete-quetes">${pic("p_quete")}<div><p><b>${b.faites} ${b.faites > 1 ? "quêtes accomplies" : "quête accomplie"} sur ${b.total}.</b> ${S.large ? "Huit voies avancent" : "Six voies avancent"} en même temps, dans l'ordre que tu veux.${S.large ? "" : " Deux autres s'ouvrent avec le port."}</p><p>Chaque quête donne un point de savoir, qui paie une recherche à l'académie. Les ressources vont à ${ech(c.nom)}, même si l'entrepôt est plein.</p></div><button class="savoir-total" data-act="ouvrir:academie" data-bulle="Ouvrir l'académie">${G.savoir()}<b>${nb(S.savoir)}</b><small>savoir</small></button></div><div class="cartes-quetes">${M.quetesEnCours(S).map(carte).join("")}</div>`;
+function ficheQuete(q) {
+  const titre = t => `<h4>${t}</h4>`, lots = (q.lots || []).filter(l => l[1]);
+  return `<section class="fiche-q"><div data-defile="${q.id}-${ech(q.nom)}"><button class="btn sec retour-q" data-act="listeQ">Retour à la liste</button><h3>${q.nom}</h3><p class="suite-q">${q.suite}</p>
+    <div class="recit-q"><span class="cadre-q">${pic("q_cadre")}<span class="buste">${portraitRecit(q.qui)}</span></span><div><small>${q.voix}</small>${q.mots.map(m => `<p>${m}</p>`).join("")}</div></div>
+    ${q.finie ? titre(q.finie) : ""}${q.but ? `${titre("Objectif")}<div class="but-q"><span class="buste">${q.icone}</span><div><p>${q.but}</p>${q.sansJauge ? "" : jaugeQ(q.e)}</div></div>${q.plus || ""}` : ""}
+    ${lots.length ? `${titre("Récompenses")}<div class="parchemin-q">${lots.map(([i, n, nom]) => `<span data-bulle="${nom}" aria-label="${nom} : ${nb(n)}">${i}<b>${nb(n)}</b></span>`).join("")}</div><p class="note">Les ressources vont à ${ech(cite().nom)}, même si l'entrepôt est plein.</p>` : ""}</div>${q.action ? `<div class="action-q">${q.action}</div>` : ""}</section>`;
 }
 // ---------- Récit : quête scénarisée (réglages : recit dans donnees.js) ----------
 const RECIT = D.recit, NOMS_RECIT = { rescape: "Une rescapée", conseiller: "Ton conseiller", chef: RECIT.chef, poseidon: "Poséidon" };
 const texteRecit = (t, e) => ech(t.replace(/\{(\w+)\}/g, (_, k) => ({ ville: e.cite.nom, deville: de(e.cite.nom), cite: e.base.nom, chef: RECIT.chef })[k])); // noms de la partie
-const portraitRecit = q => q === "poseidon" ? G.dieu("poseidon", "carre") : q === "conseiller" ? pic("p_quete") : q === "marchand" ? `<img src="${Scene.url("marchand/buste.webp")}" alt="">` : G.personne(q);
+const PORTRAITS_Q = { conseiller: "p_quete", rescape: "q_rescape", architecte: "q_architecte", capitaine: "q_capitaine", eclaireur: "q_eclaireur", paysan: "q_paysan", philosophe: "q_philosophe" }, imageQ = { marchand: "marchand/buste.webp", pretresse: "temple/pretresse.webp" };
+const portraitRecit = q => q === "poseidon" ? G.dieu("poseidon", "carre") : PORTRAITS_Q[q] || imageQ[q] ? `<img src="${Scene.url(imageQ[q] || `interface/${PORTRAITS_Q[q]}.webp`)}" alt="">` : G.personne(q);
 const jaugeRecit = e => e.etape.cle === "navire" ? "" : `<div class="jauge grande"><i class="rempli" style="width:${avancee(e)}%"></i><b>${nb(Math.min(e.v, e.but))} / ${nb(e.but)}</b></div>`;
-function carteRecit() { // rappel en tête de la page des quêtes
-  const e = M.etatRecit(S); if (!e) return "";
-  return `<article class="carte-recit ${e.fait ? "prete" : ""}"><span class="buste">${portraitRecit(e.etape.qui)}</span><div><h3>${RECIT.nom} <small>${e.i} / ${e.n}</small></h3><p>${texteRecit(e.etape.consigne, e)}</p></div>${btn("page:recit", e.fait ? "Continuer" : "Voir la quête", 0, e.fait ? "" : "sec")}</article>`;
-}
 function exigences(c) { // ce que demande le prochain navire de colons, avec ce qui est déjà rempli
   const n = M.rangVille(S, c), x = M.exigeColon(S, c), l = (nom, v, ok) => `<span>${nom}</span><b class="${ok ? "oui" : "non"}">${v}</b>`;
   return `<h3>Navire de colons pour ta ${n}<sup>e</sup> ville</h3><div class="effet">${l("Port", `niveau ${x.port}`, c.niv.port >= x.port)}${l("Académie", `niveau ${x.academie}`, c.niv.academie >= x.academie)}${l("Recherche", D.recherches.colonisation.nom, M.sait(c, "colonisation"))}${l("Prix", `${nb(M.coutUnite(S, c, "colon")[0])} de chaque ressource`, M.coutUnite(S, c, "colon").every((v, i) => c.res[M.RES[i]] >= v))}</div>`;
@@ -327,7 +334,7 @@ const pageReglages = () => `${reglagesCompte()}<h3>Affichage</h3><div class="ran
   <h3>Nouvelle partie</h3><p class="note">Efface la partie en cours. La difficulté règle la vitesse de développement et l'agressivité des rivaux.</p><div class="rang">${Object.entries(D.reglages.difficultes).map(([k, d]) => btn("neuf:" + k, form.neuf === k ? "Confirmer : tout effacer" : d.nom, 0, form.neuf === k ? "" : "sec")).join("")}</div>`}`;
 const PAGES = { // titre, contenu, largeur
   travaux: ["Vue d'ensemble", () => onglets("travaux") + vueTravaux(), 780], armee: ["Vue d'ensemble", () => onglets("armee") + vueArmee(), 780], rapports: ["Rapports", () => vueRapports(), 640],
-  messages: ["Messages", pageMessages, 560], rang: ["Classement", pageRang, 460], profil: ["Profil", pageProfil, 440], quete: ["Quêtes", pageQuete, 800], recit: [() => RECIT.nom, pageRecit, 560], or: ["Acheter de l'or", pageOr, 480], conseillers: ["Conseillers", pageConseillers, 480], villages: ["Villages de paysans", pageVillages, 540],
+  messages: ["Messages", pageMessages, 560], rang: ["Classement", pageRang, 460], profil: ["Profil", pageProfil, 440], quete: ["Journal de quêtes", pageQuete, 820], recit: [() => RECIT.nom, pageRecit, 560], or: ["Acheter de l'or", pageOr, 480], conseillers: ["Conseillers", pageConseillers, 480], villages: ["Villages de paysans", pageVillages, 540],
   centre: ["Île centrale", () => `<p>C'est ici que se jouera l'événement de fin du monde.</p><p class="note">Ses règles ne sont pas encore écrites : l'île est en place, rien ne s'y passe pour l'instant.</p>`, 400],
   large: ["La mer s'ouvre à toi", pageLarge, 560], marchand: ["Marchand phénicien", pageMarchand, 760],
   pirates: ["Pirates", pagePirates, 500], mouvements: ["Mouvements", x => pageMouvements(x), 500], notes: ["Bloc-notes", () => `<textarea id="notes" aria-label="Tes notes" placeholder="Écris ce que tu veux retenir.">${ech(S.notes || "")}</textarea>`, 420], reglages: ["Réglages", pageReglages, 460], sons: ["Écouter les sons", pageSons, 520], aide: ["Aide", pageAide, 460], bientot: [x => BIENTOT[x][0], pageBientot, 400],
@@ -469,7 +476,7 @@ function rendre() {
   dessinerBarre(); dessinerRecit(); dessinerGauche(); dessinerDroite(); dessinerBas();
   const f = $("#fen"); f.hidden = !ouvert;
   if (ouvert) {
-    const [titre, html, large] = contenu(); f.classList.toggle("batiment", !!ouvert.bat); f.classList.toggle("village", !!ouvert.village);
+    const [titre, html, large] = contenu(); f.classList.toggle("batiment", !!ouvert.bat); f.classList.toggle("village", !!ouvert.village); f.classList.toggle("quetes", ouvert.page === "quete");
     f.style.width = large + "px"; $("#fen-nom").textContent = titre; poser("#fen-onglets", ouvert.bat ? F.onglets(ouvert.bat) : ouvert.village && !debout() ? F.ongletsV(M.lieu(S, ouvert.village), ouvert.o) : ""); poser("#panneau", html); placerFen();
   }
   poser("#h-reduites", reduites.map((r, i) => `<span><button data-act="restaurer:${i}">${ech(r.titre)}</button><button class="x" data-act="oter:${i}" aria-label="Fermer ${ech(r.titre)}">×</button></span>`).join(""));
@@ -486,7 +493,7 @@ const texteAlerte = () => { const m = S.messages[0]; return m?.genre === "pirate
 const ACTIONS = {
 vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; delete form["co-y"]; if (v === "carte") Scene.viser(cite()); },
   monde: () => { ACTIONS.vue("carte"); Scene.cadrerCarte(.01); }, ile: () => { ACTIONS.vue("carte"); const p = Scene.place(cite()); Scene.montrer("carte"); Scene.allerA(p.x, p.y, .9); },
-  page: (p, x) => { const meme = ouvert?.page === p && ouvert.x === x; ouvrir(meme ? null : { page: p, x }); rapportOuvert = null; delete form.neuf; if (p === "quete") S.queteVue = true; },
+  page: (p, x) => { const meme = ouvert?.page === p && ouvert.x === x; ouvrir(meme ? null : { page: p, x }); rapportOuvert = null; delete form.neuf; if (p === "quete") { S.queteVue = true; quetesOuvertes(); } },
   onglet: p => ouvrir({ page: p }), liste: n => { liste = liste === n ? "" : n; }, voirvillage: v => { const x = M.lieu(S, v); versVille(x); ACTIONS.vue("carte"); Scene.viser(x); ouvrir({ village: v, o: "demande" }); },
   voisine: d => { const L = S.cites.filter(c => c.joueur), i = L.indexOf(cite()); courante = L[(i + +d + L.length) % L.length].id; if (vue === "carte") Scene.viser(cite()); },
   signet: () => { const p = ici(), L = S.signets ||= []; if (L.some(q => q.x === p.x && q.y === p.y)) return "Ce lieu est déjà enregistré"; const pres = [...S.cites, ...S.villages].map(l => [l, Math.hypot(Scene.place(l).x / UNITE_CARTE + 400 - p.x, Scene.place(l).y / UNITE_CARTE + 400 - p.y)]).sort((a, b) => a[1] - b[1])[0]; L.push({ ...p, nom: pres[1] < 8 ? pres[0].nom : "Lieu " + (L.length + 1) }); avis("Lieu enregistré"); },
@@ -537,17 +544,17 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   unitesV: (v, k) => { const x = M.lieu(S, v), o = M.offreUnites(x, +k), r = M.demanderUnites(S, cite(), x, +k); if (r) return r; Sons.jouer("renfort"); avis(`${o.n} ${plur(o.u, o.n)} ${o.n > 1 ? "rejoignent" : "rejoint"} ${cite().nom}`); },
   developper: v => { const x = M.lieu(S, v), n = x.niv, r = M.developper(S, cite(), x, Object.fromEntries(M.RES.map(k => [k, num("dv-" + k)]))); if (r) return r; for (const k of M.RES) delete form["dv-" + k]; if (x.niv > n) { Sons.jouer("niveau"); avis(`${x.nom} atteint le niveau ${x.niv}`); } else avis("Ressources envoyées au village"); },
   troquer: v => { const r = M.troquer(S, cite(), M.lieu(S, v), num("tr-n")); if (r) return r; delete form["tr-n"]; avis("Les marchands sont en route"); }, donnerVillages: () => { const r = M.donnerVillages(S, cite()); if (r) return r; avis("Les villages de l'île sont à toi"); },
-  suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; Sons.jouer("quete"); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
+  suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; Sons.jouer("quete"); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; if (!e || ouvert?.page !== "quete") ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
   etapeRecit: () => { // mène au bon endroit, tout préparé
     const e = M.etatRecit(S); if (!e) return "Le récit est terminé"; const k = e.etape.cle;
     if (k === "rebatir") return ACTIONS.diriger(e.cite.id); courante = e.base.id; if (k === "troupe") { vue = "cite"; form["sel-caserne"] = "epeiste"; return ouvrir({ bat: "caserne" }); }
     vue = "carte"; Scene.montrer("carte"); const p = Scene.place(e.cite), large = innerWidth >= 900; Scene.allerA(p.x - (large ? 390 * echelle() / .9 : 0), p.y + (large ? 0 : 260), .9); ouvrir({ cite: e.cite.id }); /* la cité reste visible à côté de sa fenêtre */ if (k === "nouvelle") { S.recit.vu = true; return; }
     for (const [u, n] of compte(e.base.unites)) if (!U[u].mer && u !== "milice") form["a-" + u] = n; if (k === "conquete") form["a-colon"] = 1; },
   recit: () => { const r = M.relancerRecit(S); if (r) return r; ouvert = null; },
-  ongletQuete: k => { ongletQuete = k; },
-  recevoirSerie: w => { const r = M.encaisserSerie(S, cite(), w); if (r) return r; Sons.jouer("quete"); avis("Quête accomplie : ressources reçues"); },
-  toutRecevoir: () => { let n = 0; for (const w of D.series) while (M.encaisserSerie(S, cite(), w.id) === null) n++; if (!n) return "Aucune récompense à recevoir"; Sons.jouer("quete"); avis(`${n} récompense${n > 1 ? "s" : ""} reçue${n > 1 ? "s" : ""}`); },
-  recevoir: w => { const r = M.encaisserQuete(S, cite(), w); if (r) return r; Sons.jouer("quete"); avis("Quête accomplie : +1 point de savoir"); }, diriger: c => { courante = +c; vue = "cite"; ouvert = null; liste = ""; },
+  choisirQ: k => { choixQ = k; ficheQ = true; }, listeQ: () => { ficheQ = false; }, groupeQ: k => { groupesQ[k] = !groupeOuvert(k, journal()); },
+  recevoirSerie: w => { const r = M.encaisserSerie(S, cite(), w); if (r) return r; Sons.jouer("quete"); avis("Quête accomplie : ressources reçues"); suivanteQ(w); },
+  toutRecevoir: () => { let n = 0; const s = S.savoir; for (const w of D.series) while (M.encaisserSerie(S, cite(), w.id) === null) n++; for (const w of D.voies) while (M.encaisserQuete(S, cite(), w.id) === null) n++; if (!n) return "Aucune récompense à recevoir"; Sons.jouer("quete"); avis(`${n} récompense${n > 1 ? "s" : ""} reçue${n > 1 ? "s" : ""}${S.savoir > s ? `, dont ${nb(S.savoir - s)} ${S.savoir - s > 1 ? "points" : "point"} de savoir` : ""}`); },
+  recevoir: w => { const r = M.encaisserQuete(S, cite(), w); if (r) return r; Sons.jouer("quete"); avis("Quête accomplie : +1 point de savoir"); suivanteQ(w); }, diriger: c => { courante = +c; vue = "cite"; ouvert = null; liste = ""; },
   rapport: i => { rapportOuvert = rapportOuvert === +i ? null : +i; const r = S.rapports.find(x => x.id === +i); if (r) r.lu = true; },
   simuler: i => { const r = S.rapports.find(x => x.id === +i), c = cite(); ACTIONS.vider(); for (const [u, n] of compte(r.vu.unites)) form[(r.assaut ? "sm-a-" : "sm-d-") + u] = n; if (r.assaut) { const t = F.inserer("defense"); ouvrir({ bat: "agora" }); return t; } form["sm-mur"] = r.ref === "m1" ? D.reglages.concours.hades.mur : r.vu.niv?.muraille || 0; const t = F.inserer(M.lieu(S, r.ref).ile === c.ile ? "terre" : "mer"); ouvrir({ bat: "agora" }); return t; },
   simulation: () => { $("#avis").textContent = ""; F.simuler(); S.stats.simulations = (S.stats.simulations || 0) + 1; if (form["sm-pirate"]) S.stats.essaisPirates = (S.stats.essaisPirates || 0) + 1; }, inserer: () => F.inserer(form["sm-inserer"] || "terre"), vider: () => { for (const k in form) if (/^sm-/.test(k)) delete form[k]; },
