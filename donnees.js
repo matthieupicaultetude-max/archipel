@@ -479,6 +479,23 @@ const DONNEES = {
     ],
   },
 
+  // ---------- Rites du temple ----------
+  // Suite guidée de « Le regard des dieux » : elle commence quand le joueur reçoit la récompense du temple. Même conduite que le tutoriel (anneau, voix, rien d'autre ne répond). Règles : section « Rites du temple » de moteur.js (S.rites).
+  // L'étape « faveur » complète la réserve : de quoi payer le sort sur la ville, puis celui sur le rival. pret : sort prêté, gratuit, quand la divinité choisie n'a rien à lancer sur un rival avec un petit temple. gain, faveur : récompense finale.
+  // Voix : P01 à P03 pour la quête (académie, temple à bâtir, temple bâti), puis P04 à P10 pour ces étapes, dans l'ordre. Garder les mêmes mots, sans valeur qui change (ni divinité choisie, ni nom de rival).
+  rites: {
+    qui: "pretresse", pret: "eclair", gain: [300, 300, 300], faveur: 50,
+    etapes: [
+      { cle: "seuil", nom: "Le seuil", dit: "Entre sans crainte. Le marbre est encore tiède. Et ce silence que tu entends, ce sont eux qui t'écoutent." },
+      { cle: "dieux", nom: "Huit divinités", dit: "Huit divinités règnent sur ces îles. Zeus tient la foudre, Poséidon la mer, Hadès les morts. Chacune a ses sorts et ses créatures. Prends le temps de les regarder.", bouton: "Continuer" },
+      { cle: "choix", nom: "Un seul choix", dit: "Une cité n'honore qu'une divinité à la fois. Si tu la quittes un jour, elle reprendra ce qu'elle t'a donné. Écoute ton cœur, et choisis." },
+      { cle: "faveur", nom: "La faveur", dit: "Sens-tu cette chaleur ? C'est la faveur. Elle grandit d'heure en heure, et chaque sort en consomme. J'ai prié toute la nuit : tu en as assez pour commencer.", bouton: "Continuer" },
+      { cle: "ville", nom: "Un présent du ciel", dit: "Demande d'abord pour les tiens. Un sort peut nourrir une cité, la protéger, ou lui donner des bras. Lève les mains, et parle." },
+      { cle: "rival", nom: "La colère du ciel", dit: "Les dieux savent aussi punir. Loin d'ici, un rival dort derrière ses murs et se croit à l'abri. Tourne ton regard vers sa cité, et frappe." },
+      { cle: "fin", nom: "Les dieux t'écoutent", dit: "Il sait désormais que les dieux t'écoutent. Reviens quand ta faveur aura grandi : les créatures des légendes viennent à ceux qui savent attendre.", bouton: "Recevoir la récompense" },
+    ],
+  },
+
   // ---------- Quêtes de construction ----------
   // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois la série nommée terminée : une par bâtiment à débloquer. « Ruée vers l'argent ! » réunit les améliorations de production et mène à la Grotte, puis ouvre celle du Port. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
   // Étape : [nom, bâtiment ou liste de bâtiments, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
@@ -557,15 +574,13 @@ const DONNEES = {
       "Un équipage se paie d'avance, et en argent. Creuse la grotte plus profond, qu'on ait de quoi tenir.",
       "La mer est à cent pas. Il est temps de la toucher.",
     ] },
-    { id: "s_temple", bat: "temple", apres: "s_production", etapes: [
-      ["Des questions sans réponse", "academie", 2, [580, 680, 420], 10],
-      ["Lire dans les étoiles", "academie", 3, [520, 520, 460]],
+    { id: "s_temple", nom: "Le regard des dieux", bat: "temple", apres: "s_academie", qui: "pretresse", etapes: [
+      ["Lire dans le ciel", "academie", 3, [1100, 1200, 880], 10],
       ["La maison des dieux", "temple", 1, [580, 580, 580], 20],
     ], dit: [
-      "Où bâtir, et pour quel dieu ? Je sais tailler le marbre, pas lire les présages. Il nous faut des savants.",
-      "L'entrée du temple doit regarder le lever du soleil. Demandons à ceux qui savent.",
-      "Le sol est béni et le marbre est taillé. Offrons-leur une maison.",
-    ] },
+      "J'ai vu ton académie s'ouvrir, et les dieux l'ont vue aussi. Mais on ne bâtit pas leur maison sans savoir. Fais-la grandir : tes savants doivent apprendre à lire le ciel.",
+      "Tes savants ont compris les étoiles. Ils savent maintenant où poser la première pierre, face au soleil levant. Bâtis le temple, et je viendrai y veiller.",
+    ], fini: { 1: "Le feu est allumé et les portes sont ouvertes. Viens, je vais te présenter à ceux qui nous regardent." }, bouton: "Suivre la prêtresse" },
   ],
 
   // ---------- Quêtes ----------

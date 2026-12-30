@@ -205,7 +205,7 @@ const Fenetres = X => {
   function faveurT(c, d) { // sous le portrait : la faveur de la ville, ou de quoi vénérer la divinité regardée
     if (c.dieu === d) {
       const v = M.faveur(S(), c), m = R.faveur.max, p = M.prodFaveur(S(), c), ile = M.bonusIle(c).faveur, pod = S().concours.bonus.moi;
-      const dit = [`+${nb(p)} de faveur par heure`, ile && `dont bonus de l'île : +${pct(ile)}`, pod && `dont podium des dieux : +${pct(pod)}`, v < m && p && "Le compte à rebours indique quand la réserve sera pleine."].filter(Boolean).join("<br>");
+      const dit = [`+${nb(p)} de faveur par heure`, ile && `dont bonus de l'île : +${pct(ile)}`, pod && `dont podium des dieux : +${pct(pod)}`, v < m && p && "Le compte à rebours indique quand la réserve sera pleine."].filter(Boolean).join("\n");
       return `<div class="faveur-t" data-bulle="${ech(dit)}"><i style="background-image:${imageT("faveur")}"></i><b>Faveur : ${nb(v)} / ${nb(m)}</b><div><i style="width:${v / m * 100}%"></i><b>${v >= m ? "Réserve pleine" : p ? minuterie(0, S().t + (m - v) / p * 3600) : ""}</b></div></div>` + (d === "ares" ? jaugeFureur(c) : "");
     }
     const conf = X.form["conf-dieu"] === d, P = compte(M.pertesDieu(S(), c)), autre = S().cites.some(x => x !== c && x.joueur && x.dieu === c.dieu);
