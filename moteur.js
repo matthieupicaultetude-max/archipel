@@ -425,7 +425,7 @@ const Moteur = (D => {
       const pa = somme(fa, (u, id) => u.att * kA(id) * forceTech(att.tech, id)) * (1 + chance) * (att.percee ? E.percee : 1), pd = somme(fd, (u, id) => u.defMer * kD(id)) * kNuit;
       const gagne = pd === 0 || pa > pd;
       const pertesA = gagne ? (pd ? (pd / pa) ** exp : 0) : 1;
-      const pertesD = gagne ? (pd ? 1 : 0) : (pa / pd) ** exp;
+      const pertesD = gagne ? (pa ? 1 : 0) : (pa / pd) ** exp; // des transports seuls, sans défense, sont coulés
       Object.assign(A, survivants(fa, pertesA)); Object.assign(Df, survivants(fd, pertesD));
       if (gagne) for (const f in mer(Df)) if (U[f].sacrifice) for (const u of Object.keys(mer(A)).filter(u => !U[u].places && !U[u].dieu && u !== "colon").sort((x, y) => U[y].pop - U[x].pop)) { // un contre un
         const n = Math.min(Df[f], A[u]); Df[f] -= n; A[u] -= n;
@@ -1174,6 +1174,8 @@ const Moteur = (D => {
       if (S.academie !== 1) nouvellesRecherches(S, c);
     }
     S.academie = 1; S.recit ||= neufRecit();
+    const pris = S.recit.etape && S.cites[S.recit.cite]; // garnison d'avant les chiffres de Grepolis, trop forte pour vingt-cinq épéistes
+    if (pris?.pnj) pris.unites.epeiste = Math.min(pris.unites.epeiste || 0, (S.recit.etape < 5 ? RECIT.garde : RECIT.releve).epeiste);
     if (!S.pirates) { S.pirates = neufsPirates(S.graine, S.t);  if (S.avantTest) ouvrirRepaires(S); }
     if (S.pirates.v !== 2) { S.pirates.v = 2; S.pirates.cites = []; S.pirates.repaires = Math.max(P.repaires.premier * 3600, S.t + 3600); if (S.avantTest) ouvrirRepaires(S); } // avant le trio : trois repaires semblables
     return S;
