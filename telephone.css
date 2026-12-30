@@ -33,7 +33,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 /* Debout, la toile de 768 des bâtiments devient une colonne : chaque cadre prend la largeur de l'écran. */
 .etroit .toile:not(:has(>.echelle)){width:100%;height:auto;display:flex;flex-wrap:wrap;gap:10px 8px;align-items:flex-start}
 .etroit .toile>.croquis,.etroit .toile>.fleches{display:none}
-.etroit .toile>section.cadre,.etroit .toile>.bann,.etroit .toile>.pile,.etroit .toile>.stock,.etroit .toile>.rangee,.etroit .toile>.pantheon,.etroit .toile>.barre-s,.etroit #panneau .toile>.titrefile,.etroit #panneau .toile>.bas,.etroit .simu>section.cadre,.etroit .simu>.barre-s{position:relative;left:auto!important;top:auto!important;width:100%!important}
+.etroit .toile>section.cadre,.etroit .toile>.bann,.etroit .toile>.pile,.etroit .toile>.stock,.etroit .toile>.rangee,.etroit .toile>.barre-s,.etroit #panneau .toile>.titrefile,.etroit #panneau .toile>.bas,.etroit .simu>section.cadre,.etroit .simu>.barre-s{position:relative;left:auto!important;top:auto!important;width:100%!important}
 .etroit .toile>section.cadre:not(.file),.etroit .simu>section.cadre{height:auto!important}
 .etroit .toile>.rangee{flex-wrap:wrap;height:auto!important}
 .etroit .toile>.tuile{position:relative;left:auto!important;top:auto!important;width:calc(50% - 4px)!important;height:72px!important;grid-template-rows:39px 30px}
@@ -41,9 +41,8 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 #ihm.etroit .tuile .btn,#ihm.etroit .tuile .remise{height:30px;min-height:0;line-height:20px}
 .etroit .simu{display:flex;flex-wrap:wrap;gap:10px;width:100%;height:auto}
 .etroit .simu>.barre-s{flex-wrap:wrap;height:auto!important}.etroit .simu .bonus-s,.etroit .simu .table-s{overflow-x:auto}.etroit .simu .dieu-s,.etroit .simu .heros-s{flex-wrap:wrap}
-.etroit .toile>.bann,.etroit .toile>.pantheon{height:auto!important}.etroit .toile>.pile{order:1}
+.etroit .toile>.bann{height:auto!important}.etroit .toile>.pile{order:1}
 .etroit .simu .table-s{padding-left:4px}.etroit .simu .table-s>*{flex-shrink:0}
-.etroit .pantheon{grid-template-columns:repeat(4,1fr)}
 .etroit .toile>.speciaux{position:relative;left:auto!important;top:auto!important;width:calc(50% - 4px)!important}
 .etroit .file .adm p{display:none}.etroit .file .adm{left:auto!important;right:6px}
 /* Académie : l'arbre défile de côté, le reste suit l'écran */
@@ -71,3 +70,9 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 #ihm.etroit #fen.village{max-height:80%}#ihm.etroit .compteur button,#ihm.etroit #panneau .compteur input{height:34px}#ihm.etroit #panneau .compteur input,#ihm.etroit #panneau .duo input{font-size:16px}#ihm.etroit .reglette .borne{height:32px;line-height:32px}#ihm.etroit .feuille-v .lien{min-height:28px}
 .etroit .ligne-v{grid-template-columns:30px 1fr 52px 64px auto;gap:7px}
 .couche.encercle #h-recit,.couche.encercle #h-pirates,.couche.encercle #h-quete{visibility:hidden}
+/* Temple, téléphone debout : la colonne des dieux passe en deux rangées, puis portrait, faveur et textes ; les noms remplacent les infobulles */
+.etroit .toile>.dieux-t,.etroit .toile>.portrait-t,.etroit .toile>.droite-t,.etroit .toile>.pretresse-t,.etroit .toile>.niveau-t{position:relative;left:auto!important;top:auto!important;width:100%!important;height:auto!important}
+.etroit .toile>.dieux-t{display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;gap:12px 0;padding:10px 0}#ihm.etroit .dieux-t button,.etroit .dieux-t svg{width:54px;height:54px}
+.etroit .portrait-t>svg.dieu{width:230px;height:230px;margin:0 auto}.etroit .droite-t small{display:block}
+.etroit .forces-t,.etroit .mythes-t{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0;align-items:start}.etroit .forces-t svg.sort{width:68px;height:68px;margin:0 auto 3px}.etroit .mythes-t span{margin:4px auto 8px}
+.etroit .toile>.pretresse-t{margin:4px 0;padding:0 8px 8px 0;row-gap:4px;grid-template:auto auto auto/62px 1fr}.etroit .pretresse-t>i{grid-row:1/3}.etroit .pretresse-t>span{grid-area:3/2;justify-self:end}#ihm.etroit .futur-o{display:none}.etroit .niveau-t .remise~.petit{display:inline}

@@ -222,9 +222,15 @@ const DONNEES = {
   //   retour = part des morts à terre qui reviennent ; soif = bonus tiré de la fureur ; troupes, flotte, mur = moyenne d'un sort à hasard (simulateur seulement, moyenne: 1).
   // passif : actif en permanence tant que la divinité est vénérée. attente : sans effet pour l'instant, et pourquoi.
   dieux: { zeus: "Zeus", poseidon: "Poséidon", hera: "Héra", athena: "Athéna", hades: "Hadès", artemis: "Artémis", aphrodite: "Aphrodite", ares: "Arès" },
-  devises: { zeus: "Maître du ciel et de la foudre. Ses faveurs vont à qui frappe fort.", poseidon: "Seigneur des mers. Il brise les murs et engloutit les flottes.", hera: "Reine des dieux, gardienne des foyers. Elle fait prospérer les cités.",
-    athena: "Déesse de la sagesse et de la guerre juste. La meilleure alliée des défenseurs.", hades: "Souverain des Enfers. La mort elle-même travaille pour lui.", artemis: "Déesse de la chasse et des bêtes sauvages. Elle aime les archers.",
-    aphrodite: "Déesse de l'amour et de la beauté. Son charme fait grandir la ville et désarme l'ennemi.", ares: "Dieu de la guerre. Le sang versé nourrit sa fureur, qui décuple ses sorts." },
+  devises: { // fenêtre du Temple : la phrase en gras, puis la présentation
+    zeus: ["Zeus est le maître du ciel et de la foudre.", "Il a pris le trône de l'Olympe à son propre père, Chronos. Quand sa colère descend sur la terre, ses éclairs réduisent en cendres ce que les hommes ont bâti."],
+    poseidon: ["Poséidon est le dieu des mers.", "Il vit dans un palais de cristal, au fond de l'océan. De bonne humeur, il calme les flots. En colère, il plante son trident dans la terre, brise les murs et engloutit les flottes."],
+    hera: ["Héra est la déesse de la famille.", "Épouse de Zeus, elle a bon cœur : elle donne force et courage aux habitants, protège les mariages et veille sur les fermiers pendant les jours froids de l'hiver."],
+    athena: ["Athéna est la déesse de la sagesse.", "Fille de Zeus et protectrice des cités, elle reste auprès des guerriers quand l'ennemi est aux portes de la ville, et fait de leurs rangs un mur que rien ne traverse."],
+    hades: ["Hadès est le maître des Enfers.", "Il règne sur le royaume des morts et garde ses trésors. Il sème la maladie sur son passage, et Cerbère, le chien à trois têtes, veille à l'entrée de son domaine."],
+    artemis: ["Artémis est la déesse de la chasse.", "Sévère et sauvage, elle se méfie des hommes et règne sur les animaux. Elle guide les flèches des archers, trouble l'esprit de ses ennemis et efface leurs sortilèges."],
+    aphrodite: ["Aphrodite est la déesse de l'amour et de la beauté.", "Son charme attire les habitants et fait grandir la ville. Sur le champ de bataille, il envoûte l'ennemi et affaiblit sa défense."],
+    ares: ["Arès est le dieu de la guerre.", "Des armées entières tremblent devant lui. Le sang versé en son nom nourrit sa fureur, qui rend ses sorts plus puissants."] },
   sorts: {
     signe:        { dieu: "zeus", nom: "Signe divin", faveur: 50, cible: ["ville"], ville: { don: { char: 1 } }, texte: "La ville reçoit un char de guerre." },
     eclair:       { dieu: "zeus", nom: "Éclair", faveur: 200, cible: ["rival"], temples: 4, ville: { batiment: 1 }, texte: "Retire un niveau à un bâtiment pris au hasard. Il faut 4 niveaux de temples de Zeus." },
