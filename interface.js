@@ -185,10 +185,10 @@ const pagePirates = () => { const Q = S.pirates, N = [...Q.bateaux].sort((a, b) 
 const villagesProches = () => S.villages.filter(v => v.conquis || S.cites.some(c => c.joueur && c.ile === v.ile)); // les autres demandent d'abord une ville sur leur île
 const pageVillages = () => `<p class="note">Un village conquis verse un tribut aux cités de son île. Fonde une ville sur une autre île pour en atteindre d'autres.</p>${villagesProches().map(v => `<div class="ligne"><span><b>${ech(v.nom)}</b><br><small>Île ${D.iles[v.ile].nom}, niveau ${v.niv}</small></span><span>${!v.conquis ? "à conquérir" : v.pret > S.t ? minuterie(S.t, v.pret) : `<b class="oui">tribut prêt</b>`}</span>${btn("voirvillage:" + v.id, "Voir", 0, "sec")}</div>`).join("")}`;
 const pageMessages = () => (S.messages || []).map(m => `<div class="ligne ${m.lu ? "" : "nonlu"}"><span>${ech(m.texte)}</span><small>${moment(m.t)}</small></div>`).join("") || "<p>Aucun message. Les fins de travaux, d'études et de formations s'afficheront ici.</p>";
-const pageRang = () => `<table><tr><th>Rang</th><th>Maître</th><th>Cités</th><th>Points</th><th>Victoire</th></tr>${M.classement(S).map((l, i) => `<tr class="${l.moi ? "moi" : ""}"><td>${i + 1}</td><td>${ech(l.moi ? "Toi" : `Maître de ${l.nom}`)}</td><td>${l.cites}</td><td>${nb(l.points)}</td><td>${nb(S.concours.victoire[l.moi ? "moi" : l.id] || 0)}</td></tr>`).join("")}</table><p class="note">Les points de victoire se gagnent sur les trois îles des divinités, par le menu Olympus. Les points viennent des bâtiments et de la population des troupes présentes en ville.</p>`;
+const pageRang = () => `<table><tr><th>Rang</th><th>Maître</th><th>Cités</th><th>Points</th><th>Victoire</th></tr>${M.classement(S).map((l, i) => `<tr class="${l.moi ? "moi" : ""}"><td>${i + 1}</td><td>${ech(l.moi ? Compte.session?.nom || "Toi" : `Maître de ${l.nom}`)}</td><td>${l.cites}</td><td>${nb(l.points)}</td><td>${nb(S.concours.victoire[l.moi ? "moi" : l.id] || 0)}</td></tr>`).join("")}</table><p class="note">Les points de victoire se gagnent sur les trois îles des divinités, par le menu Olympus. Les points viennent des bâtiments et de la population des troupes présentes en ville.</p>`;
 function pageProfil() {
   const L = M.classement(S), i = L.findIndex(x => x.moi), mes = S.cites.filter(c => c.joueur);
-  return `<div class="effet"><span>Rang</span><b>${i + 1} sur ${L.length}</b><span>Points</span><b>${nb(L[i].points)}</b><span>Villages conquis</span><b>${S.villages.filter(v => v.conquis).length} sur ${villagesProches().length}</b><span>Cités pillées</span><b>${S.stats.victoires}</b><span>Difficulté</span><b>${D.reglages.difficultes[S.difficulte].nom}</b></div><h3>Tes cités</h3>${mes.map(c => `<div class="ligne"><span><b>${ech(c.nom)}</b><br><small>Île ${D.iles[c.ile].nom}</small></span><span>${nb(M.pointsCite(S, c))} points</span>${btn("diriger:" + c.id, "Diriger", 0, "sec")}</div>`).join("")}`;
+  return `<div class="effet">${Compte.session ? `<span>Joueur</span><b>${ech(Compte.session.nom)}</b>` : ""}<span>Rang</span><b>${i + 1} sur ${L.length}</b><span>Points</span><b>${nb(L[i].points)}</b><span>Villages conquis</span><b>${S.villages.filter(v => v.conquis).length} sur ${villagesProches().length}</b><span>Cités pillées</span><b>${S.stats.victoires}</b><span>Difficulté</span><b>${D.reglages.difficultes[S.difficulte].nom}</b></div><h3>Tes cités</h3>${mes.map(c => `<div class="ligne"><span><b>${ech(c.nom)}</b><br><small>Île ${D.iles[c.ile].nom}</small></span><span>${nb(M.pointsCite(S, c))} points</span>${btn("diriger:" + c.id, "Diriger", 0, "sec")}</div>`).join("")}`;
 }
 function pageQuete() {
   const c = cite(), cap = M.capaciteDe(c), b = M.bilanQuetes(S), or = D.reglages.orParQuete;
@@ -247,7 +247,10 @@ function pageConseillers() {
 const BIENTOT = { alliance: ["Alliance", "Les rivaux sont dirigés par l'ordinateur : aucune alliance n'est encore possible."], forum_alliance: ["Forum d'alliance", "Il faudra d'abord des alliances."], inviter: ["Inviter des amis", "Le jeu se joue seul pour l'instant."], forum: ["Forum", "Le jeu se joue seul pour l'instant."], heros: ["Héros", "Les héros n'existent pas encore dans le jeu."] };
 const pageBientot = k => `<div class="scene-quete">${k === "heros" ? pic("p_heros") : ""}<div><p>${BIENTOT[k][1]}</p><p class="note">Le bouton est en place, prêt pour la suite.</p></div></div>`;
 const pageAide = () => `<h3>Se déplacer</h3><p>Glisse le décor avec la souris ou le doigt, zoome avec la molette ou en écartant deux doigts. Sur téléphone, garde le doigt appuyé sur un bouton ou une image pour lire son infobulle. Les ronds en haut à gauche passent du monde à l'île et à la ville.</p><h3>Développer la ville</h3><p>Le marteau, en bas, montre les constructions possibles au-dessus de la ville : flèche verte pour construire, grise si une condition manque. Un second clic les referme. Un clic sur un bâtiment ouvre sa fenêtre. Deux chantiers tiennent dans la file, sept avec l'administrateur.</p><h3>Quêtes et savoir</h3><p>Le parchemin, en haut à gauche, ouvre six voies de quêtes, à mener en même temps. Chaque quête donne un point de savoir, et chaque recherche de l'académie en coûte un, sans aucune ressource. Il faut aussi le bon niveau d'académie et assez de points de recherche : 4 par niveau.</p><h3>Fonder des villes</h3><p>Tôt dans la partie, la quête « La cité volée » te guide vers ta deuxième ville. Pour les suivantes, il faut un navire de colons, construit au port. Le port, l'académie, le prix et la durée exigés sont faibles au début, puis montent à chaque ville. Prendre la cité d'un autre joueur demande aussi la recherche « Conquête ». Les villes tenues par un personnage, comme Phorbas, se prennent sans elle.</p><h3>Dieux et sorts</h3><p>Le temple honore une divinité par ville. Elle accorde sa faveur, heure après heure, qui paie ses sorts et ses unités mythiques. L'éclair, à droite sous le médaillon, ouvre les sorts. Ceux de combat se lancent aussi en préparant une attaque sur la carte. Les créatures ailées traversent la mer sans navire. Certains sorts frappent une attaque ennemie pendant qu'elle approche. Arès ajoute la fureur, gagnée en sacrifiant des troupes ou par la Soif de sang. Changer de divinité fait perdre ses créatures.</p><h3>La carte</h3><p>Dix petites îles forment un arc, une par joueur : trois villes au plus, et personne d'autre ne peut y fonder. Vers le centre viennent cinq grandes îles ouvertes à tous, puis les trois îles des divinités, et l'île centrale. Un navire de colons, construit au port, fonde une ville sur un terrain libre.</p><h3>Îles des divinités</h3><p>Trois îles, trois classements : offrandes de ressources à Déméter, règne sur la Cité d'Hadès, dons de faveur aux dieux. Chaque jour à minuit, les trois premiers de chaque île gagnent 3, 2 et 1 points de victoire. Le menu Olympus ouvre les classements. Un navire de colons peut y fonder une ville, qui profite du bonus de l'île.</p><h3>Les pirates</h3><p>Leurs bateaux croisent sur la carte et pillent des cités au hasard. Ils ne tuent personne. Plus il y a de troupes en ville et de remparts, moins ils emportent, et ce qui est caché reste à l'abri. Le butin s'entasse à bord : coule le bateau avec des navires de guerre ou des créatures ailées, et tout te revient, avec des troupes en prime. Deux jours après le début du monde, les cités pirates apparaissent en pleine mer : un avant-poste facile, un poste de garde moyen et l'île pirate, difficile. Elles restent 48 heures, disparaissent 48 heures, puis reviennent. Elles se prennent avec des troupes et des transports. Le drapeau noir, en haut de la carte, montre où ils sont.</p><h3>Le temps</h3><p>Les boutons sous l'heure règlent la vitesse. ▶I avance jusqu'au prochain événement. Fermé, le jeu continue lentement ; le bouton marche-arrêt le fige.</p><h3>Armée et population</h3><p>Forme les troupes à la caserne et les navires au port. Chaque unité occupe de la population, fournie par la ferme ; elle se libère si l'unité tombe au combat. L'armée se voit à droite, sous les héros, et en cliquant sur les remparts.</p><h3>Combattre</h3><p>Choisis une cible sur la carte. Le simulateur se trouve à l'agora, la place à l'obélisque au centre de la ville (ou l'icône aux épées croisées, en haut). Il suit les règles des vraies batailles, sorts et unités mythiques compris ; seuls les héros n'y servent encore que pour les essais.</p>`;
-const pageReglages = () => `<h3>Affichage</h3><div class="rang"><span>Taille de l'interface</span>${[.85, 1, 1.15, 1.3].map(v => `<button class="btn sec" data-act="taille:${v}" aria-pressed="${PREFS.echelle === v}">${Math.round(v * 100)} %</button>`).join("")}</div><div class="rang">${btn("pref:noms", PREFS.noms ? "Masquer les noms de la carte" : "Afficher les noms de la carte", 0, "sec")}${btn("pref:son", PREFS.son ? "Couper le son" : "Activer le son", 0, "sec")}</div>
+const reglagesCompte = () => !Compte.actif ? "" : Compte.session
+  ? `<h3>Compte</h3><p class="note">Connecté : <b>${ech(Compte.session.nom)}</b>. ${lie ? "Ta partie te suit sur tous tes appareils." : "Hors connexion : ta partie est gardée sur cet appareil et partira dès le retour d'internet."}</p><div class="rang">${btn("compte:mdp", "Changer le mot de passe", 0, "sec")}${btn("deconnexion", "Se déconnecter", 0, "sec")}</div>`
+  : `<h3>Compte</h3><p class="note">Sans compte, ta partie reste sur cet appareil.</p><div class="rang">${btn("compte:creation", "Créer un compte")}${btn("compte:connexion", "Se connecter", 0, "sec")}</div>`;
+const pageReglages = () => `${reglagesCompte()}<h3>Affichage</h3><div class="rang"><span>Taille de l'interface</span>${[.85, 1, 1.15, 1.3].map(v => `<button class="btn sec" data-act="taille:${v}" aria-pressed="${PREFS.echelle === v}">${Math.round(v * 100)} %</button>`).join("")}</div><div class="rang">${btn("pref:noms", PREFS.noms ? "Masquer les noms de la carte" : "Afficher les noms de la carte", 0, "sec")}${btn("pref:son", PREFS.son ? "Couper le son" : "Activer le son", 0, "sec")}</div>
   ${S.avantTest ? `<h3>Ville de test</h3><p class="note">Tout est au maximum. Ta partie normale est gardée de côté, figée.</p><div class="rang">${btn("remplir", "Remplir ressources, or et faveur")}${btn("pirates", "Faire venir les pirates")}${btn("recit", "Rejouer « La cité volée »")}${btn("finTest", "Revenir à ma partie", 0, "sec")}</div>` : `<h3>Ville de test</h3><p class="note">Ouvre une ville où tout est au maximum. Ta partie est gardée de côté.</p><div class="rang">${btn("test", "Ouvrir la ville de test", 0, "sec")}</div>
   <h3>Nouvelle partie</h3><p class="note">Efface la partie en cours. La difficulté règle la vitesse de développement et l'agressivité des rivaux.</p><div class="rang">${Object.entries(D.reglages.difficultes).map(([k, d]) => btn("neuf:" + k, form.neuf === k ? "Confirmer : tout effacer" : d.nom, 0, form.neuf === k ? "" : "sec")).join("")}</div>`}`;
 const PAGES = { // titre, contenu, largeur
@@ -425,6 +428,7 @@ vue: v => { vue = v; ouvert = null; liste = ""; delete form["co-x"]; delete form
   oublier: i => { S.signets.splice(+i, 1); }, allera: (x, y) => allerA(+x, +y), aller: () => { const p = ici(), x = form["co-x"] ? num("co-x") : p.x, y = form["co-y"] ? num("co-y") : p.y; const [X, Y] = CARTE.taille.map(v => 400 + Math.floor(v / UNITE_CARTE)); if (x < 400 || x > X || y < 400 || y > Y) return `Coordonnées hors de la carte (400 à ${X}, 400 à ${Y})`; allerA(x, y); },
   pref: k => { PREFS[k] = !PREFS[k]; garderPrefs(); }, taille: v => { PREFS.echelle = +v; posFen = null; garderPrefs(); },
   activer: () => { const r = M.activerAdmin(S); if (r) { ouvrir({ page: "or" }); return r; } avis("L'administrateur est à ton service"); }, achatOr: n => M.acheterOr(S, cite(), +n),
+  compte: m => ecran(m), deconnexion: () => { deconnecter(); },
   quitter: () => { pause = true; sauver(true); }, reprendre: () => { pause = false; avant = performance.now(); },
   marteau: () => { const o = vue === "cite" && chantiers; if (vue !== "cite") ACTIONS.vue("cite"); chantiers = !o; if (chantiers) ouvert = null; }, // un clic ouvre, un clic ferme
   troupe: u => { const l = U[u].lieu; if (l) form["sel-" + l] = u; ouvrir({ bat: l || "ferme" }); }, annulerForme: i => M.annulerFormation(S, cite(), +i),
@@ -495,14 +499,99 @@ function ouvrirTest() { // la partie en cours est rangée dans la partie de test
 const testAuto = () => { if (D.reglages.villeTest && !S.testVu) ouvrirTest(); };
 let dernierNuage = 0, ecrit = false;
 function sauver(tout) {
+  if (bloque) return;
   S.sauve = Date.now(); S.fige = pause;
-  try { localStorage.setItem(CLE, JSON.stringify(S)); } catch {}
+  try { localStorage.setItem(cleLocale(), JSON.stringify(S)); vierge = false; } catch {}
+  if (Compte.actif && Compte.session) { monter(tout === true); return; }
   if (nuage && !ecrit && (tout || Date.now() - dernierNuage > 30000)) { ecrit = true; dernierNuage = Date.now(); nuage.set({ partie: JSON.stringify(S), sauve: S.sauve }).catch(() => {}).finally(() => { ecrit = false; }); }
 }
 function horsLigne() { // la cité travaille pendant l'absence, sans nouvel assaut contre le joueur
   const s = Math.min((Date.now() - (S.sauve || Date.now())) / 1000 * D.reglages.horsLigneVitesse, D.reglages.horsLigneMaxHeures * 3600);
   if (s < 600 || !S.vitesse || S.fige) return; S.calme = true; M.avancer(S, s); S.calme = false; avis(`Pendant ton absence, ${duree(s)} de jeu se sont écoulées`);
 }
+// ---------- Compte : la partie suit le joueur d'un appareil à l'autre (adresses de Firebase dans comptes.js) ----------
+// Une seule page joue à la fois. Celle qui s'ouvre prend la partie en ligne et la réécrit aussitôt ; l'autre s'arrête à son envoi suivant.
+let bloque = false, lie = false, vierge = false, synchro = false, encore = false, prochainEssai = 0, mode = "", enLigne = null;
+const cleLocale = () => Compte.actif && Compte.session ? `${CLE}-${Compte.session.uid}` : CLE;
+const partieLocale = () => { let p = null; try { p = JSON.parse(localStorage.getItem(cleLocale())); } catch {} return valide(p) ? p : null; };
+function charger(p) { vierge = !p; S = M.moderniser(p || M.nouvelle()) || S; courante = Math.max(0, S.cites.findIndex(c => c.joueur)); ouvert = null; form = {}; reduites = []; rapportOuvert = null; pause = false; }
+function ecran(m, souci = "") {
+  mode = m; const e = $("#compte"), nom = e.querySelector("[name=nom]")?.value || "", F = $("#ihm"), V = $("#vue"); F.inert = V.inert = !!m; e.hidden = !m; if (!m) { e.innerHTML = ""; return; }
+  bloque = true; const creer = m === "creation", b = (a, t, cl = "btn sec") => `<button type="button" class="${cl}" data-compte="${a}">${t}</button>`;
+  const mdp = (n, t, auto) => `<label>${t}<input name="${n}" type="password" autocomplete="${auto}" maxlength="100" required></label>`, voir = `<label class="case"><input type="checkbox" name="voir">Afficher le mot de passe</label>`;
+  e.innerHTML = `<form novalidate>${{
+    charge: () => `<h2>Archipel</h2><p role="status">Je récupère ta partie…</p>`,
+    reseau: () => `<h2>Pas de connexion</h2><p>Ta partie n'est pas encore sur cet appareil. Il faut internet pour la récupérer.</p><button class="btn">Réessayer</button>${b("sortir", "Se déconnecter", "lien")}`,
+    ailleurs: () => `<h2>Partie ouverte ailleurs</h2><p>Tu joues maintenant dans un autre onglet ou sur un autre appareil. Rien n'est perdu.</p><button class="btn">Jouer ici</button>`,
+    conflit: () => `<h2>Quelle partie garder ?</h2><p>Tu as joué hors connexion sur cet appareil, et la partie a aussi avancé ailleurs. L'autre version sera effacée.</p>${b("garderIci", `Cet appareil : ${resume(S, S.sauve)}`, "btn")}${b("garderLigne", `L'autre appareil : ${resume(enLigne.partie, enLigne.sauve)}`, "btn")}`,
+    mdp: () => `<h2>Changer le mot de passe</h2>${mdp("ancien", "Mot de passe actuel", "current-password")}${mdp("mdp", "Nouveau mot de passe", "new-password")}${voir}<p class="aide">8 caractères au moins. Tes autres appareils devront se reconnecter.</p><button class="btn">Changer</button>${b("fermer", "Annuler", "lien")}`,
+  }[m]?.() || `<h2>${creer ? "Créer ton joueur" : "Archipel"}</h2><p>${creer ? "Choisis un identifiant et un mot de passe. Ils ouvriront la même partie sur tous tes appareils." : "Connecte-toi pour retrouver ta partie."}</p>
+    <label>Identifiant<input name="nom" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${ech(nom)}" required></label>${mdp("mdp", "Mot de passe", creer ? "new-password" : "current-password")}${voir}
+    ${creer ? `<p class="aide">8 caractères au moins. Note-le bien : un mot de passe oublié ne peut pas être récupéré.</p>${vierge ? "" : `<label class="case"><input type="checkbox" name="importer" checked>Continuer la partie de cet appareil</label>`}` : ""}
+    <button class="btn">${creer ? "Créer et jouer" : "Se connecter"}</button>${b(creer ? "connexion" : "creation", creer ? "J'ai déjà un compte" : "Créer un compte", creer ? "lien" : "btn")}${b("invite", "Jouer sans compte sur cet appareil", "lien")}`}<p class="souci" role="alert">${ech(souci)}</p></form>`;
+}
+const resume = (p, t) => `${ech(new Date(t).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }))}, ${nb(M.classement(p).find(x => x.moi)?.points || 0)} points`;
+const ailleurs = () => { lie = false; ecran("ailleurs"); };
+const reprendreJeu = () => { ecran(""); bloque = false; horsLigne(); testAuto(); avant = performance.now(); rendre(); };
+function prendre() { // cette page devient celle qui joue
+  lie = true; reprendreJeu(); encore = false; try { localStorage.setItem("archipel-page", `${Compte.session.uid} ${Compte.page} ${Date.now()}`); } catch {} vierge = false; sauver(true);
+}
+function adopter(d) { charger(d.partie); S.sauve = d.sauve; pause = !!S.fige; Compte.suivre(d); Compte.noter(Date.now()); prendre(); }
+async function synchroniser(bloquer) {
+  if (synchro) return; synchro = true; const moi = Compte.session; let attente;
+  if (bloquer) { bloque = true; $("#ihm").inert = $("#vue").inert = true; attente = setTimeout(() => ecran("charge"), 400); }
+  try {
+    for (let i = 0; ecrit && i < 150; i++) await new Promise(r => setTimeout(r, 100)); // un envoi part encore : lire après lui
+    const d = await Compte.lire(); clearTimeout(attente); if (d && !valide(d.partie)) throw new Error("Partie en ligne illisible");
+    if (!d || Compte.deCettePage(d) || (!vierge && Compte.deCetAppareil(d))) { Compte.suivre(d); prendre(); }
+    else if (vierge || (S.sauve || 0) - moi.vu < 120000) adopter(d);
+    else { enLigne = d; ecran("conflit"); }
+  } catch (e) {
+    clearTimeout(attente); if (e.code === "ABANDON" || Compte.session !== moi) return;
+    if (e.code === "SESSION") finSession(); else { lie = false; prochainEssai = Date.now() + 30000; if (e.code !== "RESEAU") console.warn("Synchronisation impossible", e); if (vierge) ecran("reseau", e.code === "RESEAU" ? "" : e.message); else if (bloquer) { reprendreJeu(); avis("Hors connexion : ta partie est gardée sur cet appareil"); } }
+  } finally { synchro = false; }
+}
+async function monter(tout) {
+  if (!lie) { if (!synchro && Date.now() > prochainEssai) { prochainEssai = Date.now() + 30000; synchroniser(false); } return; }
+  if (ecrit) { encore = encore || tout; return; } if (!tout && Date.now() - dernierNuage < 60000) return;
+  ecrit = true; dernierNuage = Date.now(); const moi = Compte.session;
+  try { await Compte.envoyer(S, S.sauve); }
+  catch (e) {
+    if (e.code === "SESSION") finSession();
+    else if (e.code === "CONFLIT") try { const d = await Compte.lire(); if (d && Compte.deCettePage(d)) { Compte.suivre(d); dernierNuage = Date.now() - 55000; } else if (Compte.session === moi && !synchro) ailleurs(); } catch { dernierNuage = Date.now() - 45000; }
+    else if (e.code !== "ABANDON") { dernierNuage = Date.now() - 45000; if (e.code !== "RESEAU") console.warn("Envoi de la partie impossible", e); }
+  } finally { ecrit = false; }
+  if (encore && !bloque) { encore = false; monter(true); }
+}
+function finSession() { lie = false; const nom = Compte.session?.nom; Compte.quitter(); charger(partieLocale()); ecran("connexion", "Reconnecte-toi : ton mot de passe a changé ou ta connexion a expiré."); const i = $("#compte [name=nom]"); if (i && nom) i.value = nom; }
+async function deconnecter() {
+  ecran("charge"); const k = cleLocale(); S.sauve = Date.now(); try { localStorage.setItem(k, JSON.stringify(S)); } catch {}
+  for (let i = 0; ecrit && i < 50; i++) await new Promise(r => setTimeout(r, 100));
+  let envoye = false; if (lie) try { await Compte.envoyer(S, S.sauve); envoye = true; } catch {}
+  if (envoye) try { localStorage.removeItem(k); } catch {} // sinon la copie reste ici pour la prochaine connexion
+  lie = false; Compte.quitter(); try { localStorage.removeItem("archipel-invite"); } catch {} charger(partieLocale()); ecran("connexion");
+}
+const COMPTE = { // boutons de l'écran des comptes
+  creation: () => ecran("creation"), connexion: () => ecran("connexion"), fermer: reprendreJeu, sortir: () => { Compte.quitter(); charger(partieLocale()); ecran("connexion"); },
+  invite: () => { try { localStorage.setItem("archipel-invite", "1"); } catch {} reprendreJeu(); },
+  garderIci: () => { Compte.suivre(enLigne); prendre(); }, garderLigne: () => adopter(enLigne),
+};
+async function validerCompte(f) {
+  if (["reseau", "ailleurs"].includes(mode)) return synchroniser(true); if (!["connexion", "creation", "mdp"].includes(mode)) return;
+  const m = mode, nom = f.nom?.value || "", mdp = f.mdp.value, dire = t => { const s = f.querySelector(".souci"); if (s) s.textContent = t; }, bs = [...f.querySelectorAll("button")];
+  const faute = f.nom && Compte.verifierNom(nom) || (m !== "connexion" && mdp.length < 8 ? "Le mot de passe doit avoir au moins 8 caractères." : !mdp ? "Écris ton mot de passe." : ""); if (faute) return dire(faute);
+  const importer = !!f.importer?.checked; dire(""); bs.forEach(b => { b.disabled = true; });
+  try {
+    if (m === "mdp") { await Compte.changerMdp(f.ancien.value, mdp); reprendreJeu(); avis("Mot de passe changé"); return; }
+    await Compte[m === "creation" ? "creer" : "connecter"](nom, mdp);
+  } catch (e) { bs.forEach(b => { b.disabled = false; }); dire(e.message); return; }
+  if (importer) { try { localStorage.setItem(cleLocale(), JSON.stringify(S)); localStorage.removeItem(CLE); } catch {} } else charger(partieLocale()); // la partie de l'appareil passe au compte
+  mode = ""; synchroniser(true);
+}
+$("#compte").addEventListener("submit", e => { e.preventDefault(); validerCompte(e.target); });
+$("#compte").addEventListener("click", e => { const b = e.target.closest("[data-compte]"); if (b) COMPTE[b.dataset.compte](); });
+$("#compte").addEventListener("change", e => { if (e.target.name === "voir") for (const i of e.target.form.querySelectorAll("[autocomplete$=password]")) i.type = e.target.checked ? "text" : "password"; });
+
 const valide = p => p && p.v === 1 && Array.isArray(p.cites) && p.cites.length >= 9 && p.cites.some(c => c.joueur);
 async function brancherNuage(local) {
   try {
@@ -515,19 +604,23 @@ async function brancherNuage(local) {
 }
 let avant = 0;
 function boucle(t) {
+  if (bloque) { avant = t; return; }
   const dt = Math.min(1, (t - avant) / 1000); avant = t; if (S.vitesse && !pause) { const al = S.alerte; M.avancer(S, dt * S.vitesse); if (S.alerte !== al) avis(texteAlerte()); }
   mobiles();
 }
 function demarrer(d) {
-  let l = null; try { l = JSON.parse(localStorage.getItem(CLE)); } catch {}
+  let l = null; try { l = JSON.parse(localStorage.getItem(cleLocale())); } catch {}
   const chaud = d?.S; S = [chaud, l].filter(valide).sort((a, b) => (b.sauve || 0) - (a.sauve || 0))[0]; const local = S?.sauve || 0;
-  if (!S) S = M.nouvelle(); M.moderniser(S);
+  vierge = !S; if (!S) S = M.nouvelle(); M.moderniser(S);
   if (d?.vue) { vue = d.vue === "carte" ? "carte" : "cite"; form = d.form || {}; ouvert = d.ouvert?.page === "simu" ? { bat: "agora" } : d.ouvert || null; courante = d.courante || 0; }
-  Scene.brancher($("#vue")); horsLigne(); testAuto(); pause = !!S.fige; addEventListener("resize", rendre); rendre(); avant = performance.now();
+  const compte = Compte.actif && Compte.session; bloque = !!compte;
+  Scene.brancher($("#vue")); if (!compte) { horsLigne(); testAuto(); } pause = !!S.fige; addEventListener("resize", rendre); rendre(); avant = performance.now();
   setInterval(() => boucle(performance.now()), 100); setInterval(rendre, 400); setInterval(sauver, 5000);
   addEventListener("pagehide", () => sauver(true));
-  document.addEventListener("visibilitychange", () => { if (document.hidden) sauver(true); else { horsLigne(); avant = performance.now(); } });
-  brancherNuage(local);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) sauver(true); else if (Compte.actif && Compte.session) { if (!mode || mode === "ailleurs") synchroniser(true); } else if (!bloque) { horsLigne(); avant = performance.now(); } });
+  if (compte) synchroniser(true); else if (Compte.actif) { let invite; try { invite = localStorage.getItem("archipel-invite"); } catch {} if (!invite) ecran("connexion"); } else brancherNuage(local);
+  addEventListener("storage", e => { if (e.key === "archipel-page" && Compte.session && !synchro && e.newValue?.startsWith(Compte.session.uid + " ")) ailleurs(); }); // le jeu vient de s'ouvrir dans un autre onglet
+  addEventListener("online", () => { prochainEssai = 0; });
   if (location.hostname === "localhost") self.jeu = { get S() { return S; }, rendre, M, set ouvert(o) { ouvrir(o); } };
 }
 self.claude?.hot?.snapshot?.(() => ({ S: { ...S, sauve: Date.now() }, vue, form, ouvert, courante }));

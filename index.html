@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="ihm.css">
 <link rel="stylesheet" href="fenetres.css">
 <link rel="stylesheet" href="telephone.css">
+<link rel="stylesheet" href="compte.css">
 </head>
 <body>
 <main id="scene">
@@ -40,6 +41,7 @@
     <div id="avis" role="status" aria-live="polite"></div>
   </div>
   <div id="pause" hidden><div><h2>Partie en pause</h2><p>Ta partie est enregistrée. Tu peux fermer la page.</p><button class="btn" data-act="reprendre">Reprendre</button></div></div>
+  <div id="compte" role="dialog" aria-modal="true" aria-label="Compte" hidden></div>
   <div id="bulle" role="tooltip" hidden></div>
 </main>
 <script src="carte.js"></script>
@@ -52,6 +54,8 @@
 <script src="mythes.js"></script>
 <script src="scene.js"></script>
 <script src="fenetres.js"></script>
+<script src="comptes-config.js"></script>
+<script src="comptes.js"></script>
 <script src="interface.js"></script>
 </body>
 </html>
