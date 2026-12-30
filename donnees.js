@@ -70,6 +70,19 @@ const DONNEES = {
       } },
       chasse: 0.03,                // envie des rivaux d'attaquer les pirates, à chaque réflexion
     },
+    // ---------- La mer s'ouvre : le premier port ----------
+    // Avant lui, les pirates ignorent les cités du joueur et le marchand phénicien ne vient pas. premierRaid : heures entre ce port et le premier raid, qui vise toujours sa ville.
+    large: { premierRaid: 8 },
+    marchand: {
+      nom: "Velerios", premiere: 0.25, // heures entre le premier port et sa première visite
+      visite: 8, absence: [10, 16],    // heures à quai, puis heures avant de revenir ; il change de ville s'il y a plusieurs ports
+      remise: 0.2,                     // ses troupes se paient en argent : la somme de leur prix habituel, moins cette remise
+      faveur: 60,                      // argent par point de faveur, pour l'envoyé divin, qui ne coûte rien d'autre
+      lot: [10, 3],                    // habitants de troupes par offre : [fixe, par niveau de port]
+      taux: [1.1, 1.4], stock: 0.3,    // échanges : reçu pour 1 donné ; quantité, en part de l'entrepôt
+      // niveau de port à partir duquel il propose chaque unité ; les recherches ne sont pas nécessaires. Une offre sur trois est un navire.
+      terre: { epeiste: 1, frondeur: 1, archer: 1, hoplite: 1, cavalier: 4, char: 8, catapulte: 14 }, mer: { transport: 1, bireme: 2, eperon: 5, rapide: 6, triere: 12 }, mythes: 10, // mythes : trois fois moins nombreux
+    },
     // ---------- Navire de colons ----------
     // Ce qu'il faut pour le construire, selon la ville qu'il doit fonder ou prendre : la 2e, la 3e, la 4e, la 5e... prix : de chaque ressource ; min : durée en minutes.
     // Au-delà de la liste, chaque ville ajoute « suite » à la précédente, dans la limite de « plafond ». Mêmes règles pour les rivaux.
@@ -380,6 +393,7 @@ const DONNEES = {
   // ---------- Quêtes ----------
   // Six voies suivies en parallèle : la quête en cours de chaque voie est offerte en même temps que les autres.
   // Chaque quête donne reglages.savoirParQuete point de savoir, reglages.orParQuete or, et « gain » de chaque ressource.
+  // Une voie avec « port » s'ouvre au premier port ; qui : personnage qui parle ; dit : sa phrase.
   // but : [mesure, valeur] ou [mesure, précision, valeur]. Mesures : « mesurer » dans moteur.js. voir : bouton qui mène au bon endroit.
   voies: [
     { id: "cite", nom: "Bâtisseur", icone: "bat_conseil", quetes: [
@@ -454,6 +468,31 @@ const DONNEES = {
       { nom: "Bibliothèque vivante", texte: "Termine 15 recherches.", but: ["stat", "etudes", 15], gain: 3500, voir: "ouvrir:academie" },
       { nom: "Digne d'Athéna", texte: "Termine 22 recherches.", but: ["stat", "etudes", 22], gain: 5000, voir: "ouvrir:academie" },
     ] },
+    { id: "phenicien", nom: "Phénicien", port: true, qui: "marchand", quetes: [
+      { nom: "Une voile à l'horizon", texte: "Rends visite au marchand phénicien quand il est à quai.", dit: "Un nouveau port ! Permets que je jette l'ancre. Je m'appelle Velerios.", but: ["stat", "visitesM", 1], gain: 600, voir: "marchand" },
+      { nom: "Marché conclu", texte: "Échange des ressources avec lui, une première fois.", dit: "Ton marché te prend un quart de tout ? Chez moi, tu repars avec plus que tu n'apportes.", but: ["stat", "trocsM", 1], gain: 800, voir: "marchand" },
+      { nom: "Des bras venus de loin", texte: "Achète-lui 5 unités, à terre ou en mer.", dit: "Ces guerriers cherchent un maître. Ils sont prêts à te suivre dès ce soir.", but: ["stat", "unitesM", 5], gain: 1000, voir: "marchand" },
+      { nom: "Un quai digne de ce nom", texte: "Améliore le port au niveau 3.", dit: "Ma coque racle ton ponton. Agrandis-le, et je viendrai plus chargé.", but: ["bat", "port", 3], gain: 1200 },
+      { nom: "La route de la pourpre", texte: "Donne-lui 5 000 ressources en échange d'autres.", dit: "À Tyr, on parle déjà de toi. On dit que tu paies bien.", but: ["stat", "volumeM", 5000], gain: 1600, voir: "marchand" },
+      { nom: "Fidèle client", texte: "Fais affaire avec lui lors de 3 visites différentes.", dit: "Je mets toujours de côté quelque chose pour mes amis.", but: ["stat", "affairesM", 3], gain: 2000, voir: "marchand" },
+      { nom: "Une flotte d'occasion", texte: "Achète-lui 3 navires.", dit: "Peu servis, je te le jure. Le trou, là ? Une simple aération.", but: ["stat", "naviresM", 3], gain: 2600, voir: "marchand" },
+      { nom: "La légion étrangère", texte: "Achète-lui 60 unités en tout.", dit: "Dans tes rangs, on parle maintenant sept langues.", but: ["stat", "unitesM", 60], gain: 3200, voir: "marchand" },
+      { nom: "Escale renommée", texte: "Améliore le port au niveau 10. Il pourra alors t'amener des créatures mythiques.", dit: "J'ai quelque chose en cale qui mord. Il me faut un quai solide pour le débarquer.", but: ["bat", "port", 10], gain: 4000 },
+      { nom: "L'ami de Tyr", texte: "Donne-lui 40 000 ressources en échange d'autres.", dit: "Mon roi te salue. Mon port est le tien, comme le tien est le mien.", but: ["stat", "volumeM", 40000], gain: 6000, voir: "marchand" },
+    ] },
+    { id: "pirates", nom: "Chasseur de pirates", port: true, qui: "pirate", quetes: [
+      { nom: "Des voiles noires", texte: "Porte à 70 la défense d'une de tes cités. Chaque habitant de tes troupes compte pour 1, et les remparts ajoutent 5 % par niveau.", dit: "Joli port. Mes hommes passeront bientôt vider tes entrepôts. Signé : Skiron.", but: ["defense", 70], gain: 600, voir: "ouvrir:muraille" },
+      { nom: "Connaître l'ennemi", texte: "Essaie au simulateur un combat contre un bateau ou un repaire pirate.", dit: "Tu comptes mes navires ? Compte aussi les tiens, ce sera plus rapide.", but: ["stat", "essaisPirates", 1], gain: 800, voir: "page:pirates" },
+      { nom: "Les mains vides", texte: "Fais repartir un raid pirate sans qu'il emporte rien : assez de défenseurs, ou tout à l'abri.", dit: "Je t'envoie un équipage. Prépare les caisses, il est pressé.", but: ["stat", "repousses", 1], gain: 1000, voir: "page:pirates" },
+      { nom: "Le nid le plus proche", texte: "Prends un repaire pirate. L'avant-poste est le plus facile.", dit: "Un avant-poste ? Garde-le. J'en ai d'autres.", but: ["stat", "repaires", 1], gain: 1300, voir: "page:pirates" },
+      { nom: "Du feu sur l'eau", texte: "Réunis 2 bateaux-feux.", dit: "Tes charpentiers travaillent tard. Tu crois me faire peur ?", but: ["unite", "eperon", 2], gain: 1700 },
+      { nom: "Par-dessus bord", texte: "Coule un bateau pirate.", dit: "Aucun de mes navires n'a jamais coulé. Aucun.", but: ["stat", "pirates", 1], gain: 2100, voir: "page:pirates" },
+      { nom: "Rendre aux volés", texte: "Reprends 10 000 ressources aux pirates, dans leurs cales ou leurs repaires.", dit: "Voleur ! Cet or, je l'avais volé honnêtement !", but: ["stat", "butinPirate", 10000], gain: 2700, voir: "page:pirates" },
+      { nom: "La garde tombe", texte: "Prends le poste de garde pirate.", dit: "Mes meilleurs guetteurs dorment donc debout...", but: ["stat", "pris_garde", 1], gain: 3400, voir: "page:pirates" },
+      { nom: "Terreur des voiles noires", texte: "Coule 5 bateaux pirates.", dit: "Mes capitaines refusent de prendre la mer. Qu'as-tu fait ?", but: ["stat", "pirates", 5], gain: 4200, voir: "page:pirates" },
+      { nom: "L'antre de Skiron", texte: "Prends l'île pirate.", dit: "Viens donc me chercher sur mon île. Personne n'en est revenu.", but: ["stat", "pris_ile", 1], gain: 6000, voir: "page:pirates" },
+    ] },
   ],
+  personnages: { marchand: "Velerios, marchand phénicien", pirate: "Skiron, roi des pirates" },
 };
 if (typeof module !== "undefined") module.exports = DONNEES;

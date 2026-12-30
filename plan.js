@@ -20,6 +20,7 @@ const PLAN = {
     etiquettes: { conseil: [40, 42], muraille: [0, 34], cachette: [0, 34], scierie: [0, 34], mine: [0, 26], academie: [-96, 22], marche: [10, 40], ferme: [52, 34], entrepot: [-104, 14], carriere: [-30, 26], caserne: [-20, 36], port: [0, 46], temple: [0, 48] },
     // [image, x, y, niveau de port nécessaire]
     bateaux: [["barque_seule", 760, 905, 0], ["barque_petite", 300, 760, 0], ["barques_paire", 1050, 1010, 1], ["voilier_seul", 1130, 985, 1], ["voilier_avec_barque", 1370, 1015, 5], ["voilier_seul", 990, 890, 10], ["voilier_avec_barque", 820, 1050, 15]],
+    marchand: [792, 796], // bateau du marchand phénicien, quand il est à quai
     fermier: [1330, 350], bucheron: [1085, 765],
   },
 

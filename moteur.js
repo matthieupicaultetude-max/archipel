@@ -819,7 +819,7 @@ const Moteur = (D => {
     for (let i = 0; i < 3; i++) creerBateau(S, pointMer(S)); return S.pirates;
   }
   const traque = (S, b) => S.trajets.some(m => m.vers === b.id && m.genre === "attaque"); // une flotte arrive : il l'attend à l'ancre
-  const pillable = (S, c) => !c.pnj && (S.t > S.protection || (!!S.avantTest && !S.aZero)) && !(c.joueur && S.calme);
+  const pillable = (S, c) => !c.pnj && (c.joueur ? !!S.large && !S.calme : S.t > S.protection || (!!S.avantTest && !S.aZero)); // le joueur : dès son premier port, pas avant
   function annoncer(S, texte, alerte) { noter(S, "pirates", texte); S.signal++; if (alerte) S.alerte = (S.alerte || 0) + 1; }
   function appareiller(S, b, vise) { // un voyage : vers une cité au hasard, ou une simple promenade
     const Q = S.pirates, L = S.cites.filter(c => pillable(S, c) && !(Q.calmes[c.id] > S.t) && !Q.bateaux.some(x => x !== b && x.enRoute && x.cible === c.id));
@@ -835,6 +835,7 @@ const Moteur = (D => {
     const defense = defensePirates(c), part = partPillee(b, c), garde = protege(c.niv), pris = {}; for (const r of RES) { pris[r] = Math.floor(Math.max(0, c.res[r] - garde) * part); c.res[r] -= pris[r]; b.cale[r] += pris[r]; }
     const total = RES.reduce((s, r) => s + pris[r], 0); S.pirates.calmes[c.id] = S.t + P.repos * 3600;
     if (total && ++b.raids % P.pillagesParNiveau === 0 && b.niv < P.niveauMax) { const av = troupesPirates(b.niv), ap = troupesPirates(++b.niv); for (const u in ap) b.unites[u] = (b.unites[u] || 0) + ap[u] - (av[u] || 0); }
+    compter(S, c, total ? "raids" : "repousses");
     if (c.joueur) rapport(S, { genre: "pillage", bon: !total, de: b.nom, vers: c.nom, ref: b.id, butin: total ? pris : null, part, defense, equipage: equipagePirate(b), garde });
   }
 
@@ -864,7 +865,7 @@ const Moteur = (D => {
         if (RES.every(k => x.cale[k] < 1)) Q.cites = Q.cites.filter(c => c !== x);
         if (!de.joueur && gain) annoncer(S, `${x.nom} : les troupes de ${de.nom} ont pris le repaire pirate.${Q.cites.includes(x) ? " Il reste du butin." : ""}`);
       }
-      compter(S, de, bateau ? "pirates" : "repaires"); compter(S, de, "butin", RES.reduce((s, k) => s + butin[k], 0));
+      compter(S, de, bateau ? "pirates" : "repaires"); if (gain && !bateau) compter(S, de, "pris_" + x.type); for (const k of ["butin", "butinPirate"]) compter(S, de, k, RES.reduce((s, r) => s + butin[r], 0));
     }
     if (r.navale?.gagne && r.navale.defense > 0) compter(S, de, "navales");
     if (de.joueur) rapport(S, { genre: "combat", offensif: true, bon: r.gagne, pirate: bateau ? "bateau" : "repaire", de: de.nom, vers: x.nom, ref: m.vers, chance, nuit, sortsAtt, sortsDef: [], fureur: m.fureur, attAvant: m.unites, attApres: clone(r.att), defAvant: avant, defApres: r.def,
@@ -882,6 +883,7 @@ const Moteur = (D => {
     annoncer(S, `Les cités pirates sont apparues en pleine mer pour ${G.duree} heures : un avant-poste, un poste de garde et l'île pirate.`);
   }
   function appelerPirates(S, c) { // ville de test : l'événement et un raid, tout de suite
+    if (!S.large) return "Les pirates attendent ton premier port";
     if (!S.pirates.cites.length) ouvrirRepaires(S); if (!S.pirates.bateaux.length) creerBateau(S, pointMer(S)); delete S.pirates.calmes[c.id];
     if (S.pirates.bateaux.some(b => b.enRoute && b.cible === c.id)) return "Des pirates sont déjà en route vers cette ville";
     const l = position(c); appareiller(S, [...S.pirates.bateaux].sort((a, b) => pas(positionPirate(a, S.t), l) - pas(positionPirate(b, S.t), l))[0], c); return null;
@@ -899,6 +901,63 @@ const Moteur = (D => {
     const essai = (L, us) => { for (const x of [...L].sort((a, b) => distance(c, a) - distance(c, b)).slice(0, 3)) { if (traque(S, x) || !combattre({ att: { unites: us, tech: c.tech }, def: { unites: x.unites }, rempart: x.mur || 0, chance: -0.1, parMer: true })[x.mur === undefined ? "navale" : "terrestre"]?.gagne) continue; if (envoyer(S, c, x.id, us) === null) return true; } return false; };
     const flotte = Object.fromEntries(Object.entries(c.unites).filter(([u, n]) => n > 0 && U[u].mer && U[u].att > 0)); if (Object.keys(flotte).length && essai(Q.bateaux.map(b => bateauPirate(S, b.id)), flotte)) return;
     const us = armeeAssaut(c, true); if (popTerre(us) >= 15) essai(Q.cites, us);
+  }
+
+  // ---------- La mer s'ouvre : premier port, premier raid, marchand phénicien ----------
+  // S.large : null avant le premier port du joueur, puis { t, vu : annonce lue, raid : heure du premier raid ou null }.
+  // S.marchand : { graine : hasard à part, cite : ville où il est à quai ou null, fin : départ, prochain : arrivée, visites, vu : salué cette fois, affaire : affaire déjà faite cette fois, offres }
+  // Offre : { u, prix : argent par unité, reste } ou { veut, donne, taux, reste : ce qu'il accepte encore de « veut » }.
+  const C = R.marchand, neufMarchand = graine => ({ graine: (graine ^ 0x2F6E2B) | 0, cite: null, fin: null, prochain: null, visites: 0, vu: false, affaire: false, offres: [] });
+  const ports = S => S.cites.filter(c => c.joueur && c.niv.port > 0);
+  function ouvrirLarge(S, nouveau = true) { // nouveau : faux pour une partie qui avait déjà un port
+    S.large = { t: S.t, vu: false, raid: nouveau ? S.t + R.large.premierRaid * 3600 : null }; S.marchand.prochain = S.t + (S.avantTest && !S.aZero ? 0 : C.premiere * 3600);
+    if (nouveau) for (const c of S.cites) if (c.joueur) S.pirates.calmes[c.id] = Math.max(S.pirates.calmes[c.id] || 0, S.large.raid);
+  }
+  const prixMarchand = u => Math.max(5, Math.round((U[u].cout.reduce((s, v) => s + v, 0) || (U[u].faveur || 0) * C.faveur) * (1 - C.remise) / 5) * 5);
+  function offresMarchand(S, c) {
+    const Q = S.marchand, p = c.niv.port, cap = capaciteDe(c), tirer = L => L.splice(Math.floor(alea(Q) * L.length), 1)[0], pop = C.lot[0] + C.lot[1] * p;
+    const permis = o => Object.keys(o).filter(u => p >= o[u] && prixMarchand(u) <= cap), T2 = permis(C.terre), N = permis(C.mer);
+    const mythes = p >= C.mythes && alea(Q) < 0.6 ? Object.keys(U).filter(u => U[u].dieu && (U[u].dieu === "tous" || U[u].dieu === c.dieu) && prixMarchand(u) <= cap) : [];
+    const L = [mythes.length ? tirer(mythes) : tirer(T2), tirer(T2), tirer(N)].filter(Boolean).map(u => ({ u, prix: prixMarchand(u), reste: Math.max(1, Math.min(Math.floor(pop / U[u].pop / (U[u].dieu ? 3 : 1)), Math.floor(cap / prixMarchand(u)))) }));
+    const paires = RES.flatMap(a => RES.filter(b => b !== a).map(b => [a, b])), stock = Math.max(200, Math.round(cap * C.stock / 100) * 100);
+    const [v, d] = tirer(paires), autres = paires.filter(([a, b]) => a !== v && !(a === d && b === v)), [v2, d2] = tirer(autres); // deux échanges différents, jamais l'un l'inverse de l'autre
+    for (const [veut, donne] of [[v, d], [v2, d2]]) L.push({ veut, donne, taux: Math.round((C.taux[0] + alea(Q) * (C.taux[1] - C.taux[0])) * 20) / 20, reste: stock });
+    return L;
+  }
+  function accosterMarchand(S) {
+    const Q = S.marchand, L = ports(S); if (!L.length) { Q.prochain = S.t + 6 * 3600; return; }
+    const c = L[Q.visites % L.length]; Object.assign(Q, { cite: c.id, fin: S.t + C.visite * 3600, prochain: null, visites: Q.visites + 1, vu: false, affaire: false }); Q.offres = offresMarchand(S, c);
+    noter(S, "marchand", `Le marchand phénicien est à quai à ${c.nom} pour ${C.visite} heures.`); S.signal++;
+  }
+  function renvoyerMarchand(S) { const Q = S.marchand; if (Q.cite === null) return "Le marchand est déjà parti"; Object.assign(Q, { cite: null, fin: null, offres: [], prochain: S.t + Math.round(3600 * (C.absence[0] + alea(Q) * (C.absence[1] - C.absence[0]))) }); return null; }
+  function appelerMarchand(S) { if (!ports(S).length) return "Le marchand attend ton premier port"; if (S.marchand.cite !== null) renvoyerMarchand(S); accosterMarchand(S); return null; } // ville de test
+  function saluerMarchand(S) { const Q = S.marchand; if (Q.cite === null || Q.vu) return; Q.vu = true; compter(S, S.cites[Q.cite], "visitesM"); }
+  function maxOffre(S, c, i) { // le plus qu'on puisse acheter, ou donner pour un échange
+    const o = S.marchand.offres[i]; if (!o) return 0;
+    return Math.max(0, Math.floor(o.u ? Math.min(o.reste, c.res.a / o.prix, popLibre(S, c) / U[o.u].pop) : Math.min(o.reste, c.res[o.veut], (capaciteDe(c) - c.res[o.donne]) / o.taux)));
+  }
+  function refusOffre(S, c, i, n) {
+    const o = S.marchand.offres[i]; if (S.marchand.cite !== c.id || !o) return "Le marchand n'est pas dans cette ville";
+    if (!o.reste) return "Il n'en a plus"; if (o.u ? popLibre(S, c) < U[o.u].pop : c.res[o.donne] + o.taux > capaciteDe(c)) return o.u ? "Population insuffisante : agrandis la ferme" : `Ton entrepôt est plein : ${D.ressources[o.donne].toLowerCase()}`;
+    if (o.u ? c.res.a < o.prix : c.res[o.veut] < 1) return `Il manque : ${D.ressources[o.u ? "a" : o.veut].toLowerCase()}`;
+    return !(n > 0) ? "Choisis une quantité" : n > maxOffre(S, c, i) ? "Quantité trop grande" : null;
+  }
+  function conclure(S, c, i, n) { // une affaire : tout est livré sur le quai, aussitôt
+    n = Math.floor(n); const r = refusOffre(S, c, i, n); if (r) return r; const Q = S.marchand, o = Q.offres[i]; o.reste -= n;
+    if (o.u) { c.res.a -= n * o.prix; ajouter(c, { [o.u]: n }); compter(S, c, "unitesM", n); if (U[o.u].mer) compter(S, c, "naviresM", n); }
+    else { c.res[o.veut] -= n; c.res[o.donne] += Math.floor(n * o.taux); compter(S, c, "trocsM"); compter(S, c, "volumeM", n); }
+    if (!Q.affaire) { Q.affaire = true; compter(S, c, "affairesM"); } return null;
+  }
+  const prochainLarge = S => !S.large ? Infinity : Math.min(S.large.raid ?? Infinity, S.marchand.fin ?? Infinity, S.marchand.prochain ?? Infinity);
+  function traiterLarge(S) {
+    if (!S.large) { if (!ports(S).length) return; ouvrirLarge(S); }
+    const Q = S.marchand, hote = S.cites[Q.cite];
+    if (S.large.raid !== null && S.large.raid <= S.t) { // le premier raid vise toujours la ville du port
+      const c = ports(S)[0], p = c && position(c), b = c && S.pirates.bateaux.filter(x => !x.enRoute && !traque(S, x)).sort((x, y) => pas(positionPirate(x, S.t), p) - pas(positionPirate(y, S.t), p))[0];
+      if (S.calme || !b) S.large.raid = S.t + 1800; else { S.large.raid = null; appareiller(S, b, c); }
+    }
+    if (hote && (Q.fin <= S.t || !hote.joueur || !hote.niv.port)) { renvoyerMarchand(S); noter(S, "marchand", `Le marchand phénicien a quitté ${hote.nom}. Il reviendra.`); }
+    if (Q.cite === null && Q.prochain !== null && Q.prochain <= S.t) accosterMarchand(S);
   }
 
   // ---------- Villages ----------
@@ -974,6 +1033,7 @@ const Moteur = (D => {
     dieu: (S, mes) => mes.filter(c => c.dieu).length,
     tech: (S, mes, t) => mes.some(c => sait(c, t)) ? 1 : 0,
     victoire: S => S.concours.victoire.moi || 0,
+    defense: (S, mes) => Math.max(0, ...mes.map(defensePirates)),
     stat: (S, mes, k) => S.stats[k] || 0,
   };
   const effectif = (S, c, garde, poids) => Object.entries(armee(S, c)).reduce((t, [u, a]) => t + (garde(u) ? (a.ville + a.dehors) * poids(u) : 0), 0); // troupes formées, où qu'elles soient
@@ -982,8 +1042,9 @@ const Moteur = (D => {
     return { v: MESURES[k](S, S.cites.filter(c => c.joueur), x), but: n };
   }
   const rangQuete = (S, w) => S.quetes[w.id] || 0;
-  const quetesEnCours = S => D.voies.map(w => { const i = rangQuete(S, w), q = w.quetes[i] || null, m = q && mesurer(S, q); return { voie: w, i, q, ...(m || {}), fait: !!q && m.v >= m.but }; });
-  function queteFaite(S, id) { const w = D.voies.find(x => x.id === id), q = w?.quetes[rangQuete(S, w)]; if (!q) return false; const m = mesurer(S, q); return m.v >= m.but; }
+  const fermee = (S, w) => !!w.port && !S.large; // voie qui attend le premier port
+  const quetesEnCours = S => D.voies.map(w => { if (fermee(S, w)) return { voie: w, i: 0, q: null, fait: false, verrou: true }; const i = rangQuete(S, w), q = w.quetes[i] || null, m = q && mesurer(S, q); return { voie: w, i, q, ...(m || {}), fait: !!q && m.v >= m.but }; });
+  function queteFaite(S, id) { const w = D.voies.find(x => x.id === id), q = w?.quetes[rangQuete(S, w)]; if (!q || fermee(S, w)) return false; const m = mesurer(S, q); return m.v >= m.but; }
   function encaisserQuete(S, c, id) {
     if (!queteFaite(S, id)) return "Quête pas encore accomplie";
     const w = D.voies.find(x => x.id === id), g = w.quetes[rangQuete(S, w)].gain; deposer(c, { b: g, p: g, a: g });
@@ -1109,7 +1170,7 @@ const Moteur = (D => {
       for (const r of RES) if (c.res[r] < cap) c.res[r] = Math.min(cap, c.res[r] + production(S, c, r) * dt / 3600); if (c.dieu) donnerFaveur(S, c, prodFaveur(S, c) * dt / 3600); }
   }
   function prochain(S) {
-    let t = Math.min(S.concours.prochain, negociantActif(S) ? S.negociantFin : Infinity, prochainPirates(S));
+    let t = Math.min(S.concours.prochain, negociantActif(S) ? S.negociantFin : Infinity, prochainPirates(S), prochainLarge(S));
     for (const c of S.cites) {
       if (c.file[0]) t = Math.min(t, c.file[0].fin);
       for (const f of c.forme) if (f.proch !== null) t = Math.min(t, f.proch);
@@ -1142,7 +1203,7 @@ const Moteur = (D => {
     }
     const arrives = S.trajets.filter(m => m.arr <= S.t).sort((a, b) => a.arr - b.arr || a.id - b.id);
     for (const m of arrives) { if (!S.trajets.includes(m)) continue; S.trajets.splice(S.trajets.indexOf(m), 1); arriver(S, m); }
-    if (S.recit.etape === 0) commencerRecit(S);
+    if (S.recit.etape === 0) commencerRecit(S); traiterLarge(S);
   }
   function avancer(S, dt, arretAuSignal = false) {
     const fin = S.t + dt, signal = S.signal;
@@ -1160,7 +1221,7 @@ const Moteur = (D => {
     for (const b in B) c.niv[b] = B[b].max;
     Object.assign(c, { file: [], forme: [], etude: null, tech: [...R.rechercheTest] });
     for (const u in R.troupesTest) c.unites[u] = Math.max(c.unites[u] || 0, R.troupesTest[u]);
-    remplir(S, c); if (!S.pirates.cites.length) ouvrirRepaires(S); if (S.recit.etape === 0) commencerRecit(S);
+    remplir(S, c); if (!S.large) ouvrirLarge(S, false); if (S.marchand.cite === null) accosterMarchand(S); if (!S.pirates.cites.length) ouvrirRepaires(S); if (S.recit.etape === 0) commencerRecit(S);
   }
 
   function donnerVillages(S, c) { // réglages de test : les villages de l'île passent à la cité, sans combat
@@ -1175,6 +1236,7 @@ const Moteur = (D => {
     for (const m of [...S.trajets]) if (m.genre === "attaque" && m.vers === String(c.id)) { S.trajets.splice(S.trajets.indexOf(m), 1); rentrer(S, m, m.unites, null); }
     const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
     Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
+    if (!ports(S).length) { S.large = null; S.marchand = neufMarchand(S.graine); for (const b of S.pirates.bateaux) if (b.cible === c.id) b.cible = null; } // les pirates et le marchand attendent de nouveau le port
     const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite]; // le navire offert est parti avec la flotte : la quête reprend à sa première étape
     if (x && x.pnj && chezMoi(S) === c) { x.unites = clone(RECIT.garde); S.recit = { ...neufRecit(), etape: 1, cite: x.id }; }
   }
@@ -1232,6 +1294,7 @@ const Moteur = (D => {
     if (pris?.pnj) pris.unites.epeiste = Math.min(pris.unites.epeiste || 0, (S.recit.etape < 5 ? RECIT.garde : RECIT.releve).epeiste);
     if (!S.pirates) { S.pirates = neufsPirates(S.graine, S.t);  if (S.avantTest) ouvrirRepaires(S); }
     if (S.pirates.v !== 2) { S.pirates.v = 2; S.pirates.cites = []; S.pirates.repaires = Math.max(P.repaires.premier * 3600, S.t + 3600); if (S.avantTest) ouvrirRepaires(S); } // avant le trio : trois repaires semblables
+    if (!S.marchand) { S.marchand = neufMarchand(S.graine); S.large = null; if (ports(S).length) ouvrirLarge(S, false); else for (const b of S.pirates.bateaux) if (b.cible !== null && S.cites[b.cible]?.joueur) b.cible = null; }
     return S;
   }
 
@@ -1259,11 +1322,11 @@ const Moteur = (D => {
   function nouvelle(difficulte = "equilibre", graine = Date.now() | 0) {
     const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
     S.carte = 2; const { places, iles } = attribuer(DEPARTS[Math.floor(alea(S) * DEPARTS.length)]); S.maisons = iles;
-    S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit();
+    S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit(); S.large = null; S.marchand = neufMarchand(S.graine);
     return S;
   }
 
-  return { rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };

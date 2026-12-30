@@ -150,3 +150,18 @@ body{font-family:var(--texte)}
 .choix.absente{opacity:.5}.choix.absente div{pointer-events:none}
 .volume{display:flex;align-items:center;gap:12px;margin:8px 0}.volume span{width:74px;flex:none}.volume input{flex:1;min-width:0}
 .sons{flex-wrap:wrap}
+
+/* Premier port et marchand phénicien */
+#h-pirates{display:flex;gap:8px}.buste img{display:block;width:100%;height:100%;object-fit:cover}
+.carte-quete header .buste{flex:none;width:24px;height:24px}.carte-quete header .buste img{width:24px;height:24px;box-shadow:none}#panneau .carte-quete .dit{flex:none;font-style:italic;color:#6b4a1c;margin-bottom:3px}
+.case-m.nav>svg{height:46px!important}.duo-m~.recit{margin:7px 0}.duo-m~.recit .buste{width:92px;height:102px}.duo-m{display:block;height:112px;margin:0 0 6px;background:center 28%/cover;box-shadow:0 0 0 2px #c98f2d}.recit.marchand small{color:#8a3a12}.recit.pirate small{color:#8f1d1a}
+.page-m{display:grid;grid-template-columns:minmax(0,356px) minmax(0,1fr);gap:16px}#panneau .page-m h4{margin:2px 0 8px;font-size:13px}
+.mot-m{box-shadow:0 0 0 1px #6d5122,0 0 0 3px #c9a052;background:#ffedbd}.portrait-m{display:block;aspect-ratio:526/294;background:center/cover}#panneau .mot-m p{margin:0;padding:8px 10px 12px}
+.quai-m{display:flex;align-items:center;gap:9px;margin-top:15px;padding:10px;box-shadow:0 0 0 1px #6d5122,0 0 0 3px #c9a052;background:#ffedbd}.quai-m>div{flex:1}
+.offres-m{display:grid;gap:9px;align-content:start}#panneau .offres-m h4{margin-bottom:0}
+.offre-m{display:grid;grid-template-columns:66px 1fr;box-shadow:0 0 0 1px #2a1a08,0 0 0 2px #c9963a;background:var(--g-terre) center}.offre-m.troc-m{grid-template-columns:66px 1fr 66px}.offre-m.vendu{opacity:.55}
+.case-m{position:relative;height:66px;background:#4a3a26;overflow:hidden}.case-m>svg,.case-m>img:not(.ic){display:block;width:66px;height:66px;object-fit:cover}.case-m .sac{position:absolute;left:8px;top:0;width:50px;height:50px;background:center/contain no-repeat}
+#panneau .case-m input,.case-m .recu{position:absolute;left:7px;bottom:4px;width:52px;height:18px;min-height:0;padding:0;box-sizing:border-box;text-align:center;font:700 11.5px/18px var(--texte);background:#ffedbd;color:#1d140b;border:0;box-shadow:0 0 0 1px #6d5122}
+.ardoise-m{position:relative;display:grid;grid-template-columns:1fr 110px;gap:3px 8px;align-content:center;padding:4px 36px 4px 9px;box-shadow:inset 0 0 8px #000a;color:#ffe9b8}.troc-m .ardoise-m{grid-template-columns:1fr}
+.taux{display:flex;align-items:center;gap:7px;font-size:15px;color:#f3c65f;text-shadow:1px 1px 1px #000;white-space:nowrap}.prix-m{display:flex;align-items:center;gap:6px;margin-right:-27px;padding:1px 7px;background:#ffedbd;color:#1d140b;box-shadow:0 0 0 1px #6d5122}.prix-m b{flex:1;text-align:center}
+.ardoise-m small{grid-column:1/-1;font-size:10.5px;line-height:13px;text-shadow:1px 1px 1px #000}.ardoise-m .valider{bottom:18px!important}
