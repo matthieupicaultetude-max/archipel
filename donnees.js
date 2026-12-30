@@ -1,6 +1,6 @@
 // ============================================================
 // DONNÉES DU JEU : tout ce qui se règle sans toucher au moteur.
-// Durées en minutes de jeu. Ressources : b = bois, p = pierre, a = argent.
+// Durées en minutes, pour un monde de vitesse 1 ; les vitesses des réglages les divisent. Ressources : b = bois, p = pierre, a = argent.
 // Types de dégâts : c = contondant, t = tranchant, j = jet.
 // ============================================================
 if (typeof module !== "undefined") globalThis.CARTE = require("./carte.js"); // dans la page, carte.js est chargé avant
@@ -36,7 +36,11 @@ const DONNEES = {
     pointsParAcademie: 4,
     faveur: { max: 500, parNiveau: 1 }, // faveur divine : plafond par dieu, et gain par heure et par niveau de temple
     fureurMax: 5000,               // fureur : seconde réserve, propre à Arès
-    minutesParDistance: 4, minutesDepart: 8,
+    // ---------- Vitesses du monde, comme dans Grepolis ----------
+    // monde : chantiers, formation, recherches et préparation des trajets ; unites : trajets des troupes, des espions ; commerce : envois de ressources.
+    vitesseMonde: 5, vitesseUnites: 5, vitesseCommerce: 4,
+    minutesDepart: 15,             // préparation d'un trajet (900 s dans Grepolis)
+    minutesParDistance: 4,         // pour une unité de vitesse 1, à l'échelle de notre carte
     // Rivaux : ils s'étendent sur leur île puis sur les grandes îles. cites : au plus, par rival ; jours : entre deux fondations ;
     // placesLaissees : terrains qu'ils laissent libres sur chaque grande île ; portee : distance au-delà de laquelle ils ne t'attaquent pas.
     rivaux: { cites: 5, jours: 4, placesLaissees: 2, portee: 800 },
@@ -84,11 +88,11 @@ const DONNEES = {
       terre: { epeiste: 1, frondeur: 1, archer: 1, hoplite: 1, cavalier: 4, char: 8, catapulte: 14 }, mer: { transport: 1, bireme: 2, eperon: 5, rapide: 6, triere: 12 }, mythes: 10, // mythes : trois fois moins nombreux
     },
     // ---------- Navire de colons ----------
-    // Ce qu'il faut pour le construire, selon la ville qu'il doit fonder ou prendre : la 2e, la 3e, la 4e, la 5e... prix : de chaque ressource ; min : durée en minutes.
+    // Ce qu'il faut pour le construire, selon la ville qu'il doit fonder ou prendre : la 2e, la 3e, la 4e, la 5e... prix : de chaque ressource.
     // Au-delà de la liste, chaque ville ajoute « suite » à la précédente, dans la limite de « plafond ». Mêmes règles pour les rivaux.
     colonisation: {
-      villes: [{ port: 1, academie: 4, prix: 2000, min: 60 }, { port: 3, academie: 6, prix: 3500, min: 120 }, { port: 6, academie: 9, prix: 5500, min: 240 }, { port: 10, academie: 13, prix: 8000, min: 480 }],
-      suite: { port: 2, academie: 3, prix: 2500, min: 120 }, plafond: { port: 20, academie: 36, prix: 25000, min: 1440 },
+      villes: [{ port: 1, academie: 4, prix: 2000 }, { port: 3, academie: 6, prix: 3500 }, { port: 6, academie: 9, prix: 5500 }, { port: 10, academie: 13, prix: 8000 }],
+      suite: { port: 2, academie: 3, prix: 2500 }, plafond: { port: 20, academie: 36, prix: 25000 },
     },
     difficultes: {
       paisible:  { nom: "Paisible",  rythme: 0.4,  attaque: 0.02 },
@@ -99,25 +103,25 @@ const DONNEES = {
   ressources: { b: "Bois", p: "Pierre", a: "Argent" },
   types: { c: "Contondant", t: "Tranchant", j: "Jet" },
 
-  // cout et minutes : valeur au niveau 1, multipliée par niveau^exposant
-  exposantCout: 1.7, exposantTemps: 1.5,
+  // cout : valeur au niveau 1, multipliée par niveau^exposant. Durées : durees, plus bas.
+  exposantCout: 1.7,
   batiments: {
-    conseil:  { nom: "Sénat", max: 25, cout: [70, 70, 50], min: 4, pop: 1, requis: {}, texte: "Dirige les travaux. Chaque niveau accélère toutes les constructions." },
-    scierie:  { nom: "Scierie", max: 30, cout: [35, 45, 25], min: 2, pop: 1, requis: {}, texte: "Abat la forêt et fournit le bois." },
-    carriere: { nom: "Carrière", max: 30, cout: [45, 30, 30], min: 2, pop: 1, requis: {}, texte: "Taille la falaise et fournit la pierre." },
-    mine:     { nom: "Mine d'argent", max: 30, cout: [40, 45, 20], min: 2, pop: 1, requis: {}, texte: "Extrait l'argent qui paie soldats et espions." },
-    ferme:    { nom: "Ferme", max: 30, cout: [45, 35, 25], min: 3, pop: 0, requis: {}, texte: "Nourrit la population : bâtiments, soldats et navires en consomment." },
-    entrepot: { nom: "Entrepôt", max: 25, cout: [40, 45, 20], min: 3, pop: 0, requis: {}, texte: "Fixe la quantité maximale de chaque ressource." },
-    caserne:  { nom: "Caserne", max: 20, cout: [60, 45, 60], min: 5, pop: 1, requis: { conseil: 2, ferme: 2 }, texte: "Forme les troupes terrestres. Chaque niveau accélère la formation." },
-    muraille: { nom: "Remparts", max: 20, cout: [20, 110, 50], min: 5, pop: 1, requis: { conseil: 3, caserne: 1 }, texte: "Renforce toutes les troupes qui défendent la cité." },
-    academie: { nom: "Académie", max: 36, cout: [100, 200, 120], min: 2, pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Donne 4 points de recherche par niveau. Chaque recherche en occupe quelques-uns et coûte un point de savoir, gagné par les quêtes." },
-    marche:   { nom: "Marché", max: 15, cout: [70, 50, 50], min: 5, pop: 1, requis: { conseil: 3, entrepot: 3 }, texte: "Échange les ressources et ravitaille tes autres cités." },
-    cachette: { nom: "Grotte", max: 10, cout: [60, 90, 40], min: 6, pop: 1, requis: { conseil: 5, marche: 1 }, texte: "Protège une part des ressources du pillage et finance les espions." },
-    port:     { nom: "Port", max: 20, cout: [110, 60, 60], min: 7, pop: 2, requis: { conseil: 6, scierie: 5, academie: 2 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
-    temple:   { nom: "Temple", max: 25, cout: [80, 100, 80], min: 6, pop: 1, requis: { conseil: 5, academie: 3 }, texte: "Honore une divinité. Elle accorde sa faveur, qui paie les sorts et les unités mythiques." },
+    conseil:  { nom: "Sénat", max: 25, cout: [70, 70, 50], pop: 1, requis: {}, texte: "Dirige les travaux. Chaque niveau accélère toutes les constructions." },
+    scierie:  { nom: "Scierie", max: 30, cout: [35, 45, 25], pop: 1, requis: {}, texte: "Abat la forêt et fournit le bois." },
+    carriere: { nom: "Carrière", max: 30, cout: [45, 30, 30], pop: 1, requis: {}, texte: "Taille la falaise et fournit la pierre." },
+    mine:     { nom: "Mine d'argent", max: 30, cout: [40, 45, 20], pop: 1, requis: {}, texte: "Extrait l'argent qui paie soldats et espions." },
+    ferme:    { nom: "Ferme", max: 30, cout: [45, 35, 25], pop: 0, requis: {}, texte: "Nourrit la population : bâtiments, soldats et navires en consomment." },
+    entrepot: { nom: "Entrepôt", max: 25, cout: [40, 45, 20], pop: 0, requis: {}, texte: "Fixe la quantité maximale de chaque ressource." },
+    caserne:  { nom: "Caserne", max: 20, cout: [60, 45, 60], pop: 1, requis: { conseil: 2, ferme: 2 }, texte: "Forme les troupes terrestres. Chaque niveau accélère la formation." },
+    muraille: { nom: "Remparts", max: 20, cout: [20, 110, 50], pop: 1, requis: { conseil: 3, caserne: 1 }, texte: "Renforce toutes les troupes qui défendent la cité." },
+    academie: { nom: "Académie", max: 36, cout: [100, 200, 120], pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Donne 4 points de recherche par niveau. Chaque recherche en occupe quelques-uns et coûte un point de savoir, gagné par les quêtes." },
+    marche:   { nom: "Marché", max: 15, cout: [70, 50, 50], pop: 1, requis: { conseil: 3, entrepot: 3 }, texte: "Échange les ressources et ravitaille tes autres cités." },
+    cachette: { nom: "Grotte", max: 10, cout: [60, 90, 40], pop: 1, requis: { conseil: 5, marche: 1 }, texte: "Protège une part des ressources du pillage et finance les espions." },
+    port:     { nom: "Port", max: 20, cout: [110, 60, 60], pop: 2, requis: { conseil: 6, scierie: 5, academie: 2 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
+    temple:   { nom: "Temple", max: 25, cout: [80, 100, 80], pop: 1, requis: { conseil: 5, academie: 3 }, texte: "Honore une divinité. Elle accorde sa faveur, qui paie les sorts et les unités mythiques." },
   },
 
-  // Niveaux relevés sur l'aide officielle de Grepolis : bois, pierre, argent, durée en secondes avant la réduction du Sénat.
+  // Niveaux relevés sur l'aide officielle de Grepolis : bois, pierre, argent, durée en secondes (mêmes conditions que durees).
   // Un bâtiment avec « paliers » suit sa liste au lieu des exposants, et sa population est la même à chaque niveau.
   paliers: { academie: [
     [100, 200, 120, 107], [231, 429, 276, 509], [378, 670, 448, 1266], [535, 919, 633, 2419], [701, 1175, 828, 3997], [874, 1435, 1030, 6024],
@@ -128,47 +132,70 @@ const DONNEES = {
     [6376, 8740, 7393, 86900], [6626, 9051, 7680, 90418], [6877, 9363, 7969, 93964], [7130, 9675, 8260, 97536], [7385, 9989, 8552, 101135], [7641, 10303, 8846, 104760],
   ] },
 
+  // Durée de chaque niveau en secondes, relevée sur l'aide officielle de Grepolis : monde de vitesse 1, Sénat au niveau senatReference, sans la recherche Grue.
+  // L'Académie a la sienne dans paliers. Niveau 1 du Sénat, de la Ferme et de l'Entrepôt : absent de l'aide, jamais construit ici.
+  durees: {
+    conseil: [2, 3, 5, 8, 128, 316, 570, 1119, 4675, 10322, 16144, 20413, 24401, 26620, 28637, 31089, 33453, 35705, 37817, 39767, 41527, 43073, 44379, 45421, 46114],
+    scierie: [2, 3, 5, 8, 33, 87, 171, 373, 1764, 4572, 7258, 9435, 11612, 13064, 14515, 16408, 18416, 20525, 22745, 25073, 27508, 30051, 32699, 35453, 38312, 41276, 44345, 47517, 50793, 54172],
+    carriere: [2, 3, 5, 8, 38, 102, 201, 437, 2066, 5355, 8500, 11050, 13600, 15300, 17001, 18874, 20822, 22842, 24932, 27093, 29321, 31617, 33977, 36402, 38891, 41442, 44055, 46729, 49462, 52255],
+    mine: [2, 3, 5, 8, 58, 149, 280, 578, 2552, 6065, 9627, 12514, 15402, 17328, 19253, 21088, 22969, 24897, 26870, 28885, 30942, 33040, 35177, 37352, 38700, 41815, 44100, 46420, 48775, 51164],
+    ferme: [2, 125, 250, 315, 320, 360, 1752, 3203, 6606, 12010, 16607, 20166, 23724, 26690, 29655, 33095, 36687, 40432, 44324, 48362, 52544, 56869, 61332, 65935, 70673, 75546, 80551, 85689, 90956, 96353],
+    entrepot: [2, 3, 5, 8, 114, 290, 541, 1101, 4789, 11175, 17738, 23059, 28380, 31928, 35475, 38407, 41380, 44394, 47447, 50536, 53662, 56823, 60016, 63241, 66497],
+    caserne: [634, 1508, 2504, 3588, 4742, 5956, 7222, 8534, 9888, 11280, 12706, 14167, 15657, 17178, 18725, 20298, 21896, 23517, 25162, 26828],
+    muraille: [80, 395, 1003, 1945, 3249, 4942, 7045, 9577, 12557, 16000, 20123, 22532, 25003, 27533, 30116, 32752, 35437, 38170, 40950, 43774],
+    marche: [25, 158, 477, 1062, 2006, 3418, 5432, 8217, 11988, 17026, 22034, 25326, 28786, 32411, 36192],
+    cachette: [37, 205, 556, 1127, 1949, 3050, 4453, 6182, 8256, 10694],
+    port: [95, 408, 956, 1749, 2794, 4097, 5664, 7497, 9601, 11979, 14780, 15671, 17762, 19271, 20790, 22320, 23859, 25407, 26964, 28529],
+    temple: [200, 305, 310, 315, 320, 360, 1746, 3990, 8337, 17101, 29293, 41960, 53836, 66503, 79170, 85242, 91370, 97550, 103780, 110057, 116380, 122747, 129156, 135606, 142095],
+  },
+  senatReference: 15,
+  // Part de la durée selon le niveau : du Sénat pour les chantiers, de la Caserne ou du Port pour les unités (mêmes sources).
+  partSenat: [1.0, 0.986, 0.97, 0.953, 0.935, 0.915, 0.895, 0.874, 0.853, 0.83, 0.808, 0.784, 0.761, 0.737, 0.712, 0.687, 0.661, 0.636, 0.609, 0.583, 0.556, 0.529, 0.501, 0.474, 0.445],
+  partFormation: [1.0, 0.9898, 0.9778, 0.9657, 0.9537, 0.9407, 0.9278, 0.9148, 0.9009, 0.887, 0.8741, 0.8602, 0.8454, 0.8315, 0.8185, 0.8028, 0.788, 0.7741, 0.7593, 0.7444],
+
   // bord = places prises dans un transport (sinon pop) ; elan = navires accélérés ; vol = traverse la mer sans navire et sans livrer la bataille navale ; dieu = divinité à vénérer ("tous" : n'importe laquelle) ; faveur = prix en faveur divine
   // att = attaque, type = type de dégâts, def = défense par type
   // Chiffres de la page « Unités » du wiki français de Grepolis, recoupés avec l'aide officielle (article 3371).
-  // Choisis pour ce jeu : min (durée), requis, siege, et les habitants et le prix du navire de colons (voir reglages.colonisation).
+  // min : durée au niveau 1 de la Caserne ou du Port, déduite de l'aide officielle (articles 3287 et 3296 ; Érinye : 3452).
+  // Autres unités mythiques : durée absente de l'aide, estimée dans la même proportion que l'Érinye.
+  // Choisis pour ce jeu : requis, siege, et les habitants et le prix du navire de colons (voir reglages.colonisation).
   unites: {
     milice:     { nom: "Milicien", lieu: null, att: 0, type: "c", def: { c: 6, t: 8, j: 4 }, vit: 0, butin: 0, pop: 0, cout: [0, 0, 0], min: 0, texte: "Paysans armés, levés à la ferme pour quelques heures." },
-    epeiste:    { nom: "Épéiste", lieu: "caserne", att: 5, type: "c", def: { c: 14, t: 8, j: 30 }, vit: 8, butin: 16, pop: 1, cout: [95, 0, 85], min: 6, requis: { caserne: 1 }, texte: "Grand bouclier. Le meilleur contre les projectiles." },
-    frondeur:   { nom: "Frondeur", lieu: "caserne", att: 23, type: "j", def: { c: 7, t: 8, j: 2 }, vit: 14, butin: 8, pop: 1, cout: [55, 100, 40], min: 6, requis: { caserne: 1 }, tech: "fronde", texte: "Attaquant bon marché, très fragile en défense." },
-    archer:     { nom: "Archer", lieu: "caserne", att: 8, type: "j", def: { c: 7, t: 25, j: 13 }, vit: 12, butin: 24, pop: 1, cout: [120, 0, 75], min: 7, requis: { caserne: 2 }, tech: "archerie", texte: "Défenseur. Brise les charges à l'arme tranchante." },
-    hoplite:    { nom: "Hoplite", lieu: "caserne", att: 16, type: "t", def: { c: 18, t: 12, j: 7 }, vit: 6, butin: 8, pop: 1, cout: [0, 75, 150], min: 8, requis: { caserne: 4 }, tech: "hoplite", texte: "Polyvalent. Attaque bien et arrête la cavalerie." },
-    cavalier:   { nom: "Cavalier", lieu: "caserne", att: 60, type: "c", def: { c: 18, t: 1, j: 24 }, vit: 22, butin: 72, pop: 3, cout: [240, 120, 360], min: 18, requis: { caserne: 8 }, tech: "equitation", texte: "Rapide, frappe fort et rapporte beaucoup de butin." },
-    char:       { nom: "Char de guerre", lieu: "caserne", att: 56, type: "t", def: { c: 76, t: 16, j: 56 }, vit: 18, butin: 64, pop: 4, cout: [200, 440, 320], min: 24, requis: { caserne: 12 }, tech: "char", texte: "Solide en attaque comme en défense, mais coûteux." },
-    catapulte:  { nom: "Catapulte", lieu: "caserne", att: 100, type: "j", def: { c: 30, t: 30, j: 30 }, vit: 2, butin: 400, pop: 15, cout: [700, 700, 700], min: 90, requis: { caserne: 15 }, tech: "catapulte", siege: 0.25, texte: "Abat le rempart. Quatre catapultes retirent un niveau." },
-    transport:  { nom: "Navire de transport", lieu: "port", mer: 1, att: 0, defMer: 0, vit: 8, places: 26, pop: 7, cout: [500, 500, 400], min: 40, requis: { port: 1 }, texte: "Embarque jusqu'à 26 habitants de troupes." },
-    bireme:     { nom: "Birème", lieu: "port", mer: 1, att: 24, defMer: 160, vit: 15, pop: 8, cout: [800, 700, 180], min: 55, requis: { port: 1 }, tech: "bireme", texte: "Garde le port et coule les flottes ennemies." },
-    eperon:     { nom: "Bateau-feu", pluriel: "Bateaux-feux", lieu: "port", mer: 1, att: 200, defMer: 60, vit: 13, pop: 10, cout: [1300, 300, 800], min: 65, requis: { port: 5 }, tech: "bateaufeu", texte: "Ouvre la route aux transports en éperonnant les défenseurs." },
+    epeiste:    { nom: "Épéiste", lieu: "caserne", att: 5, type: "c", def: { c: 14, t: 8, j: 30 }, vit: 8, butin: 16, pop: 1, cout: [95, 0, 85], min: 18, requis: { caserne: 1 }, texte: "Grand bouclier. Le meilleur contre les projectiles." },
+    frondeur:   { nom: "Frondeur", lieu: "caserne", att: 23, type: "j", def: { c: 7, t: 8, j: 2 }, vit: 14, butin: 8, pop: 1, cout: [55, 100, 40], min: 20, requis: { caserne: 1 }, tech: "fronde", texte: "Attaquant bon marché, très fragile en défense." },
+    archer:     { nom: "Archer", lieu: "caserne", att: 8, type: "j", def: { c: 7, t: 25, j: 13 }, vit: 12, butin: 24, pop: 1, cout: [120, 0, 75], min: 19, requis: { caserne: 2 }, tech: "archerie", texte: "Défenseur. Brise les charges à l'arme tranchante." },
+    hoplite:    { nom: "Hoplite", lieu: "caserne", att: 16, type: "t", def: { c: 18, t: 12, j: 7 }, vit: 6, butin: 8, pop: 1, cout: [0, 75, 150], min: 23, requis: { caserne: 4 }, tech: "hoplite", texte: "Polyvalent. Attaque bien et arrête la cavalerie." },
+    cavalier:   { nom: "Cavalier", lieu: "caserne", att: 60, type: "c", def: { c: 18, t: 1, j: 24 }, vit: 22, butin: 72, pop: 3, cout: [240, 120, 360], min: 72, requis: { caserne: 8 }, tech: "equitation", texte: "Rapide, frappe fort et rapporte beaucoup de butin." },
+    char:       { nom: "Char de guerre", lieu: "caserne", att: 56, type: "t", def: { c: 76, t: 16, j: 56 }, vit: 18, butin: 64, pop: 4, cout: [200, 440, 320], min: 96, requis: { caserne: 12 }, tech: "char", texte: "Solide en attaque comme en défense, mais coûteux." },
+    catapulte:  { nom: "Catapulte", lieu: "caserne", att: 100, type: "j", def: { c: 30, t: 30, j: 30 }, vit: 2, butin: 400, pop: 15, cout: [700, 700, 700], min: 360, requis: { caserne: 15 }, tech: "catapulte", siege: 0.25, texte: "Abat le rempart. Quatre catapultes retirent un niveau." },
+    transport:  { nom: "Navire de transport", lieu: "port", mer: 1, att: 0, defMer: 0, vit: 8, places: 26, pop: 7, cout: [500, 500, 400], min: 160, requis: { port: 1 }, texte: "Embarque jusqu'à 26 habitants de troupes." },
+    bireme:     { nom: "Birème", lieu: "port", mer: 1, att: 24, defMer: 160, vit: 15, pop: 8, cout: [800, 700, 180], min: 165, requis: { port: 1 }, tech: "bireme", texte: "Garde le port et coule les flottes ennemies." },
+    eperon:     { nom: "Bateau-feu", pluriel: "Bateaux-feux", lieu: "port", mer: 1, att: 200, defMer: 60, vit: 13, pop: 10, cout: [1300, 300, 800], min: 240, requis: { port: 5 }, tech: "bateaufeu", texte: "Ouvre la route aux transports en éperonnant les défenseurs." },
     // sacrifice : chaque navire détruit un navire de guerre ennemi et coule avec lui, après la bataille navale ; ne peut pas attaquer
-    brulot:     { nom: "Navire incendiaire", pluriel: "Navires incendiaires", lieu: "port", mer: 1, sacrifice: 1, att: 0, defMer: 0, vit: 5, pop: 8, cout: [500, 750, 150], min: 45, requis: { port: 8 }, tech: "brulot", texte: "Défense seulement. Après la bataille, chacun coule un navire de guerre ennemi et sombre avec lui." },
-    rapide:     { nom: "Transport rapide", pluriel: "Transports rapides", lieu: "port", mer: 1, att: 0, defMer: 0, vit: 15, places: 10, pop: 5, cout: [800, 0, 400], min: 35, requis: { port: 5 }, tech: "rapide", texte: "Embarque jusqu'à 10 habitants de troupes, presque deux fois plus vite que le transport." },
-    triere:     { nom: "Trière", lieu: "port", mer: 1, att: 250, defMer: 250, vit: 15, pop: 16, cout: [2000, 1300, 1300], min: 95, requis: { port: 10 }, tech: "triere", texte: "Attaque et défend aussi bien, mais occupe beaucoup d'habitants." },
-    colon:      { nom: "Navire de colons", lieu: "port", mer: 1, att: 0, defMer: 0, vit: 3, pop: 40, cout: [2000, 2000, 2000], min: 60, requis: { port: 1 }, tech: "colonisation", texte: "Fonde une ville sur un terrain libre. Prix, port et académie exigés montent à chaque ville. S'il survit à une attaque victorieuse, la cité devient tienne." },
+    brulot:     { nom: "Navire incendiaire", pluriel: "Navires incendiaires", lieu: "port", mer: 1, sacrifice: 1, att: 0, defMer: 0, vit: 5, pop: 8, cout: [500, 750, 150], min: 66.67, requis: { port: 8 }, tech: "brulot", texte: "Défense seulement. Après la bataille, chacun coule un navire de guerre ennemi et sombre avec lui." },
+    rapide:     { nom: "Transport rapide", pluriel: "Transports rapides", lieu: "port", mer: 1, att: 0, defMer: 0, vit: 15, places: 10, pop: 5, cout: [800, 0, 400], min: 120, requis: { port: 5 }, tech: "rapide", texte: "Embarque jusqu'à 10 habitants de troupes, presque deux fois plus vite que le transport." },
+    triere:     { nom: "Trière", lieu: "port", mer: 1, att: 250, defMer: 250, vit: 15, pop: 16, cout: [2000, 1300, 1300], min: 240, requis: { port: 10 }, tech: "triere", texte: "Attaque et défend aussi bien, mais occupe beaucoup d'habitants." },
+    colon:      { nom: "Navire de colons", lieu: "port", mer: 1, att: 0, defMer: 0, vit: 3, pop: 40, cout: [2000, 2000, 2000], min: 1080, requis: { port: 1 }, tech: "colonisation", texte: "Fonde une ville sur un terrain libre. Prix, port et académie exigés montent à chaque ville. S'il survit à une attaque victorieuse, la cité devient tienne." },
     // ---------- Unités mythiques ----------
-    envoye:     { nom: "Envoyé divin", pluriel: "Envoyés divins", lieu: "caserne", dieu: "tous", faveur: 12, att: 45, type: "c", def: { c: 40, t: 40, j: 40 }, vit: 16, butin: 5, pop: 3, cout: [0, 0, 0], min: 12, requis: { temple: 1, caserne: 1 }, texte: "Ne coûte que de la faveur. Toutes les divinités l'accordent." },
-    minotaure:  { nom: "Minotaure", lieu: "caserne", dieu: "zeus", faveur: 180, att: 650, type: "c", def: { c: 750, t: 330, j: 640 }, vit: 10, butin: 480, pop: 30, cout: [2500, 1050, 5450], min: 160, requis: { temple: 5, caserne: 5 }, texte: "Force brute. Aussi redoutable à l'assaut que sur les remparts." },
-    manticore:  { nom: "Manticore", lieu: "caserne", dieu: "zeus", faveur: 270, vol: 1, att: 1010, type: "t", def: { c: 170, t: 225, j: 505 }, vit: 22, butin: 360, pop: 45, cout: [5500, 3750, 4250], min: 260, requis: { temple: 12, caserne: 10 }, texte: "Fond sur les îles voisines sans aucun navire." },
-    cyclope:    { nom: "Cyclope", lieu: "caserne", dieu: "poseidon", faveur: 240, att: 1035, type: "j", def: { c: 1050, t: 10, j: 1450 }, vit: 8, butin: 320, pop: 40, cout: [3000, 5000, 4000], min: 230, requis: { temple: 5, caserne: 8 }, texte: "Lance des rochers. Seules les armes tranchantes en viennent à bout." },
-    hydre:      { nom: "Hydre", lieu: "port", mer: 1, dieu: "poseidon", faveur: 300, att: 1310, defMer: 1400, vit: 6, pop: 50, cout: [6750, 3500, 4750], min: 280, requis: { temple: 12, port: 8 }, texte: "Monstre marin : attaque et garde le port mieux qu'une escadre." },
-    harpie:     { nom: "Harpie", lieu: "caserne", dieu: "hera", faveur: 85, vol: 1, att: 295, type: "c", def: { c: 105, t: 70, j: 1 }, vit: 28, butin: 340, pop: 14, cout: [2000, 500, 1700], min: 85, requis: { temple: 5, caserne: 5 }, texte: "Vole vite et loin, et rapporte un énorme butin." },
-    meduse:     { nom: "Méduse", lieu: "caserne", dieu: "hera", faveur: 110, att: 425, type: "t", def: { c: 480, t: 345, j: 290 }, vit: 6, butin: 400, pop: 18, cout: [1100, 2700, 1600], min: 110, requis: { temple: 12, caserne: 8 }, texte: "Son regard change en pierre assaillants et défenseurs." },
-    centaure:   { nom: "Centaure", lieu: "caserne", dieu: "athena", faveur: 70, att: 134, type: "j", def: { c: 195, t: 585, j: 80 }, vit: 18, butin: 200, pop: 12, cout: [2300, 400, 900], min: 75, requis: { temple: 5, caserne: 5 }, texte: "Archer rapide, excellent contre les armes tranchantes." },
-    pegase:     { nom: "Pégase", lieu: "caserne", dieu: "athena", faveur: 120, vol: 1, att: 100, type: "t", def: { c: 750, t: 275, j: 275 }, vit: 35, butin: 160, pop: 20, cout: [4000, 1300, 700], min: 120, requis: { temple: 12, caserne: 8 }, texte: "Rapide : renforce une cité lointaine sans navire." },
-    cerbere:    { nom: "Cerbère", lieu: "caserne", dieu: "hades", faveur: 180, att: 210, type: "c", def: { c: 825, t: 300, j: 1575 }, vit: 4, butin: 240, pop: 30, cout: [1950, 2350, 4700], min: 170, requis: { temple: 5, caserne: 5 }, texte: "Gardien des Enfers. Aucun projectile ne le fait reculer." },
-    erinye:     { nom: "Érinye", lieu: "caserne", dieu: "hades", faveur: 330, att: 1700, type: "j", def: { c: 460, t: 460, j: 595 }, vit: 10, butin: 440, pop: 55, cout: [3300, 6600, 6600], min: 320, requis: { temple: 12, caserne: 10 }, texte: "La vengeance même : une attaque dévastatrice." },
-    sanglier:   { nom: "Sanglier de Calydon", lieu: "caserne", dieu: "artemis", faveur: 120, att: 180, type: "t", def: { c: 700, t: 700, j: 100 }, vit: 16, butin: 240, pop: 20, cout: [2900, 1500, 1600], min: 120, requis: { temple: 5, caserne: 5 }, texte: "Mur de défenses et de muscles, mais craint les projectiles." },
-    griffon:    { nom: "Griffon", lieu: "caserne", dieu: "artemis", faveur: 230, vol: 1, att: 900, type: "c", def: { c: 320, t: 330, j: 100 }, vit: 18, butin: 350, pop: 35, cout: [4100, 2100, 5200], min: 230, requis: { temple: 12, caserne: 10 }, texte: "Frappe depuis le ciel, d'une île à l'autre." },
+    envoye:     { nom: "Envoyé divin", pluriel: "Envoyés divins", lieu: "caserne", dieu: "tous", faveur: 12, att: 45, type: "c", def: { c: 40, t: 40, j: 40 }, vit: 16, butin: 5, pop: 3, cout: [0, 0, 0], min: 7, requis: { temple: 1, caserne: 1 }, texte: "Ne coûte que de la faveur. Toutes les divinités l'accordent." },
+    minotaure:  { nom: "Minotaure", lieu: "caserne", dieu: "zeus", faveur: 180, att: 650, type: "c", def: { c: 750, t: 330, j: 640 }, vit: 10, butin: 480, pop: 30, cout: [2500, 1050, 5450], min: 90, requis: { temple: 5, caserne: 5 }, texte: "Force brute. Aussi redoutable à l'assaut que sur les remparts." },
+    manticore:  { nom: "Manticore", lieu: "caserne", dieu: "zeus", faveur: 270, vol: 1, att: 1010, type: "t", def: { c: 170, t: 225, j: 505 }, vit: 22, butin: 360, pop: 45, cout: [5500, 3750, 4250], min: 146, requis: { temple: 12, caserne: 10 }, texte: "Fond sur les îles voisines sans aucun navire." },
+    cyclope:    { nom: "Cyclope", lieu: "caserne", dieu: "poseidon", faveur: 240, att: 1035, type: "j", def: { c: 1050, t: 10, j: 1450 }, vit: 8, butin: 320, pop: 40, cout: [3000, 5000, 4000], min: 129, requis: { temple: 5, caserne: 8 }, texte: "Lance des rochers. Seules les armes tranchantes en viennent à bout." },
+    hydre:      { nom: "Hydre", lieu: "port", mer: 1, dieu: "poseidon", faveur: 300, att: 1310, defMer: 1400, vit: 6, pop: 50, cout: [6750, 3500, 4750], min: 158, requis: { temple: 12, port: 8 }, texte: "Monstre marin : attaque et garde le port mieux qu'une escadre." },
+    harpie:     { nom: "Harpie", lieu: "caserne", dieu: "hera", faveur: 85, vol: 1, att: 295, type: "c", def: { c: 105, t: 70, j: 1 }, vit: 28, butin: 340, pop: 14, cout: [2000, 500, 1700], min: 48, requis: { temple: 5, caserne: 5 }, texte: "Vole vite et loin, et rapporte un énorme butin." },
+    meduse:     { nom: "Méduse", lieu: "caserne", dieu: "hera", faveur: 110, att: 425, type: "t", def: { c: 480, t: 345, j: 290 }, vit: 6, butin: 400, pop: 18, cout: [1100, 2700, 1600], min: 62, requis: { temple: 12, caserne: 8 }, texte: "Son regard change en pierre assaillants et défenseurs." },
+    centaure:   { nom: "Centaure", lieu: "caserne", dieu: "athena", faveur: 70, att: 134, type: "j", def: { c: 195, t: 585, j: 80 }, vit: 18, butin: 200, pop: 12, cout: [2300, 400, 900], min: 42, requis: { temple: 5, caserne: 5 }, texte: "Archer rapide, excellent contre les armes tranchantes." },
+    pegase:     { nom: "Pégase", lieu: "caserne", dieu: "athena", faveur: 120, vol: 1, att: 100, type: "t", def: { c: 750, t: 275, j: 275 }, vit: 35, butin: 160, pop: 20, cout: [4000, 1300, 700], min: 68, requis: { temple: 12, caserne: 8 }, texte: "Rapide : renforce une cité lointaine sans navire." },
+    cerbere:    { nom: "Cerbère", lieu: "caserne", dieu: "hades", faveur: 180, att: 210, type: "c", def: { c: 825, t: 300, j: 1575 }, vit: 4, butin: 240, pop: 30, cout: [1950, 2350, 4700], min: 96, requis: { temple: 5, caserne: 5 }, texte: "Gardien des Enfers. Aucun projectile ne le fait reculer." },
+    erinye:     { nom: "Érinye", lieu: "caserne", dieu: "hades", faveur: 330, att: 1700, type: "j", def: { c: 460, t: 460, j: 595 }, vit: 10, butin: 440, pop: 55, cout: [3300, 6600, 6600], min: 180, requis: { temple: 12, caserne: 10 }, texte: "La vengeance même : une attaque dévastatrice." },
+    sanglier:   { nom: "Sanglier de Calydon", lieu: "caserne", dieu: "artemis", faveur: 120, att: 180, type: "t", def: { c: 700, t: 700, j: 100 }, vit: 16, butin: 240, pop: 20, cout: [2900, 1500, 1600], min: 68, requis: { temple: 5, caserne: 5 }, texte: "Mur de défenses et de muscles, mais craint les projectiles." },
+    griffon:    { nom: "Griffon", lieu: "caserne", dieu: "artemis", faveur: 230, vol: 1, att: 900, type: "c", def: { c: 320, t: 330, j: 100 }, vit: 18, butin: 350, pop: 35, cout: [4100, 2100, 5200], min: 129, requis: { temple: 12, caserne: 10 }, texte: "Frappe depuis le ciel, d'une île à l'autre." },
     // Ladon : 180 habitants selon l'aide officielle ; la page « Unités » du wiki en est restée à 85.
     // meute : +taux d'attaque par tranche de « pas » habitants que la défense a de plus que les ladons ; autres = bonus par ladon pour le reste de l'armée.
-    ladon:      { nom: "Ladon", lieu: "caserne", dieu: "ares", faveur: 490, vol: 1, att: 2530, type: "j", def: { c: 2390, t: 1950, j: 2100 }, vit: 100, butin: 2200, pop: 180, cout: [21000, 21500, 20500], min: 420, requis: { temple: 12, caserne: 10 }, meute: { pas: 3000, taux: 0.06, max: 1.5, autres: 0.01, maxAutres: 0.1 }, texte: "Plus l'ennemi est nombreux, plus il frappe fort : +6 % par 3 000 habitants d'écart. +1 % d'attaque par ladon pour le reste de l'armée." },
-    sparte:     { nom: "Sparte", lieu: "caserne", dieu: "ares", faveur: 60, att: 205, type: "c", def: { c: 100, t: 100, j: 150 }, vit: 16, butin: 275, pop: 10, bord: 1, cout: [1000, 975, 1025], min: 50, requis: { temple: 5, caserne: 5 }, texte: "Guerrier né des dents du dragon. N'occupe qu'une place à bord des transports." },
-    satyre:     { nom: "Satyre", lieu: "caserne", dieu: "aphrodite", faveur: 95, att: 385, type: "t", def: { c: 55, t: 105, j: 170 }, vit: 136, butin: 335, pop: 16, cout: [1450, 750, 2600], min: 90, requis: { temple: 5, caserne: 5 }, texte: "Rapide comme le vent. Attaque et pille avant même d'être annoncé." },
-    sirene:     { nom: "Sirène", lieu: "port", mer: 1, dieu: "aphrodite", faveur: 110, att: 180, defMer: 170, vit: 22, pop: 16, elan: { par: 0.02, max: 1 }, cout: [1700, 1300, 2200], min: 90, requis: { temple: 12, port: 8 }, texte: "Chaque sirène accélère de 2 % tous les navires qui l'accompagnent, jusqu'à 100 %." },
+    ladon:      { nom: "Ladon", lieu: "caserne", dieu: "ares", faveur: 490, vol: 1, att: 2530, type: "j", def: { c: 2390, t: 1950, j: 2100 }, vit: 100, butin: 2200, pop: 180, cout: [21000, 21500, 20500], min: 236, requis: { temple: 12, caserne: 10 }, meute: { pas: 3000, taux: 0.06, max: 1.5, autres: 0.01, maxAutres: 0.1 }, texte: "Plus l'ennemi est nombreux, plus il frappe fort : +6 % par 3 000 habitants d'écart. +1 % d'attaque par ladon pour le reste de l'armée." },
+    sparte:     { nom: "Sparte", lieu: "caserne", dieu: "ares", faveur: 60, att: 205, type: "c", def: { c: 100, t: 100, j: 150 }, vit: 16, butin: 275, pop: 10, bord: 1, cout: [1000, 975, 1025], min: 28, requis: { temple: 5, caserne: 5 }, texte: "Guerrier né des dents du dragon. N'occupe qu'une place à bord des transports." },
+    satyre:     { nom: "Satyre", lieu: "caserne", dieu: "aphrodite", faveur: 95, att: 385, type: "t", def: { c: 55, t: 105, j: 170 }, vit: 136, butin: 335, pop: 16, cout: [1450, 750, 2600], min: 51, requis: { temple: 5, caserne: 5 }, texte: "Rapide comme le vent. Attaque et pille avant même d'être annoncé." },
+    sirene:     { nom: "Sirène", lieu: "port", mer: 1, dieu: "aphrodite", faveur: 110, att: 180, defMer: 170, vit: 22, pop: 16, elan: { par: 0.02, max: 1 }, cout: [1700, 1300, 2200], min: 51, requis: { temple: 12, port: 8 }, texte: "Chaque sirène accélère de 2 % tous les navires qui l'accompagnent, jusqu'à 100 %." },
   },
 
   // Recherches de Grepolis. aca = niveau d'académie, pts = points de recherche, min = durée en minutes.

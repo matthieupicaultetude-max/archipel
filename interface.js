@@ -16,7 +16,7 @@ const val = (id, d = "") => ech(form[id] ?? d);
 const num = id => Math.max(0, parseInt(form[id], 10) || 0);
 const champ = (id, nom, d = "") => `<input id="${id}" inputmode="numeric" autocomplete="off" aria-label="${ech(nom)}" placeholder="0" value="${val(id, d)}">`;
 const btn = (act, txt, refus, cl = "") => `<button class="btn ${cl}" data-act="${act}" ${refus ? "disabled" : ""}>${txt}</button>`;
-const cout = (c, k, temps) => `<div class="cout">${k.map((v, i) => v ? `<span class="${c.res[M.RES[i]] < v ? "non" : ""}">${ic(M.RES[i])}${nb(v)}</span>` : "").join("")}${temps ? `<span>${ic("temps")}${duree(temps)}</span>` : ""}</div>`;
+const cout = (c, k, temps) => `<div class="cout">${k.map((v, i) => v ? `<span class="${c.res[M.RES[i]] < v ? "non" : ""}">${ic(M.RES[i])}${nb(v)}</span>` : "").join("")}${temps ? `<span>${ic("temps")}${dureeFine(temps)}</span>` : ""}</div>`;
 const plur = (u, n) => n > 1 ? U[u].pluriel || U[u].nom.replace(/^\S+/, "$&s") : U[u].nom;
 const compte = us => Object.entries(us || {}).filter(([, n]) => n > 0);
 function avis(t) { $("#avis").textContent = t; avisFin = Date.now() + 3200; }
@@ -50,6 +50,7 @@ const mesTrajets = f => S.trajets.filter(m => S.cites[m.de].joueur && f(m));
 const assauts = () => S.trajets.filter(m => !S.cites[m.de].joueur && m.genre === "attaque" && M.but(S, m).joueur);
 const raidsPirates = () => S.pirates.bateaux.filter(b => b.enRoute && b.cible !== null && S.cites[b.cible].joueur);
 const nonLus = l => (l || []).filter(r => !r.lu).length;
+const dureeFine = s => s >= 60 && s < 3600 && Math.round(s) % 60 ? `${Math.floor(Math.round(s) / 60)} min ${String(Math.round(s) % 60).padStart(2, "0")}` : duree(s); // avec les secondes sous une heure
 const minuterie = (deb, fin) => `<time data-deb="${deb}" data-fin="${fin}"></time>`;
 const avancee = e => e.fait ? 100 : Math.max(0, Math.min(99, Math.floor(e.v / e.but * 100)));
 
@@ -328,9 +329,9 @@ function vueCarte() {
 const mobiles = () => { if (vue === "carte") Scene.deplacer(S); };
 
 const EFFETS = {
-  conseil: n => [["Durée des travaux", Math.round(100 * .95 ** (n - 1)) + " %"]], entrepot: n => [["Capacité par ressource", nb(M.capacite(n))]],
+  conseil: n => [["Durée des travaux", Math.round(100 * M.partNiveau(D.partSenat, n)) + " %"]], entrepot: n => [["Capacité par ressource", nb(M.capacite(n))]],
   scierie: n => [["Bois par heure", nb(M.prodNiveau(n))]], carriere: n => [["Pierre par heure", nb(M.prodNiveau(n))]], mine: n => [["Argent par heure", nb(M.prodNiveau(n))]],
-  ferme: n => [["Population maximale", nb(M.popFerme(n))]], caserne: n => [["Durée de formation", Math.round(100 * .93 ** Math.max(0, n - 1)) + " %"]], port: n => [["Durée de construction navale", Math.round(100 * .93 ** Math.max(0, n - 1)) + " %"]],
+  ferme: n => [["Population maximale", nb(M.popFerme(n))]], caserne: n => [["Durée de formation", Math.round(100 * M.partNiveau(D.partFormation, n)) + " %"]], port: n => [["Durée de construction navale", Math.round(100 * M.partNiveau(D.partFormation, n)) + " %"]],
   muraille: n => [["Bonus de défense", "+" + Math.round(n * D.reglages.rempartParNiveau * 100) + " %"]], academie: n => [["Points de recherche", n * D.reglages.pointsParAcademie]],
   temple: n => [["Faveur divine par heure", nb(n * D.reglages.faveur.parNiveau)]],
   marche: n => [["Taux d'échange", n ? Math.round(100 * M.tauxMarche({ niv: { marche: n } })) + " %" : "aucun"], ["Charge des convois", nb(500 * n)]], cachette: n => [["Protégé, par ressource", nb(M.cachetteProtege(n))]],
@@ -345,7 +346,7 @@ function vueTravaux() {
   const c = cite();
   return `<div class="contenu"><p class="note">${ech(c.nom)} : ${c.file.length} chantier${c.file.length > 1 ? "s" : ""} sur ${M.placesFile(S, c)} dans la file.</p><div class="cartes">${Object.keys(B).map(b => `<section class="rapport" style="padding:4px 0 12px"><h3>${Scene.vignette(b)}<button class="lien" data-act="ouvrir:${b}">${B[b].nom}</button> <span class="niv">niveau ${c.niv[b]}</span></h3><p class="note">${B[b].texte}</p>${amelioration(c, b)}</section>`).join("")}</div></div>`;
 }
-const statsUnite = u => { const x = U[u]; return `<div class="stats">${x.mer ? `<span>Attaque ${x.att}</span><span>Défense ${x.defMer}</span>${x.places ? `<span>${x.places} places</span>` : ""}` : `<span>Attaque ${ic(x.type)}${x.att}</span><span>Défense ${ic("c")}${x.def.c} ${ic("t")}${x.def.t} ${ic("j")}${x.def.j}</span><span>Butin ${x.butin}</span>`}${x.vol ? "<span><b>Vole</b></span>" : ""}<span>Vitesse ${x.vit}</span><span>${ic("pop")}${x.pop}</span></div>`; };
+const statsUnite = u => { const x = U[u]; return `<div class="stats">${x.mer ? `<span>Attaque ${x.att}</span><span>Défense ${x.defMer}</span>${x.places ? `<span>${x.places} places</span>` : ""}` : `<span>Attaque ${ic(x.type)}${x.att}</span><span>Défense ${ic("c")}${x.def.c} ${ic("t")}${x.def.t} ${ic("j")}${x.def.j}</span><span>Butin ${x.butin}</span>`}${x.vol ? "<span><b>Vole</b></span>" : ""}<span>Vitesse ${x.vit * D.reglages.vitesseUnites}</span><span>${ic("pop")}${x.pop}</span></div>`; };
 function recrutement(c, lieu) {
   return Object.keys(U).filter(u => U[u].lieu === lieu && (!U[u].dieu || U[u].dieu === "tous" || U[u].dieu === c.dieu || c.unites[u] > 0)).map(u => { const v = M.verrouUnite(S, c, u), m = M.maxRecrues(S, c, u);
     return `<div class="unite ${v ? "verrou" : ""}">${G.portrait(u)}<div><h3>${U[u].nom}<span>${nb(c.unites[u] || 0)} ici</span></h3><p class="note">${U[u].texte}</p>${statsUnite(u)}</div>

@@ -20,7 +20,8 @@ const Moteur = (D => {
   const palier = (b, n) => B[b].paliers && D.paliers[B[b].paliers][n - 1]; // niveaux repris tels quels de Grepolis
   const coutBat = (b, n, c) => (palier(b, n)?.slice(0, 3) || B[b].cout.map(c => Math.round(c * n ** D.exposantCout / 5) * 5)).map(v => c && sait(c, "architecture") ? Math.round(v * E.prixBatiment) : v); // c : la cité qui paie
   const popBat = (b, n) => B[b].paliers ? B[b].pop * n : Math.round(B[b].pop * n ** 1.2);
-  const tempsBat = (c, b, n) => Math.round((palier(b, n)?.[3] ?? 60 * B[b].min * n ** D.exposantTemps) * 0.95 ** (c.niv.conseil - 1) * (sait(c, "grue") ? E.dureeBatiment : 1));
+  const partNiveau = (L, n) => L[Math.max(1, Math.min(L.length, n)) - 1]; // part de la durée qui reste à ce niveau de Sénat, de Caserne ou de Port
+  const tempsBat = (c, b, n) => Math.max(1, Math.round((palier(b, n)?.[3] ?? D.durees[b][n - 1]) / R.vitesseMonde * partNiveau(D.partSenat, c.niv.conseil) / D.partSenat[D.senatReference - 1] * (sait(c, "grue") ? E.dureeBatiment : 1)));
   const capacite = n => Math.round((600 + 350 * n ** 1.35) / 10) * 10;
   const capaciteDe = c => capacite(c.niv.entrepot) + (sait(c, "ceramique") ? E.entrepot : 0);
   const popFerme = n => Math.round(100 + 22 * n ** 1.35);
@@ -35,7 +36,7 @@ const Moteur = (D => {
   const coutUnite = (S, c, u) => (u === "colon" ? Array(3).fill(exigeColon(S, c).prix) : U[u].cout).map(v => Math.round(v * (bonusIle(c).prix || 1) * (!U[u].dieu && sait(c, U[u].mer ? "maths" : "conscription") ? E.prixUnite : 1)));
   const production = (S, c, r) => prodNiveau(c.niv[SOURCES[r]]) * Math.max(0, 1 + (c.sorts || []).reduce((t, x) => t + (D.sorts[x.id].ville?.production || 0), 0))
     * (1 + (bonusIle(c).production || 0)) * (c.miliceFin ? R.milice.malusProduction : 1) * (c.joueur ? (negociantActif(S) ? 1 + R.negociant.bonus : 1) : R.difficultes[S.difficulte].rythme);
-  const tempsUnite = (S, c, u) => Math.max(20, Math.round(60 * (u === "colon" ? exigeColon(S, c).min : U[u].min) * 0.93 ** (c.niv[U[u].lieu] - 1) * (!U[u].dieu && sait(c, U[u].mer ? "chantier" : "instructeur") ? E.formation : 1) * effetVille(c, U[u].lieu) * (bonusIle(c).formation || 1)));
+  const tempsUnite = (S, c, u) => Math.max(20, Math.round(60 * U[u].min / R.vitesseMonde * partNiveau(D.partFormation, c.niv[U[u].lieu]) * (!U[u].dieu && sait(c, U[u].mer ? "chantier" : "instructeur") ? E.formation : 1) * effetVille(c, U[u].lieu) * (bonusIle(c).formation || 1)));
   // Navire de colons : plus un maître a de villes, plus le suivant est exigeant. Les navires déjà prêts, en chantier ou en mer comptent ; celui offert par Poséidon, non.
   function rangVille(S, c) { // numéro de la ville que le prochain navire donnera : 2 pour la deuxième
     const k = maitre(c), L = S.cites.filter(x => maitre(x) === k), ids = new Set(L.map(x => x.id));
@@ -45,6 +46,7 @@ const Moteur = (D => {
     const K = R.colonisation, n = K.villes.length, i = Math.max(0, rang - 2), base = K.villes[Math.min(i, n - 1)], plus = Math.max(0, i - n + 1);
     return Object.fromEntries(Object.keys(base).map(k => [k, Math.min(K.plafond[k], base[k] + plus * K.suite[k])]));
   }
+  const tempsEtude = id => Math.round(60 * T[id].min / R.vitesseMonde);
   const requisUnite = (S, c, u) => { if (u !== "colon") return U[u].requis; const { port, academie } = exigeColon(S, c); return { port, academie }; };
   const points = c => c.niv.academie * R.pointsParAcademie - [...c.tech, ...(c.etude ? [c.etude.id] : [])].reduce((s, t) => s + T[t].pts, 0);
 
@@ -203,7 +205,7 @@ const Moteur = (D => {
   function etudier(S, c, id) {
     const r = refusRecherche(S, c, id); if (r) return r;
     if (c.joueur) S.savoir -= R.savoirParRecherche; else payer(c, T[id].cout); // les rivaux n'ont pas de quêtes : ils paient en ressources
-    c.etude = { id, deb: S.t, fin: S.t + T[id].min * 60 };
+    c.etude = { id, deb: S.t, fin: S.t + tempsEtude(id) };
     return null;
   }
   // Oublier une recherche rend ses points de recherche, pas le point de savoir. Les unités déjà formées restent.
@@ -351,7 +353,7 @@ const Moteur = (D => {
     }
     const v = genre === "rival" ? S.cites[+ref] : c;
     if (x.purge) { v.sorts = []; return null; }
-    if (x.illusion) { S.trajets.push({ id: ++S.compteur, genre: "illusion", de: c.id, vers: String(v.id), dep: S.t, arr: S.t + Math.round(60 * (R.minutesDepart + distance(c, v) * R.minutesParDistance / x.illusion)) }); return null; }
+    if (x.illusion) { S.trajets.push({ id: ++S.compteur, genre: "illusion", de: c.id, vers: String(v.id), dep: S.t, arr: S.t + dureeRoute(distance(c, v), x.illusion) }); return null; }
     if (x.coup) { const p = liste(frapper(S, x, v.unites)); dire(v.nom, p ? `Coulés à quai : ${p}.` : "Aucun navire coulé."); return null; }
     if (e.heures) v.sorts.push({ id, fin: S.t + e.heures * 3600, ...(e.elan ? { v: { caserne: 1 / (1 + bonusSoif(e.elan, f)) } } : {}) });
     if (e.don) ajouter(v, e.don);
@@ -484,10 +486,12 @@ const Moteur = (D => {
   const position = l => l.ile === "mer" ? { x: l.x, y: l.y } : ({ x: D.iles[l.ile].x + l.dx, y: D.iles[l.ile].y + l.dy });
   const distance = (a, b) => { const p = position(a), q = position(b); return Math.hypot(p.x - q.x, 2 * (p.y - q.y)); }; // vue de biais : la carte est aplatie de moitié
   const allure = (c, u) => Math.round(10 * (1 + (sait(c, U[u].mer ? "cartographie" : "meteo") ? E.marche : 0) + (u === "colon" && sait(c, "voiles") ? E.marche : 0))) / 10;
+  // Durée d'un trajet en secondes : préparation, puis route à cette allure. vitesse : celle des unités ou celle du commerce.
+  const dureeRoute = (d, allure, vitesse = R.vitesseUnites) => Math.round(60 * (R.minutesDepart / R.vitesseMonde + d * R.minutesParDistance / (allure * vitesse)));
   function dureeTrajet(de, vers, us) {
     const parMer = de.ile !== vers.ile, elan = 1 + Object.entries(us).reduce((t, [u, n]) => t + (U[u].elan ? Math.min(U[u].elan.max, n * U[u].elan.par) : 0), 0); // sirènes
     const v = Object.entries(us).filter(([u, n]) => n > 0 && (!parMer || U[u].mer || U[u].vol)).map(([u]) => U[u].vit * (U[u].mer ? elan : 1) * allure(de, u));
-    return Math.round(60 * (R.minutesDepart + distance(de, vers) * R.minutesParDistance / Math.min(...(v.length ? v : [10]))));
+    return dureeRoute(distance(de, vers), Math.min(...(v.length ? v : [10])));
   }
   function refusTrajet(S, c, ref, us, genre) {
     const cible = lieu(S, ref), choix = Object.entries(us).filter(([, n]) => n > 0); if (!cible) return "Ces pirates ont disparu";
@@ -542,12 +546,12 @@ const Moteur = (D => {
     if (!(argent >= 200)) return "Un espion coûte au moins 200 argent";
     if (argent > c.coffre) return "Pas assez d'argent dans la grotte";
     c.coffre -= argent;
-    const d = Math.round(60 * (R.minutesDepart + distance(c, lieu(S, ref)) * R.minutesParDistance / 40));
+    const d = dureeRoute(distance(c, lieu(S, ref)), 40);
     S.trajets.push({ id: ++S.compteur, genre: "espion", de: c.id, vers: ref, argent, dep: S.t, arr: S.t + d });
     return null;
   }
   const marcheOccupe = (S, c) => S.trajets.filter(m => ["convoi", "offrande", "troc"].includes(m.genre) && m.de === c.id).reduce((s, m) => s + RES.reduce((q, r) => q + (m.res[r] || 0), 0), 0);
-  const dureeConvoi = (c, l) => Math.round(60 * (R.minutesDepart + distance(c, l) * R.minutesParDistance / 20));
+  const dureeConvoi = (c, l) => dureeRoute(distance(c, l), 20, R.vitesseCommerce);
   function ravitailler(S, c, ref, res) {
     const tot = RES.reduce((s, r) => s + (res[r] || 0), 0);
     const pris = marcheOccupe(S, c), offrande = ref === "m0"; if (!offrande && ref[0] === "m") return "Aucune ressource n'est acceptée ici";
@@ -1326,7 +1330,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
