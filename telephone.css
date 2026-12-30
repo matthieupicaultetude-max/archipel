@@ -54,3 +54,6 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 .etroit .pile .cadre{width:100%!important;height:auto!important}
 .etroit #h-file .admin>div p{display:none}
 .etroit .assaut .troupes{grid-template-columns:1fr 1fr!important}
+/* Sorts du temple, téléphone debout : texte sur toute la largeur, choix de la cible en dessous */
+.etroit .toile>.entete-s{position:static;width:100%!important;height:auto!important;padding:4px 10px 4px 4px}.etroit .entete-s.double{grid-template-columns:58px 1fr}.etroit .entete-s.double>div:last-child{grid-column:2}
+.etroit .rang-s{grid-template-columns:38px 1fr auto;gap:5px 10px}.etroit .rang-s .lancer{grid-column:1/-1}
