@@ -42,6 +42,7 @@ body{font-family:var(--texte)}
 .coord{position:absolute;left:35px;top:100px;width:69px;height:17px;background:var(--g-champs) no-repeat}
 .coord input{position:absolute;top:2px;width:24px;height:13px;min-height:0;padding:0;border:0;border-radius:0;background:none;color:#1d1206;font:10px var(--texte);text-align:center}.coord input:first-child{left:2px}.coord input:nth-child(2){left:28px}
 .t.heure{color:#ffe9bf;font-size:11px}
+.vit.reel{justify-content:center;color:#d9b36a;font:700 10px/16px var(--texte)}
 .vit{position:absolute;left:3px;top:189px;width:134px;height:16px;display:flex;gap:2px}
 .vit button{flex:1;color:#d9b36a;font:700 9px/16px var(--texte);border-radius:2px}.vit button:hover{color:#fff;background:#ffffff1c}.vit [aria-pressed=true]{color:#2a1a06;background:linear-gradient(#ffd978,#d79a2c)}
 .portrait{position:absolute;background:var(--a) center/23px 23px no-repeat;filter:grayscale(1) sepia(.9) brightness(.9)}

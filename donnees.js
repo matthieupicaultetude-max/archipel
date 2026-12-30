@@ -9,6 +9,9 @@ const DONNEES = {
     villeTest: true,               // phase de test : ouvre le jeu sur une ville au maximum (false pour l'arrêter)
     troupesTest: { epeiste: 100, frondeur: 100, archer: 100, hoplite: 100, cavalier: 40, char: 20, catapulte: 4, transport: 15, bireme: 10, eperon: 10, colon: 1 },
     rechercheTest: ["fronde", "archerie", "hoplite", "equitation", "colonisation", "bireme", "char", "bateaufeu", "brulot", "catapulte", "rapide", "triere", "conquete"], // déjà étudiées dans la ville de test : toutes les unités
+    tempsReel: true,               // partie normale : une heure de jeu dure une heure, jeu ouvert ou fermé (false : mêmes boutons de vitesse que la ville de test)
+    absenceMaxJours: 30,           // temps réel : au-delà, le jeu fermé n'avance plus
+    // Ville de test seulement, tant que tempsReel est vrai :
     vitesses: [0, 1, 10, 60],      // secondes de jeu par seconde réelle
     vitesseDepart: 60,
     horsLigneVitesse: 10,          // avancée quand le jeu est fermé
