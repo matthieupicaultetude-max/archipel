@@ -82,7 +82,7 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 .couche.encercle #h-pirates button{visibility:hidden}
 /* Journal de quêtes, debout : la liste d'abord, puis la fiche à sa place */
 .etroit #fen.quetes{height:min(620px,78%);max-height:78%}.etroit .journal{grid-template-columns:minmax(0,1fr)}.etroit .journal:not(.fiche)>.fiche-q,.etroit .journal.fiche>.liste-q{display:none}
-#ihm.etroit .retour-q{display:block;margin-bottom:9px}.etroit .groupe-q{height:36px;font-size:14px}.etroit .signe-q{top:8px}.etroit .liste-q>header{height:34px;font-size:14px}.etroit .liste-q>header button{font-size:14px;padding:0 8px}
+#ihm.etroit .retour-q{display:block;margin-bottom:9px}.etroit .groupe-q{height:36px;font-size:14px}.etroit .groupe-q .buste{width:28px;height:28px}.etroit .signe-q{top:8px}.etroit .liste-q>header{height:34px;font-size:14px}.etroit .liste-q>header button{font-size:14px;padding:0 8px}
 .etroit .mots-q b{font-size:14px}.etroit .mots-q small{font-size:12px}.etroit .rang-q{padding:8px!important}.etroit #panneau .fiche-q h3{font-size:16px}.etroit #panneau .fiche-q h4{font-size:14px}.etroit #panneau .suite-q,.etroit .recit-q small,.etroit .conditions small,.etroit .conditions span{font-size:12px}
 .couche .journal{grid-template-columns:320px minmax(0,1fr)}
 

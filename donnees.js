@@ -480,33 +480,28 @@ const DONNEES = {
   },
 
   // ---------- Quêtes de construction ----------
-  // Une série par bâtiment à débloquer, menées en parallèle : chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
-  // Étape : [nom, bâtiment, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
+  // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois qu'elle est terminée : une par bâtiment à débloquer, menées en parallèle. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
+  // Étape : [nom, bâtiment ou liste de bâtiments, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
   series: [
-    { id: "s_caserne", bat: "caserne", etapes: [
-      ["Du pain pour tous", "ferme", 2, [120, 90, 60]],
-      ["Les anciens se réunissent", "conseil", 2, [150, 100, 80]],
-      ["Le camp d'entraînement", "caserne", 1, [240, 120, 200], 10],
-      ["Un grenier de plus", "ferme", 3, [160, 100, 100]],
+    { id: "s_production", nom: "Lancer la production", etapes: [
+      ["De la place pour demain", "entrepot", 2, [200, 180, 140]],
+      ["Le bois, la pierre, l'argent", ["mine", "carriere", "scierie"], 2, [350, 300, 280]],
+      ["Des champs jusqu'à la colline", "ferme", 4, [420, 340, 280]],
+      ["La voix des anciens", "conseil", 4, [600, 460, 430], 10],
     ], dit: [
-      "Avant les soldats, le pain. Une ferme plus grande, et les bras viendront.",
-      "Rien ne se bâtit sans l'accord des anciens. Donne-leur une salle où s'asseoir.",
-      "Tout est prêt : le terrain est plat, le bois est coupé. Dis un mot, et la caserne se lève.",
-      "Des recrues, ça mange. Agrandissons encore les champs.",
+      "Avant de produire davantage, il faut savoir où ranger. L'entrepôt garde tout ce que la cité possède : s'il est plein, le reste est perdu.",
+      "Le bois vient de la scierie, la pierre de la carrière, l'argent de la mine. Tout ce que je bâtis commence là. Fais-les grandir ensemble.",
+      "Chaque maçon et chaque soldat mange à ta table. La ferme décide du nombre de bras de la cité.",
+      "Un grand Sénat presse les chantiers et ouvre la voie à de nouveaux bâtiments. Ensuite, nous verrons plus grand.",
     ] },
-    { id: "s_marche", bat: "marche", etapes: [
-      ["Pousser les murs", "entrepot", 2, [100, 120, 60]],
-      ["Des règles pour tous", "conseil", 3, [160, 120, 80]],
+    { id: "s_marche", bat: "marche", apres: "s_production", etapes: [
       ["De la place pour les stocks", "entrepot", 3, [200, 200, 100]],
       ["Les étals s'installent", "marche", 1, [240, 160, 120], 10],
     ], dit: [
-      "On se cogne aux jarres, dans cet entrepôt. Poussons les murs.",
-      "Pas de marché sans règles, et pas de règles sans Sénat.",
       "Les marchands veulent voir des réserves avant de venir. Montrons-leur.",
       "Les tentes sont tissées et la place est balayée. Il ne manque que les étals.",
     ] },
-    { id: "s_port", bat: "port", etapes: [
-      ["Les premiers troncs", "scierie", 2, [100, 60, 50]],
+    { id: "s_port", bat: "port", apres: "s_production", etapes: [
       ["Des haches neuves", "scierie", 3, [150, 100, 80]],
       ["Du bois de charpente", "scierie", 5, [230, 160, 130]],
       ["Parler d'une seule voix", "conseil", 6, [360, 290, 200]],
@@ -514,7 +509,6 @@ const DONNEES = {
       ["Des cartes et des étoiles", "academie", 2, [460, 390, 320]],
       ["La première coque", "port", 1, [580, 460, 390], 20],
     ], dit: [
-      "Un port, c'est d'abord une forêt. Commençons par les premiers troncs.",
       "Les haches sont émoussées. Avec de bons outils, nous irons deux fois plus vite.",
       "Il me faut du bois droit, sans nœuds, pour les quais.",
       "Les pêcheurs veulent un port, les bergers n'en veulent pas. Au Sénat de trancher.",
@@ -522,32 +516,27 @@ const DONNEES = {
       "Construire un navire est une chose. Savoir où il va en est une autre.",
       "La mer est à cent pas. Il est temps de la toucher.",
     ] },
-    { id: "s_muraille", bat: "muraille", etapes: [
-      ["Fendre la roche", "carriere", 2, [60, 100, 50]],
+    { id: "s_muraille", bat: "muraille", apres: "s_production", etapes: [
       ["Des blocs bien taillés", "carriere", 3, [120, 150, 80]],
       ["La pierre à bâtir", "carriere", 5, [230, 230, 130]],
       ["Le premier rempart", "muraille", 1, [290, 260, 200], 10],
     ], dit: [
-      "Un mur commence par un trou dans la roche.",
       "Des blocs mal taillés, et c'est le mur qui tombe. Prenons le temps.",
       "Il m'en faut encore, et de la plus dure. Un rempart avale la pierre.",
       "J'ai tracé la ligne à la craie tout autour de la ville. Posons la première pierre.",
     ] },
-    { id: "s_cachette", bat: "cachette", etapes: [
-      ["Un filon prometteur", "mine", 2, [80, 60, 100]],
+    { id: "s_cachette", bat: "cachette", apres: "s_production", etapes: [
       ["Creuser plus loin", "mine", 3, [120, 80, 150]],
       ["L'éclat de l'argent", "mine", 5, [200, 130, 230]],
       ["Le secret bien gardé", "conseil", 5, [290, 230, 260]],
       ["Au fond de la grotte", "cachette", 1, [260, 260, 320], 10],
     ], dit: [
-      "Un mineur a vu briller quelque chose au fond de la galerie.",
       "Le filon plonge. Il faudra étayer, mais il en vaut la peine.",
       "L'argent sort bien. Trop bien : des curieux rôdent.",
       "Seuls quelques anciens doivent savoir où nous cachons l'argent. Choisissons-les bien.",
       "J'ai trouvé une grotte sèche, avec une seule entrée. Personne d'autre ne la connaît.",
     ] },
-    { id: "s_academie", bat: "academie", etapes: [
-      ["Nourrir les esprits", "ferme", 4, [200, 160, 100]],
+    { id: "s_academie", bat: "academie", apres: "s_production", etapes: [
       ["La discipline d'abord", "caserne", 2, [230, 130, 200]],
       ["Des instructeurs exigeants", "caserne", 3, [260, 160, 230]],
       ["Une ville qui s'agrandit", "ferme", 6, [320, 260, 200], 10],
@@ -556,7 +545,6 @@ const DONNEES = {
       ["Le Sénat fait venir les maîtres", "conseil", 8, [460, 460, 320]],
       ["Les portes s'ouvrent", "academie", 1, [520, 520, 390], 20],
     ], dit: [
-      "On ne réfléchit pas le ventre vide.",
       "Les maîtres veulent une ville calme. La caserne y veillera.",
       "Nos instructeurs veulent plus de place, et ils ont raison.",
       "Des familles s'installent chaque semaine. Il faut les nourrir.",
@@ -565,14 +553,12 @@ const DONNEES = {
       "Le vote est passé, de deux voix. Écrivons aux maîtres avant qu'ils ne changent d'avis.",
       "Les bancs sont prêts, l'encre aussi. Ouvrons les portes.",
     ] },
-    { id: "s_temple", bat: "temple", etapes: [
-      ["Une offrande pour demain", "conseil", 4, [200, 160, 120]],
+    { id: "s_temple", bat: "temple", apres: "s_production", etapes: [
       ["Des jarres pleines", "entrepot", 5, [260, 290, 160]],
       ["Le marbre des autels", "carriere", 6, [320, 390, 260], 10],
       ["Lire dans les étoiles", "academie", 3, [520, 520, 460]],
       ["La maison des dieux", "temple", 1, [580, 580, 580], 20],
     ], dit: [
-      "Avant de bâtir pour les dieux, il faut savoir qui paiera.",
       "De l'huile, du vin, du grain : les offrandes prennent de la place.",
       "Je connais une veine de marbre blanc. Il faut creuser plus profond.",
       "L'entrée du temple doit regarder le lever du soleil. Demandons à ceux qui savent.",

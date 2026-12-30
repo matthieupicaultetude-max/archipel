@@ -194,3 +194,4 @@ body{font-family:var(--texte)}
 #t-cible.sans-fl svg{display:none}#t-cible.dessous svg{bottom:auto;top:calc(100% + 3px);rotate:180deg}@keyframes anneau{to{box-shadow:0 0 0 2px #5b3208,0 0 22px 7px #ffd23ec0,inset 0 0 10px #ffd23e90}}@media(prefers-reduced-motion:reduce){#t-cible,#t-cible svg{animation:none}}
 .risque-v{position:absolute;left:0;right:0;top:-17px;color:#fff;background:#8f1d1ae0;border-radius:3px;font:700 10.5px/15px var(--texte);text-align:center}.carte-v{position:relative}
 #h-pirates svg{width:22px;height:22px;margin:2px}
+.groupe-q .buste{width:21px;height:21px;box-shadow:0 0 0 1px #d9a441}

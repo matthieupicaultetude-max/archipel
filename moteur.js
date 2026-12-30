@@ -1114,9 +1114,12 @@ const Moteur = (D => {
   const offrir = (c, g) => RES.forEach((r, i) => c.res[r] += g[i]); // récompense de quête : tout est reçu, même au-delà de l'entrepôt
 
   // Quêtes de construction : une série par bâtiment à débloquer (D.series), sans point de savoir
+  const attendSerie = (S, w) => { const p = w.apres && D.series.find(x => x.id === w.apres); return !!p && !S.quetes[w.id] && rangQuete(S, p) < p.etapes.length; }; // déjà commencée, une série reste ouverte
   function serieEnCours(S, w) {
+    if (attendSerie(S, w)) return { serie: w, i: 0, q: null, fait: false, verrou: true };
     const i = rangQuete(S, w), e = w.etapes[i]; if (!e) return { serie: w, i, q: null, fait: false };
-    const [nom, bat, but, gain, or = 0] = e, v = MESURES.bat(S, S.cites.filter(c => c.joueur), bat); return { serie: w, i, q: { nom, bat, gain, or }, v, but, fait: v >= but };
+    const [nom, b, niv, gain, or = 0] = e, bats = [].concat(b), mes = S.cites.filter(c => c.joueur), n = x => MESURES.bat(S, mes, x), faits = bats.filter(x => n(x) >= niv).length;
+    const [v, but] = bats.length > 1 ? [faits, bats.length] : [n(b), niv]; return { serie: w, i, q: { nom, bats, bat: bats.find(x => n(x) < niv) || bats[0], niv, gain, or, niveaux: bats.map(n) }, v, but, fait: v >= but }; // bat : le prochain à agrandir
   }
   const seriesEnCours = S => D.series.map(w => serieEnCours(S, w));
   const bilanSeries = S => { const L = seriesEnCours(S); return { faites: L.reduce((t, e) => t + e.i, 0), total: D.series.reduce((t, w) => t + w.etapes.length, 0), pretes: L.filter(e => e.fait).length }; };
@@ -1353,7 +1356,11 @@ const Moteur = (D => {
       S.savoir = S.avantTest ? R.savoirTest : 0; S.stats.etudes ??= somme2(c => c.tech.length);
       S.stats.chantiers ??= somme2(c => Object.values(c.niv).reduce((s, n) => s + n, 0));
     }
-    if (S.avantTest && !S.aZero && !S.quetes.s_caserne) finirSeries(S);
+    if (S.series !== 2) { // parties d'avant « Lancer la production » : ses étapes ont été retirées des autres séries
+      const Q = S.quetes, pris = [Q.s_marche, Math.min(Q.s_port || 0, Q.s_muraille || 0, Q.s_cachette || 0), Q.s_academie, Q.s_temple], i = pris.findIndex(n => !n); S.series = 2;
+      const fini = S.avantTest && !S.aZero; for (const [id, n] of Object.entries({ s_marche: 2, s_port: 1, s_muraille: 1, s_cachette: 1, s_academie: 1, s_temple: 1 })) if (Q[id]) Q[id] = Math.max(0, Q[id] - n);
+      delete Q.s_caserne; Q.s_production = i < 0 ? pris.length : i; if (fini) finirSeries(S);
+    }
     S.faveur ||= {}; S.fureur ??= S.avantTest ? R.fureurMax : 0;
     if (S.magie !== 2) { // sorts d'avant les chiffres de Grepolis : ceux qui étaient en cours s'arrêtent
       for (const c of S.cites) c.sorts = []; for (const m of S.trajets) delete m.sorts;
@@ -1401,7 +1408,7 @@ const Moteur = (D => {
     return c;
   }
   function nouvelle(difficulte = "equilibre", graine = Date.now() | 0) {
-    const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
+    const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, series: 2, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
     S.carte = 2; const { places, iles } = attribuer(DEPARTS[Math.floor(alea(S) * DEPARTS.length)]); S.maisons = iles;
     S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit(); S.large = null; S.marchand = neufMarchand(S.graine); commencerTuto(S);
     return S;
