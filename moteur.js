@@ -132,7 +132,7 @@ const Moteur = (D => {
     const n = prochainNiveau(c, b), cout = coutChantier(b, n, remise, c);
     payer(c, cout); if (remise) S.or -= R.remise.or;
     const deb = c.file.length ? c.file[c.file.length - 1].fin : S.t;
-    const duree = tempsBat(c, b, n);
+    const duree = tutoActif(S) && c.joueur ? Math.min(TUTO.chantier, tempsBat(c, b, n)) : tempsBat(c, b, n); // le tutoriel bloque le reste : pas de longue attente
     c.file.push({ b, n, deb, fin: deb + duree, cout });
     return null;
   }
@@ -1044,7 +1044,7 @@ const Moteur = (D => {
   }
   const soldatsTuto = (c, tous) => (c.unites.epeiste || 0) + (tous ? c.forme.reduce((n, f) => n + (f.u === "epeiste" ? f.reste : 0), 0) : 0);
   function etatTuto(S) { // où en est l'étape en cours, ou null
-    if (!tutoActif(S)) return null; const Q = S.tuto, etape = TUTO.etapes[Q.etape - 1], c = chezMoi(S), v = lieu(S, Q.v), k = etape.cle, enRoute = S.trajets.find(m => m.vers === Q.v && m.genre === "attaque" && S.cites[m.de].joueur);
+    if (!tutoActif(S)) return null; const Q = S.tuto, etape = TUTO.etapes[Q.etape - 1], c = chezMoi(S), v = lieu(S, Q.v), k = etape.cle, enRoute = S.trajets.find(m => m.vers === Q.v && m.genre === "attaque" && S.cites[m.de].joueur); if (!c) return null;
     const suite = k !== "attaque" && v.conquis; // le joueur est allé plus vite que le guide
     const fait = etape.bouton ? false : etape.bat ? (etape.lancer ? prochainNiveau(c, etape.bat) - 1 : c.niv[etape.bat]) >= etape.niv
       : { senat: !!Q.senat, troupe: suite || soldatsTuto(c, true) >= TUTO.troupe, accelerer: suite || !c.forme.some(f => f.u === "epeiste"), attaque: v.conquis, demande: !!Q.demande, pillage: !!Q.pille, ameliorer: v.dev > 0 || v.niv > D.villages[+v.id.slice(1)].niv }[k];
@@ -1064,6 +1064,15 @@ const Moteur = (D => {
     if (cleTuto(S) !== "attaque" || m.vers !== S.tuto.v) return;
     const g = [0, 0, 0]; for (const u in m.unites) coutUnite(S, c, u).forEach((k, i) => { g[i] += k * (m.unites[u] - (reste[u] || 0)); });
     offrir(c, g); S.tuto.revers = true; S.tuto.etape = numeroTuto("troupe");
+  }
+  function aiderTuto(S) { // le tutoriel est obligatoire : aucune étape ne doit rester sans issue. Vrai si des ressources ont été apportées.
+    const e = etatTuto(S); if (!e || e.fait) return false; const { c, v, etape } = e, k = etape.cle, retour = cle => { S.tuto.etape = numeroTuto(cle); return aiderTuto(S); };
+    const completer = L => { const g = L.map((n, i) => Math.max(0, Math.ceil(n - c.res[RES[i]]))); if (!g.some(n => n)) return false; offrir(c, g); return true; };
+    if (["demande", "pillage", "ameliorer"].includes(k) && !v.conquis) return retour("attaque");
+    if (k === "attaque" && !e.enRoute && !c.unites.epeiste) return retour("troupe");
+    if (etape.bat) { if (c.file.some(f => f.b === etape.bat)) return false; const m = manque(c, B[etape.bat].requis).map(([b]) => b), b = m.find(b => !c.file.some(f => f.b === b)) || (m.length ? null : etape.bat); return !!b && refusBatiment(S, c, b) === "Ressources insuffisantes" && completer(coutChantier(b, prochainNiveau(c, b), false, c)); }
+    if (k === "troupe") { const n = TUTO.troupe - soldatsTuto(c, true); if (popLibre(S, c) < n * U.epeiste.pop) { ajouter(c, { epeiste: n }); return false; } return completer(coutUnite(S, c, "epeiste").map(x => x * n)); }
+    return k === "ameliorer" && RES.reduce((n, r) => n + c.res[r], 0) < 100 && completer([100, 100, 100]);
   }
   const passerTuto = (S, oui) => { if (S.tuto) S.tuto.passe = oui; };
 
@@ -1398,7 +1407,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { elan, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { elan, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };

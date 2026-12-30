@@ -455,26 +455,27 @@ const DONNEES = {
 
   // ---------- Tutoriel ----------
   // Première heure guidée. Règles : section « Tutoriel » de moteur.js (S.tuto) ; carte, flèche et cibles : même section dans interface.js.
-  // troupe : épéistes demandés ; garde : défense du premier village ; trajet : secondes de marche vers lui, aller comme retour ; demande : la demande courte, qui n'existe que pendant le tutoriel (secondes, gain de chaque ressource).
+  // troupe : épéistes demandés ; garde : défense du premier village ; trajet : secondes de marche vers lui, aller comme retour ; chantier : durée maximale, en secondes, d'un chantier lancé pendant le tutoriel ; demande : la demande courte, qui n'existe que pendant le tutoriel (secondes, gain de chaque ressource).
   // bonus : récompense finale (production et vitesse de formation, en plus). Étapes : bouton = le joueur passe à la suite lui-même ; bat, niv : bâtiment demandé, lancer = la commande suffit ; gain : ressources reçues une fois l'étape accomplie.
-  // {village}, {cite}, {humeur}, {troupe} : valeurs de la partie. « dit », parfois suivi de « consigne », est lu par la voix de l'étape (voix/01.mp3 à 14.mp3, dans l'ordre) : garder les mêmes mots, sans valeur qui change.
+  // Le conseiller dit tout, sans jamais parler du jeu lui-même (ni bouton, ni clic) : l'anneau et la flèche montrent seuls quoi toucher. « dit » est le texte de la voix (voix/01.mp3 à 14.mp3, dans l'ordre) : garder les mêmes mots, sans valeur qui change. info : ce que l'étape donne, écrit sous le texte. {cite} dans « nom » : nom de la cité.
   tutoriel: {
-    troupe: 8, garde: { epeiste: 1 }, trajet: 20, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
+    qui: "conseiller",
+    troupe: 8, garde: { epeiste: 1 }, trajet: 12, chantier: 8, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
     etapes: [
-      { cle: "accueil", nom: "Bienvenue à {cite}", qui: "conseiller", dit: "La ville est petite, mais elle est à toi. Je te montre l'essentiel : bâtir, lever une troupe et tenir ton premier village.", bouton: "Commencer" },
-      { cle: "senat", nom: "Le Sénat", qui: "conseiller", dit: "Tout se décide au Sénat. C'est de là que partent les ordres de construction.", consigne: "Ouvre le Sénat." },
-      { cle: "visite", nom: "Le Sénat", qui: "conseiller", dit: "Chaque case correspond à un bâtiment, tu y retrouves son prix et sa durée de construction. Les chantiers s'ajoutent dans la file.", bouton: "Continuer" },
-      { cle: "ferme", nom: "Du pain d'abord", qui: "architecte", dit: "La ferme nourrit tout le monde : sans elle, ni bâtiments ni soldats. Allons voir comment la développer !", consigne: "Améliore la ferme au niveau 2.", bat: "ferme", niv: 2, lancer: true },
-      { cle: "conseil", nom: "Un Sénat plus grand", qui: "architecte", dit: "Sans administrateur, nous pouvons lancer deux ordres de chantiers, à vous l'honneur !", consigne: "Améliore le Sénat au niveau 2.", bat: "conseil", niv: 2 },
-      { cle: "caserne", nom: "La caserne", qui: "architecte", dit: "Nous avons à présent tout ce qu'il faut pour créer notre caserne ! Allons-y !", consigne: "Construis la caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
-      { cle: "troupe", nom: "Tes premiers soldats", qui: "capitaine", dit: "Voici de quoi équiper des épéistes. Choisis leur nombre, puis valide.", consigne: "Commande {troupe} épéistes à la caserne." },
-      { cle: "accelerer", nom: "Au pas de course", qui: "capitaine", dit: "D'habitude, former une troupe prend du temps. Cette fois, je m'en charge, et c'est gratuit.", consigne: "Accélère la formation.", action: "accelererTuto", bouton2: "Accélérer (gratuit)" },
-      { cle: "attaque", nom: "Le premier village", qui: "capitaine", dit: "Ce village n'a qu'un seul soldat pour le défendre.", consigne: "Sélectionne toute ta troupe et lance l'attaque." },
-      { cle: "demande", nom: "Une demande", qui: "paysan", dit: "Tu nous protèges, alors nous partageons. Une demande donne des ressources tout de suite, puis le village se repose. Plus il se repose, plus il donne.", consigne: "Fais la demande de 10 secondes." },
-      { cle: "pillage", nom: "Un pillage", qui: "capitaine", dit: "Tu peux aussi te servir. Un pillage rapporte le double d'une demande, mais les villageois n'aiment pas ça.", consigne: "Pille le village." },
-      { cle: "humeur", nom: "L'humeur du village", qui: "paysan", dit: "Tu as vu ? Notre humeur a baissé. Elle baisse quand tu pilles ou demandes des soldats, et remonte de 2 points par heure. Sous 25 %, chaque nouvel abus peut nous pousser à la révolte. Il faudrait alors nous reconquérir.", bouton: "J'ai compris", gain: [100, 100, 100] },
-      { cle: "ameliorer", nom: "Faire grandir le village", qui: "paysan", dit: "Envoie-nous des ressources, quand tu en as trop. Une fois la barre pleine, le village gagne un niveau et te donne davantage.", consigne: "Envoie des ressources au village." },
-      { cle: "fin", nom: "La ville est lancée", qui: "conseiller", dit: "Tu sais l'essentiel. Je peux sentir la volonté des dieux voulant te récompenser, fais bon usage de leur don.", consigne: "Pendant 6 heures : +50 % de production et des troupes formées 50 % plus vite.", bouton: "Recevoir la récompense" },
+      { cle: "accueil", nom: "Bienvenue à {cite}", dit: "Te voilà enfin. Cette cité est modeste, mais elle est à toi désormais. J'ai conseillé ton père, je te conseillerai aussi. Viens, le travail nous attend.", bouton: "Commencer" },
+      { cle: "senat", nom: "Le Sénat", dit: "Voici le Sénat. Ici, les anciens débattent, et toi, tu décides. Rien ne se bâtit dans la cité sans ta parole." },
+      { cle: "visite", nom: "Le Sénat", dit: "Regarde ces plans. Chaque ouvrage demande du bois, de la pierre, de l'argent, et surtout de la patience. Plus le Sénat sera grand, plus nos ouvriers iront vite.", bouton: "Continuer" },
+      { cle: "ferme", nom: "Du pain d'abord", dit: "Commençons par le pain. Un peuple qui a faim ne bâtit rien et ne se bat pour personne. Agrandissons la ferme.", bat: "ferme", niv: 2, lancer: true },
+      { cle: "conseil", nom: "Un Sénat plus grand", dit: "Pendant que les paysans labourent, les maçons s'ennuient. Donnons-leur du travail : le Sénat a besoin de nouveaux murs.", bat: "conseil", niv: 2 },
+      { cle: "caserne", nom: "La caserne", dit: "Les greniers se remplissent et les anciens sont avec toi. Il est temps de penser à nous défendre. Bâtissons une caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
+      { cle: "troupe", nom: "Tes premiers soldats", dit: "Des volontaires attendent devant les portes. Ils ont du courage, il ne leur manque que des épées. Fais-en des soldats." },
+      { cle: "accelerer", nom: "Au pas de course", dit: "D'ordinaire, il faut du temps pour former un guerrier. Mais je connais un vieux maître d'armes qui me doit un service.", action: "accelererTuto", bouton2: "Appeler le maître d'armes" },
+      { cle: "attaque", nom: "Le premier village", dit: "Tu vois ce village, sur la colline ? Un seul homme le garde. Prends-le avant qu'un autre ne le fasse. Que tes soldats marchent !" },
+      { cle: "demande", nom: "Une demande", dit: "Le village est à toi. Ces gens te doivent protection, et toi, tu peux compter sur leurs récoltes. Demande-leur une part, avec respect." },
+      { cle: "pillage", nom: "Un pillage", dit: "Il existe une autre manière, plus brutale. Tes soldats peuvent se servir eux-mêmes. Tu prendras le double, mais regarde bien leurs visages ensuite." },
+      { cle: "humeur", nom: "L'humeur du village", dit: "Tu vois cette colère dans leurs yeux ? Laisse-leur du temps, et elle passera. Mais si tu les écrases sans relâche, ils prendront les armes, et il faudra tout reconquérir.", bouton: "J'ai compris", gain: [100, 100, 100] },
+      { cle: "ameliorer", nom: "Faire grandir le village", dit: "Un bon chef sait aussi donner. Envoie-leur du bois et de la pierre. Un village qui prospère te le rendra au centuple." },
+      { cle: "fin", nom: "La ville est lancée", dit: "Je sens à présent le regard des dieux posé sur toi. Ils t'offrent leur faveur, mais elle ne durera pas. Fais-en bon usage.", info: "+50 % de production et de vitesse de formation, pendant 6 heures", bouton: "Recevoir la récompense" },
     ],
   },
 

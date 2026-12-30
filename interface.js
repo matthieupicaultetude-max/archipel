@@ -179,7 +179,7 @@ const sonnerAlerte = () => { const m = S.messages[0]; dernierSon = Date.now(); S
 // Son d'un bouton quand l'action aboutit ; les autres ont le son des fenêtres ou un simple clic
 const SON_ACTION = { construire: "construire", remise: "construire", annuler: "annuler", annulerForme: "annuler", etudier: "etudier", milice: "milice", echanger: "pieces", deposer: "pieces", achatOr: "pieces", activer: "pieces", negociant: "pieces", troquer: "convoi", conclure: "pieces", marchand: "b_port", renvoyer: "voile", appelerMarchand: "voile",
   convoi: "convoi", offrande: "convoi", espionner: "espion", fonder: "voile", quitterHades: "marche", rappeler: "marche", developper: "convoi", simulation: "bataille", vue: "voyage", monde: "voyage", ile: "voyage", voisine: "voyage", diriger: "voyage", villeV: "voyage", voirile: "voyage", voirterre: "voyage", viser: "voyage", allera: "voyage", aller: "voyage",
-  bascule: "coche", sort: "coche", sortAttaque: "coche", marteau: "coche", pref: "coche", taille: "coche", choisir: "onglet", onglet: "onglet", ov: "onglet", temple: "onglet", max: "cran", pas: "cran", zoom: "cran", village: "village", remplir: "recolte", donnerVillages: "renfort", ecouter: "", ecouterVoix: "", suiteTuto: "onglet", accelererTuto: "renfort", passerTuto: "fermer", reprendreTuto: "onglet", essaiTuto: "onglet" };
+  bascule: "coche", sort: "coche", sortAttaque: "coche", marteau: "coche", pref: "coche", taille: "coche", choisir: "onglet", onglet: "onglet", ov: "onglet", temple: "onglet", max: "cran", pas: "cran", zoom: "cran", village: "village", remplir: "recolte", donnerVillages: "renfort", ecouter: "", ecouterVoix: "", suiteTuto: "onglet", accelererTuto: "renfort", reprendreTuto: "onglet", essaiTuto: "onglet" };
 const REPOND = ["lancer", "essayer", "simuler", "inserer"]; // leur texte n'est pas toujours un refus
 function sonnerAction(a, p, r, deja, avant) {
   if (Sons.joues !== deja || a === "ecouter") return; if (typeof r === "string" && !REPOND.includes(a)) return Sons.jouer("refus");
@@ -287,22 +287,22 @@ function dessinerRecit() {
 // ---------- Tutoriel (textes et réglages : tutoriel dans donnees.js ; règles : moteur.js) ----------
 const TU = D.tutoriel, BONUS_TUTO = `Élan des débuts : production +${TU.bonus.production * 100} %, troupes formées ${TU.bonus.formation * 100} % plus vite`;
 const signeElan = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#2f7d2b" stroke="#ffd766" stroke-width="1.6"/><path d="M10 4l5 6h-3v5H8v-5H5z" fill="#ffe9a8"/></svg>`;
-const voixTuto = q => q === "conseiller" ? NOMS_RECIT.conseiller : D.personnages[q];
 const texteTuto = (t, e) => ech(t.replace(/ ([!?:;%])/g, "\u00a0$1").replace(/\{(\w+)\}/g, (_, k) => ({ village: e.v.nom, cite: e.c.nom, humeur: Math.floor(M.humeur(S, e.v)), troupe: TU.troupe })[k]));
 const batTuto = e => { if (e.c.file.some(f => f.b === e.etape.bat)) return null; const m = M.manque(e.c, B[e.etape.bat].requis).map(([b]) => b); return m.find(b => !e.c.file.some(f => f.b === b)) || (m.length ? null : e.etape.bat); }; // le chantier à lancer maintenant, null s'il faut attendre
 function suiviTuto(e) { // ce qui se passe pendant l'étape : attente, compte, conseil
   const k = e.etape.cle, c = e.c;
   if (e.etape.bat) { const b = batTuto(e), f = c.file.find(f => f.b === (b || e.etape.bat)) || !b && c.file.find(f => M.manque(c, B[e.etape.bat].requis).some(([r]) => r === f.b)); if (f) return `${B[f.b].nom} niveau ${f.n} en chantier : ${minuterie(f.deb, f.fin)}`; return b && M.refusBatiment(S, c, b) === "Ressources insuffisantes" ? "Il manque des ressources : elles arrivent peu à peu." : ""; }
-  if (k === "troupe") return `${e.revers ? "Ta troupe est tombée. Voici de quoi la reformer. " : ""}${Math.min(TU.troupe, (c.unites.epeiste || 0) + c.forme.reduce((n, f) => n + (f.u === "epeiste" ? f.reste : 0), 0))} sur ${TU.troupe}`;
+  if (k === "troupe") return `${e.revers ? "Ta troupe est tombée. Voici de quoi la reformer. " : ""}Épéistes\u00a0: ${Math.min(TU.troupe, (c.unites.epeiste || 0) + c.forme.reduce((n, f) => n + (f.u === "epeiste" ? f.reste : 0), 0))} sur ${TU.troupe}`;
   if (k === "attaque" && e.enRoute) return `Tes soldats arrivent dans ${minuterie(e.enRoute.dep, e.enRoute.arr)}`;
   return k === "pillage" && e.v.pret > S.t ? `Le village se repose encore ${minuterie(0, e.v.pret)}` : "";
 }
+const resteTuto = e => TU.troupe - (e.c.unites.epeiste || 0) - e.c.forme.reduce((n, f) => n + (f.u === "epeiste" ? f.reste : 0), 0), QTE_TUTO = "r-epeiste";
 function cibleTuto(e) { // le bouton à toucher maintenant, selon la fenêtre et la vue ouvertes
   const k = e.etape.cle, v = e.v.id, fermer = '#fen [data-act="fermer"]', ville = b => ouvert ? fermer : vue !== "cite" ? '#h-gauche [data-act="vue:cite"]' : `#vue .bat[data-act="ouvrir:${b}"]`, carte = () => ouvert ? fermer : vue !== "carte" ? '#h-gauche [data-act="ile"]' : `#vue [data-act="village:${v}"]`;
-  if (k === "humeur") return ouvert?.village === v ? "#panneau .cote-v .humeur" : null; if (e.etape.bouton) return null;
+  if (k === "humeur" && ouvert?.village === v) return "#panneau .cote-v .humeur"; if (e.etape.bouton) return '#h-tuto [data-act="suiteTuto"]';
   if (k === "senat") return ville("conseil");
   if (e.etape.bat) { const b = batTuto(e); if (!b || M.refusBatiment(S, e.c, b)) return null; const act = `[data-act="construire:${b}"]`; return ouvert?.bat === "conseil" || ouvert?.bat === b ? "#panneau " + act : chantiers && vue === "cite" && !ouvert ? "#vue " + act : ville("conseil"); }
-  if (k === "troupe") return ouvert?.bat !== "caserne" ? ville("caserne") : $('#panneau [data-act^="recruter:epeiste"]') ? '#panneau [data-act^="recruter:epeiste"]' : '#panneau [data-act="choisir:sel-caserne:epeiste"]';
+  if (k === "troupe") return ouvert?.bat !== "caserne" ? ville("caserne") : !$('#panneau [data-act^="recruter:epeiste"]') ? '#panneau [data-act="choisir:sel-caserne:epeiste"]' : num(QTE_TUTO) >= resteTuto(e) || !$(`#panneau [data-act^="max:${QTE_TUTO}:"]:not([data-act$=":0"])`) ? '#panneau [data-act^="recruter:epeiste"]' : `#panneau [data-act^="max:${QTE_TUTO}:"]:not([data-act$=":0"])`;
   if (k === "accelerer") return '#h-tuto [data-act="accelererTuto"]';
   if (k === "attaque") return e.enRoute ? null : ouvert?.village !== v ? carte() : compte(lire("a-")).length ? `#panneau [data-act^="envoyer:${v}"]` : '#panneau [data-act="toutes"]';
   const o = { demande: "demande", pillage: "pillage", ameliorer: "developpement" }[k];
@@ -320,17 +320,31 @@ function dessinerTuto() {
   if (!bloque && !pause) for (let i = 0; i < 20; i++) { // les étapes accomplies s'enchaînent
     const e = M.etatTuto(S); if (!e?.fait) break; M.suivreTuto(S); if (e.etape.gain) avis(`Reçu : ${e.etape.gain.map((n, k) => n ? `${nb(n)} ${D.ressources[M.RES[k]].toLowerCase()}` : "").filter(Boolean).join(", ")}`); if (Date.now() - dernierSon > 600) { dernierSon = Date.now(); Sons.jouer("quete"); }
   }
+  if (!bloque && !pause && M.aiderTuto(S)) avis("Les anciens te font parvenir ce qui te manque");
   const e = M.etatTuto(S); if (!e) { poser("#h-tuto", ""); cibleT = null; return; }
   if (e.etape.cle === "senat" && ouvert?.bat === "conseil") { S.tuto.senat = true; return dessinerTuto(); }
   const x = e.etape, suivi = suiviTuto(e), court = ouvert || cercle;
-  poser("#h-tuto", `<article class="tuto ${court ? "court" : ""} ${x.bouton || x.bouton2 ? "a-bouton" : ""}"><span class="buste">${portraitRecit(x.qui)}</span><div class="mots-t"><small>${voixTuto(x.qui)}<span>${e.i} / ${e.n}</span></small><h3>${texteTuto(x.nom, e)}</h3><p class="dit-t">${texteTuto(x.dit, e)}</p>${x.consigne || suivi ? `<p class="but-t">${x.consigne ? `<b>${texteTuto(x.consigne, e)}</b> ` : ""}${suivi}</p>` : ""}</div>
-    <div class="rang-t">${x.bouton ? btn("suiteTuto", x.bouton) : x.action ? btn(x.action, x.bouton2) : ""}${x.cle === "fin" ? "" : `<button class="lien-t" data-act="passerTuto">Passer le tutoriel</button>`}</div></article>`);
+  poser("#h-tuto", `<article class="tuto ${court ? "court" : ""} ${x.bouton || x.bouton2 ? "a-bouton" : ""}"><span class="buste">${portraitRecit(TU.qui)}</span><div class="mots-t"><small>${NOMS_RECIT[TU.qui]}<span>${e.i} / ${e.n}</span></small><h3>${texteTuto(x.nom, e)}</h3><p class="dit-t">${texteTuto(x.dit, e)}</p>${x.info || suivi ? `<p class="but-t">${x.info ? `<b>${texteTuto(x.info, e)}</b>` : suivi}</p>` : ""}</div>
+    <div class="rang-t">${x.bouton ? btn("suiteTuto", x.bouton) : x.action ? btn(x.action, x.bouton2) : ""}</div></article>`);
+  $("#ihm").style.setProperty("--tuto", Math.ceil($("#h-tuto").getBoundingClientRect().height / echelle()) + "px"); // hauteur laissée libre sous les fenêtres du téléphone
   cibleT = cibleTuto(e); const cle = `${x.cle} ${cibleT} ${vue}`;
   if (cle !== vuT) { vuT = cle; const b = cibleT && $(cibleT); if (b) { // une seule fois : amène la cible à l'écran, puis laisse le joueur bouger
     if (b.closest("#panneau")) { const r = b.getBoundingClientRect(), p = $("#panneau").getBoundingClientRect(); if (r.top < p.top || r.bottom > p.bottom) b.scrollIntoView({ block: "center" }); }
     else if (cibleT.startsWith("#vue")) { if (vue === "carte") { if (!cercle) degager(e.v); } else { const r = b.getBoundingClientRect(), X = r.left + r.width / 2, Y = r.top + r.height / 2; if (X < innerWidth * (couche() ? .28 : .12) || X > innerWidth * (couche() ? .5 : .8) || Y < innerHeight * .15 || Y > innerHeight * .6) Scene.viserBat(cibleT.match(/:(\w+)"/)[1]); } } } }
   viserTuto();
 }
+// Pendant le tutoriel, seuls répondent le bouton montré, les réglages de quantité de sa fenêtre, et ce qui permet de revenir ou de régler le jeu.
+const TOUJOURS_TUTO = ["suiteTuto", "accelererTuto", "fermer", "quitter", "reprendre", "vitesse", "zoom", "pref", "oter"], PAGES_LIBRES = ["reglages", "sons", "aide"];
+function permisTuto(b) {
+  const e = M.etatTuto(S); if (!e) return true; const act = b.dataset.act, [a, p] = act.split(":"), k = e.etape.cle, c = cibleTuto(e), v = e.v.id;
+  if (TOUJOURS_TUTO.includes(a) || a === "page" && PAGES_LIBRES.includes(p) || c && b.matches(c)) return true;
+  if (b.closest("#fen") && PAGES_LIBRES.includes(ouvert?.page)) return true;
+  if (act === "vue:cite" || act === "ile") return !ouvert; // aller et venir entre la ville et l'île
+  if (k === "troupe") return ouvert?.bat === "caserne" && ["pas", "max"].includes(a);
+  if (["attaque", "demande", "pillage", "ameliorer"].includes(k) && ouvert?.village === v) return ["pas", "max", "toutes"].includes(a);
+  return false;
+}
+function refuserTuto() { vuT = ""; Sons.jouer("refus"); rendre(); $("#t-cible").getAnimations?.().forEach(a => a.id === "appel" && a.cancel()); const a = $("#t-cible").animate?.([{ scale: 1.5, filter: "brightness(1.6)" }, { scale: 1, filter: "none" }], { duration: 450, easing: "ease-out" }); if (a) a.id = "appel"; } // la vue revient sur la cible, et l'anneau attire l'œil
 function viserTuto() { // anneau et flèche sur la cible, qui bouge avec la carte
   const z = $("#t-cible"), b = cibleT && !pause && !bloque ? $(cibleT) : null; if (!b || b.disabled) { z.hidden = true; return; }
   let r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2, sur = document.elementFromPoint(x, y), zone = b.closest("#fen,#vue,#h-tuto,#h-gauche");
@@ -341,8 +355,8 @@ function viserTuto() { // anneau et flèche sur la cible, qui bouge avec la cart
   if (!r.width || !sur || !zone.contains(sur)) { z.hidden = true; return; }
   const m = 5, bas = r.top < 70; z.hidden = false; z.classList.toggle("dessous", bas); z.classList.toggle("rond-t", zone.id === "vue"); z.classList.toggle("sans-fl", zone.id === "h-tuto"); Object.assign(z.style, { left: r.left - m + "px", top: r.top - m + "px", width: r.width + 2 * m + "px", height: r.height + 2 * m + "px" });
 }
-const pageElan = () => M.elan(S, cite()) ? `<p>Récompense du tutoriel, dans toutes tes cités :</p><div class="effet"><span>Production de ressources</span><b class="oui">+${TU.bonus.production * 100} %</b><span>Vitesse de formation, caserne et port</span><b class="oui">+${TU.bonus.formation * 100} %</b><span>Temps restant</span><b>${minuterie(0, S.elanFin)}</b></div><p class="note">Les troupes commandées avant le bonus gardent leur durée de départ.</p>` : "<p>L'élan des débuts est terminé.</p>";
-const reprise = () => S.tuto?.passe ? `<h3>Tutoriel</h3><p class="note">Il reprend à l'étape où tu l'as laissé. La récompense t'attend à la fin.</p><div class="rang">${btn("reprendreTuto", "Reprendre le tutoriel")}</div>` : "";
+const pageElan = () => M.elan(S, cite()) ? `<p>La faveur des dieux s'étend à toutes tes cités :</p><div class="effet"><span>Production de ressources</span><b class="oui">+${TU.bonus.production * 100} %</b><span>Vitesse de formation, caserne et port</span><b class="oui">+${TU.bonus.formation * 100} %</b><span>Temps restant</span><b>${minuterie(0, S.elanFin)}</b></div><p class="note">Les troupes commandées avant le bonus gardent leur durée de départ.</p>` : "<p>L'élan des débuts est terminé.</p>";
+const reprise = () => S.tuto?.passe ? `<h3>Tutoriel</h3><p class="note">Il reprend à l'étape où tu l'as laissé. Il dure quelques minutes et guide chaque geste jusqu'à la récompense.</p><div class="rang">${btn("reprendreTuto", "Reprendre le tutoriel")}</div>` : "";
 // ---------- Premier port et marchand phénicien (réglages : large et marchand dans donnees.js) ----------
 const hote = () => S.marchand.cite === null ? null : S.cites[S.marchand.cite];
 const parole = (qui, titre, L) => `<div class="recit ${qui}"><span class="buste">${portraitRecit(qui)}</span><div><small>${D.personnages[qui]}</small><h3>${titre}</h3>${L.map(p => `<p>${p}</p>`).join("")}</div></div>`;
@@ -366,6 +380,7 @@ function pageMarchand() {
     <div class="offres-m"><h4>Offre</h4>${Q.offres.map(ligne).join("")}</div></div>`;
 }
 function conter() { // une nouvelle étape, ou une étape accomplie, s'ouvre d'elle-même dès qu'aucune fenêtre ne gêne
+  if (M.etatTuto(S)) return;
   if (S.large && !S.large.vu && !ouvert && !pause && !chantiers) { S.large.vu = true; ouvrir({ page: "large" }); dernierSon = Date.now(); Sons.jouer("recit"); return; }
   const e = M.etatRecit(S), cle = e ? e.i + (e.fait ? "f" : "") : "";
   if (!e || S.recit.montre === cle || ouvert || pause || chantiers) return;
@@ -532,6 +547,7 @@ function vif() { // pendant qu'un curseur glisse, seuls les éléments « vif »
 function rendre() {
   conter();
   if (!S.cites[courante]?.joueur) courante = S.cites.find(c => c.joueur).id;
+  const guide = M.etatTuto(S); if (guide) { courante = guide.c.id; chantiers = false; } // le tutoriel se joue dans la première ville
   cadrer(); const v = $("#vue"); v.className = "plan" + (vue === "cite" || PREFS.noms ? "" : " sansnoms");
   poser("#vue", vue === "carte" ? vueCarte() : vueCite()); Scene.montrer(vue);
   dessinerBarre(); if (M.tutoActif(S)) poser("#h-recit", ""); else dessinerRecit(); dessinerGauche(); dessinerDroite(); dessinerBas();
@@ -605,8 +621,8 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   unitesV: (v, k) => { const x = M.lieu(S, v), o = M.offreUnites(x, +k), r = M.demanderUnites(S, cite(), x, +k); if (r) return r; if (!x.conquis) { sonnerRevolte(); avis(`${o.n} ${plur(o.u, o.n)} pour toi, mais ${x.nom} se révolte ! Il faut le reconquérir`); return; } Sons.jouer("renfort"); avis(`${o.n} ${plur(o.u, o.n)} ${o.n > 1 ? "rejoignent" : "rejoint"} ${cite().nom}`); },
   developper: v => { const x = M.lieu(S, v), n = x.niv, r = M.developper(S, cite(), x, Object.fromEntries(M.RES.map(k => [k, num("dv-" + k)]))); if (r) return r; for (const k of M.RES) delete form["dv-" + k]; if (x.niv > n) { Sons.jouer("niveau"); avis(`${x.nom} atteint le niveau ${x.niv}`); } else avis("Ressources envoyées au village"); },
   troquer: v => { const r = M.troquer(S, cite(), M.lieu(S, v), num("tr-n")); if (r) return r; delete form["tr-n"]; avis("Les marchands sont en route"); }, donnerVillages: () => { const r = M.donnerVillages(S, cite()); if (r) return r; avis("Les villages de l'île sont à toi"); },
-  suiteTuto: () => { const fin = M.etatTuto(S)?.etape.cle === "fin", g = M.etatTuto(S)?.etape.gain, r = M.suivreTuto(S); if (r) return r; if (g) avis(`Reçu : ${nb(g[0])} de chaque ressource`); if (fin) { cercle = null; ouvrir({ page: "elan" }); } },
-  accelererTuto: () => { const r = M.accelererTuto(S); if (r) return r; avis("Ta troupe est prête"); }, passerTuto: () => { M.passerTuto(S, true); avis("Tutoriel mis de côté. Tu peux le reprendre dans l'Aide ou les Réglages"); },
+  suiteTuto: () => { const fin = M.etatTuto(S)?.etape.cle === "fin", g = M.etatTuto(S)?.etape.gain, r = M.suivreTuto(S); if (r) return r; if (g) avis(`Reçu : ${nb(g[0])} de chaque ressource`); if (fin) { cercle = null; avis(""); ouvrir({ page: "elan" }); } },
+  accelererTuto: () => { const r = M.accelererTuto(S); if (r) return r; avis("Ta troupe est prête"); },
   reprendreTuto: () => { M.passerTuto(S, false); vuT = ""; ouvert = null; },
   essaiTuto: () => { if (!S.avantTest) return "Ce bouton sert dans la ville de test"; if (!form.essaiT) { form.essaiT = 1; return; } const c = S.cites.find(x => x.joueur && S.maisons[x.ile] === "moi"); if (!c) return "Il faut une cité sur ton île de départ"; courante = c.id; M.remettreAZero(S, c); M.commencerTuto(S, c); S.vitesse = 1; form = {}; reduites = []; vuT = ""; vue = "cite"; chantiers = false; ouvert = null; Scene.recentrer(); sauver(true); avisFin = 0; },
   suiteRecit: () => { const cle = M.etatRecit(S)?.etape.cle, r = M.suivreRecit(S, cite()); if (r) return r; Sons.jouer("quete"); const e = M.etatRecit(S); S.recit.montre = e ? e.i + (e.fait ? "f" : "") : ""; if (!e || ouvert?.page !== "quete") ouvrir({ page: "recit" }); if (cle === "navire") avis("Un navire de colons rejoint tes troupes"); },
@@ -631,7 +647,7 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
   neuf: d => { if (form.neuf !== d) { form.neuf = d; return; } form = {}; reduites = []; S = M.nouvelle(d); S.testVu = true; courante = 0; vue = "cite"; ouvert = null; sauver(true); },
 };
 function agir(e) {
-  const b = e.target.closest?.("[data-act]"); if (!b) { if ((liste || cercle) && !e.target.closest?.(".liste")) { liste = ""; if (!e.target.closest?.("#ihm")) cercle = null; rendre(); } return; } if (b.disabled) return; $("#bulle").hidden = true;
+  const b = e.target.closest?.("[data-act]"); if (!b) { if ((liste || cercle) && !e.target.closest?.(".liste")) { liste = ""; if (!e.target.closest?.("#ihm") && !M.tutoActif(S)) cercle = null; rendre(); } return; } if (b.disabled) return; $("#bulle").hidden = true; if (!permisTuto(b)) { pointeur = false; return refuserTuto(); }
   pointeur = false; const [a, ...p] = b.dataset.act.split(":"); if (a !== "liste" && a !== "oublier") liste = ""; if (!["village", "vitesse", "zoom", "pref"].includes(a)) cercle = null; const deja = Sons.joues, avant = ouvert, r = ACTIONS[a](...p); if (typeof r === "string") avis(r); sonnerAction(a, p, r, deja, avant);
   modif++; rendre(); sauver();
 }

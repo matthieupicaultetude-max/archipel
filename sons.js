@@ -156,7 +156,7 @@ const Sons = (() => {
   function dire(n, encore) { if (typeof VOIX === "undefined" || !VOIX.includes(n)) n = null; if (n === replique && !encore) return parler(); taire(); replique = n; dite = !n; parler(); }
   function parler() {
     if (dite || !ctx || ctx.state !== "running" || !reglage.actif || !reglage.voix) return; const n = replique; dite = true;
-    enregistrement(n).then(b => { if (replique !== n || parole) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g).connect(voix); s.onended = () => { if (parole?.s === s) parole = null; }; parole = { s, g, n }; s.start(ctx.currentTime + .3);
+    enregistrement(n).then(b => { if (replique !== n || parole) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g).connect(voix); s.onended = () => { if (parole?.s === s) parole = null; }; parole = { s, g, n }; s.start(ctx.currentTime + .5);
       const suivante = VOIX[VOIX.indexOf(n) + 1]; if (suivante) enregistrement(suivante).catch(() => {}); }).catch(e => console.warn("Voix", e)); // la suivante est chargée d'avance
   }
   function jouer(nom, { v = 1, haut = 1 } = {}) {
