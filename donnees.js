@@ -118,8 +118,8 @@ const DONNEES = {
     muraille: { nom: "Remparts", max: 20, pop: 1, requis: { conseil: 3, caserne: 1 }, texte: "Renforce toutes les troupes qui défendent la cité." },
     academie: { nom: "Académie", max: 36, pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Donne 4 points de recherche par niveau. Chaque recherche en occupe quelques-uns et coûte un point de savoir, gagné par les quêtes." },
     marche:   { nom: "Marché", max: 15, pop: 1, requis: { conseil: 3, entrepot: 3 }, texte: "Échange les ressources et ravitaille tes autres cités." },
-    cachette: { nom: "Grotte", max: 10, pop: 1, requis: { conseil: 5, marche: 1 }, texte: "Protège une part des ressources du pillage et finance les espions." },
-    port:     { nom: "Port", max: 20, pop: 2, requis: { conseil: 6, scierie: 5, academie: 2 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
+    cachette: { nom: "Grotte", max: 10, pop: 1, requis: { conseil: 10, entrepot: 7, marche: 4 }, texte: "Protège une part des ressources du pillage et finance les espions." },
+    port:     { nom: "Port", max: 20, pop: 2, requis: { conseil: 12, scierie: 10, cachette: 3 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
     temple:   { nom: "Temple", max: 25, pop: 1, requis: { conseil: 5, academie: 3 }, texte: "Honore une divinité. Elle accorde sa faveur, qui paie les sorts et les unités mythiques." },
   },
 
@@ -480,7 +480,7 @@ const DONNEES = {
   },
 
   // ---------- Quêtes de construction ----------
-  // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois qu'elle est terminée : une par bâtiment à débloquer, menées en parallèle. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
+  // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois la série nommée terminée : une par bâtiment à débloquer. « Ruée vers l'argent ! » réunit les améliorations de production et mène à la Grotte, puis ouvre celle du Port. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
   // Étape : [nom, bâtiment ou liste de bâtiments, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
   // Une étape { cle } est une scène jouée sur la carte (« La discipline d'abord ») : règles dans la section « Discipline » de moteur.js. dit : avant ; reussi : une fois accomplie ; attente : consigne quand aucun village ne convient. {village}, {soldats}, {frondeurs}, {garde} : remplacés à l'affichage, dans consigne seulement. dit et reussi sont lus par la voix du capitaine (voix/C01.mp3 à C11.mp3 : avant puis après pour chaque scène, puis un par chantier) : garder les mêmes mots, sans valeur qui change, comme le nom d'un village ; « six » et « trente » sont écrits en toutes lettres dans les textes.
   // Réglages des scènes. soldats : renfort minimal au village encerclé ; frondeurs : ceux qui se rendent ; garde : défense du deuxième village ; trajet : durée maximale de la marche, en secondes, aller comme retour.
@@ -497,6 +497,19 @@ const DONNEES = {
       "Chaque maçon et chaque soldat mange à ta table. La ferme décide du nombre de bras de la cité.",
       "Un grand Sénat presse les chantiers et ouvre la voie à de nouveaux bâtiments. Ensuite, nous verrons plus grand.",
     ] },
+    { id: "s_argent", nom: "Ruée vers l'argent !", bat: "cachette", apres: "s_production", etapes: [
+      ["Du bruit dans la vallée", ["scierie", "carriere", "mine"], 5, [1050, 850, 800]],
+      ["Les greniers débordent", "entrepot", 7, [350, 650, 250]],
+      ["Le Sénat voit grand", "conseil", 10, [550, 750, 450], 10],
+      ["Le marché ne désemplit plus", "marche", 4, [400, 550, 450]],
+      ["Au fond de la grotte", "cachette", 1, [300, 500, 500], 10],
+    ], dit: [
+      "On a trouvé un filon ! Toute la vallée veut sa part. Fais grandir la mine, la carrière et la scierie ensemble, et la richesse suivra.",
+      "Tout arrive en même temps : le bois, la pierre, l'argent. Il me faut un entrepôt plus grand avant ce soir.",
+      "Une ville riche attire les ambitieux. Il lui faut un Sénat solide pour décider où va chaque pièce.",
+      "Tant de ressources qui dorment, c'est du gâchis. Agrandis le marché, et faisons-les circuler.",
+      "Tout le monde sait que nous sommes riches, maintenant. J'ai trouvé une grotte sèche, avec une seule entrée. Mettons l'argent à l'abri.",
+    ] },
     { id: "s_marche", bat: "marche", apres: "s_production", etapes: [
       ["De la place pour les stocks", "entrepot", 3, [200, 200, 100]],
       ["Les étals s'installent", "marche", 1, [240, 160, 120], 10],
@@ -504,40 +517,10 @@ const DONNEES = {
       "Les marchands veulent voir des réserves avant de venir. Montrons-leur.",
       "Les tentes sont tissées et la place est balayée. Il ne manque que les étals.",
     ] },
-    { id: "s_port", bat: "port", apres: "s_production", etapes: [
-      ["Des haches neuves", "scierie", 3, [150, 100, 80]],
-      ["Du bois de charpente", "scierie", 5, [230, 160, 130]],
-      ["Parler d'une seule voix", "conseil", 6, [360, 290, 200]],
-      ["Le chantier naval se prépare", "scierie", 8, [460, 320, 290], 10],
-      ["Des cartes et des étoiles", "academie", 2, [460, 390, 320]],
-      ["La première coque", "port", 1, [580, 460, 390], 20],
-    ], dit: [
-      "Les haches sont émoussées. Avec de bons outils, nous irons deux fois plus vite.",
-      "Il me faut du bois droit, sans nœuds, pour les quais.",
-      "Les pêcheurs veulent un port, les bergers n'en veulent pas. Au Sénat de trancher.",
-      "Les quais, les pontons, les coques : j'ai fait le compte, et il faut encore du bois.",
-      "Construire un navire est une chose. Savoir où il va en est une autre.",
-      "La mer est à cent pas. Il est temps de la toucher.",
-    ] },
     { id: "s_muraille", bat: "muraille", apres: "s_production", etapes: [
-      ["Des blocs bien taillés", "carriere", 3, [120, 150, 80]],
-      ["La pierre à bâtir", "carriere", 5, [230, 230, 130]],
       ["Le premier rempart", "muraille", 1, [290, 260, 200], 10],
     ], dit: [
-      "Des blocs mal taillés, et c'est le mur qui tombe. Prenons le temps.",
-      "Il m'en faut encore, et de la plus dure. Un rempart avale la pierre.",
       "J'ai tracé la ligne à la craie tout autour de la ville. Posons la première pierre.",
-    ] },
-    { id: "s_cachette", bat: "cachette", apres: "s_production", etapes: [
-      ["Creuser plus loin", "mine", 3, [120, 80, 150]],
-      ["L'éclat de l'argent", "mine", 5, [200, 130, 230]],
-      ["Le secret bien gardé", "conseil", 5, [290, 230, 260]],
-      ["Au fond de la grotte", "cachette", 1, [260, 260, 320], 10],
-    ], dit: [
-      "Le filon plonge. Il faudra étayer, mais il en vaut la peine.",
-      "L'argent sort bien. Trop bien : des curieux rôdent.",
-      "Seuls quelques anciens doivent savoir où nous cachons l'argent. Choisissons-les bien.",
-      "J'ai trouvé une grotte sèche, avec une seule entrée. Personne d'autre ne la connaît.",
     ] },
     { id: "s_academie", nom: "La discipline d'abord", bat: "academie", apres: "s_production", qui: "capitaine", etapes: [
       { cle: "siege", nom: "Des frondes dans la nuit", gain: [100, 100, 100], consigne: "Envoie au moins {soldats} soldats à {village}.", attente: "Tiens un village de ton île.", bouton: "Envoyer les soldats",
@@ -563,14 +546,23 @@ const DONNEES = {
       "Le vote est passé, de deux voix. Faisons venir les maîtres avant qu'ils ne changent d'avis.",
       "Les bancs sont prêts, l'encre aussi. Ouvre les portes : la première leçon sera la fronde, et nous aurons enfin nos propres frondeurs.",
     ] },
+    { id: "s_port", bat: "port", apres: "s_argent", etapes: [
+      ["Du bois de charpente", "scierie", 10, [550, 750, 500], 10],
+      ["Parler d'une seule voix", "conseil", 12, [600, 900, 700]],
+      ["De quoi payer les équipages", "cachette", 3, [600, 700, 900]],
+      ["La première coque", "port", 1, [580, 460, 390], 20],
+    ], dit: [
+      "Les quais, les pontons, les coques : j'ai fait le compte. Il me faut du bois droit, sans nœuds, et beaucoup.",
+      "Les pêcheurs veulent un port, les bergers n'en veulent pas. Au Sénat de trancher.",
+      "Un équipage se paie d'avance, et en argent. Creuse la grotte plus profond, qu'on ait de quoi tenir.",
+      "La mer est à cent pas. Il est temps de la toucher.",
+    ] },
     { id: "s_temple", bat: "temple", apres: "s_production", etapes: [
-      ["Des jarres pleines", "entrepot", 5, [260, 290, 160]],
-      ["Le marbre des autels", "carriere", 6, [320, 390, 260], 10],
+      ["Des questions sans réponse", "academie", 2, [580, 680, 420], 10],
       ["Lire dans les étoiles", "academie", 3, [520, 520, 460]],
       ["La maison des dieux", "temple", 1, [580, 580, 580], 20],
     ], dit: [
-      "De l'huile, du vin, du grain : les offrandes prennent de la place.",
-      "Je connais une veine de marbre blanc. Il faut creuser plus profond.",
+      "Où bâtir, et pour quel dieu ? Je sais tailler le marbre, pas lire les présages. Il nous faut des savants.",
       "L'entrée du temple doit regarder le lever du soleil. Demandons à ceux qui savent.",
       "Le sol est béni et le marbre est taillé. Offrons-leur une maison.",
     ] },
@@ -585,8 +577,8 @@ const DONNEES = {
     { id: "cite", nom: "Bâtisseur", icone: "bat_conseil", qui: "architecte", quetes: [
       { nom: "Premières poutres", texte: "Termine 5 chantiers.", dit: "Une ville qui grandit, ça s'entend : des scies, des marteaux, des ordres criés. Fais-moi du bruit.", but: ["stat", "chantiers", 5], gain: 100, voir: "ouvrir:conseil" },
       { nom: "Un nom sur la carte", texte: "Atteins 150 points au classement.", dit: "Les cartographes passent sans s'arrêter. Donnons-leur une raison de tremper leur plume.", but: ["points", 150], gain: 150, voir: "page:rang" },
-      { nom: "Ni trop, ni trop peu", texte: "Porte la scierie, la carrière et la mine d'argent au niveau 5 dans une même cité.", dit: "Trop de bois et pas de pierre, et le chantier s'arrête. Garde tes trois sources au même pas.", but: ["trio", 5], gain: 250, voir: "ouvrir:conseil" },
-      { nom: "Des réserves pour l'hiver", texte: "Améliore l'entrepôt au niveau 7.", dit: "L'été rend les gens insouciants. Moi, je compte les jarres.", but: ["bat", "entrepot", 7], gain: 400 },
+      { nom: "Ni trop, ni trop peu", texte: "Porte la scierie, la carrière et la mine d'argent au niveau 7 dans une même cité.", dit: "Trop de bois et pas de pierre, et le chantier s'arrête. Garde tes trois sources au même pas.", but: ["trio", 7], gain: 350, voir: "ouvrir:conseil" },
+      { nom: "Des réserves pour l'hiver", texte: "Améliore l'entrepôt au niveau 10.", dit: "L'été rend les gens insouciants. Moi, je compte les jarres.", but: ["bat", "entrepot", 10], gain: 500 },
       { nom: "La voix du peuple", texte: "Atteins 600 points au classement.", dit: "Quand la ville est belle, on en parle au marché. Et quand on en parle, on y vient.", but: ["points", 600], gain: 600, voir: "page:rang" },
       { nom: "Derrière les murs", texte: "Élève les remparts au niveau 5.", dit: "Personne ne remercie un mur en temps de paix. On le bénit au premier assaut.", but: ["bat", "muraille", 5], gain: 900 },
       { nom: "L'appel du large", texte: "Améliore le port au niveau 2.", dit: "Mes charpentiers regardent la mer en mangeant. Il est temps de leur donner un vrai quai.", but: ["bat", "port", 2], gain: 1200 },

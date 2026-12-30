@@ -79,6 +79,7 @@ const Moteur = (D => {
   const peutPayer = (c, cout) => cout.every((v, i) => c.res[RES[i]] >= v);
   const payer = (c, cout) => cout.forEach((v, i) => c.res[RES[i]] -= v);
   const manque = (c, requis) => Object.entries(requis || {}).filter(([b, n]) => c.niv[b] < n);
+  const manqueBat = (c, b) => c.niv[b] ? [] : manque(c, B[b].requis); // conditions du premier niveau seulement : un bâtiment déjà debout continue de grandir
   const prochainNiveau = (c, b) => c.file.reduce((m, f) => f.b === b ? Math.max(m, f.n) : m, c.niv[b]) + 1;
 
   // ---------- Actions : renvoient null si tout va bien, sinon la raison ----------
@@ -86,7 +87,7 @@ const Moteur = (D => {
   function refusBatiment(S, c, b, remise) { // remise : payer en or pour réduire le coût
     const n = prochainNiveau(c, b);
     if (n > B[b].max) return "Niveau maximal atteint";
-    const m = manque(c, B[b].requis);
+    const m = manqueBat(c, b);
     if (m.length) return "Il faut : " + m.map(([x, l]) => `${B[x].nom} ${l}`).join(", ");
     if (c.file.length >= placesFile(S, c)) return "File de construction pleine";
     const cout = coutChantier(b, n, remise, c);
@@ -1202,7 +1203,7 @@ const Moteur = (D => {
     const epargne = etendre(S, c);
     if (c.file.length < 2) {
       const besoinFerme = popLibre(S, c) < popMax(c) * 0.12;
-      const plan = Object.keys(D.planIA).filter(b => !manque(c, B[b].requis).length && prochainNiveau(c, b) <= B[b].max)
+      const plan = Object.keys(D.planIA).filter(b => !manqueBat(c, b).length && prochainNiveau(c, b) <= B[b].max)
         .sort((x, y) => prochainNiveau(c, x) / D.planIA[x] - prochainNiveau(c, y) / D.planIA[y]);
       if (epargne) plan.length = 0; if (besoinFerme) plan.unshift("ferme");
       for (const b of plan.slice(0, 3)) {
@@ -1393,6 +1394,11 @@ const Moteur = (D => {
     if (S.series === 2) { // parties d'avant « La discipline d'abord » : l'académie commencée continue après les deux scènes ajoutées
       const Q = S.quetes; S.series = 3; if (Q.s_academie) Q.s_academie = Math.min(serieD.etapes.length, Q.s_academie + 2);
     }
+    if (S.series === 3) { // parties d'avant « Ruée vers l'argent ! » : elle remplace la série de la Grotte et reprend les étapes de production des autres
+      const Q = S.quetes, p = Q.s_port || 0, m = Q.s_muraille || 0, g = Q.s_cachette || 0, t = Q.s_temple || 0; S.series = 4; delete Q.s_cachette;
+      if (S.avantTest && !S.aZero) { const a = Q.s_academie; finirSeries(S); Q.s_academie = a; }
+      else for (const [id, n] of Object.entries({ s_argent: +(p >= 2 && m >= 2 && g >= 2), s_port: p >= 6 ? 4 : 0, s_muraille: +(m >= 3), s_temple: Math.max(t - 1, +(p >= 5)) })) if (n || Q[id]) Q[id] = n; // étape déjà payée ailleurs : passée
+    }
     S.faveur ||= {}; S.fureur ??= S.avantTest ? R.fureurMax : 0;
     if (S.magie !== 2) { // sorts d'avant les chiffres de Grepolis : ceux qui étaient en cours s'arrêtent
       for (const c of S.cites) c.sorts = []; for (const m of S.trajets) delete m.sorts;
@@ -1440,13 +1446,13 @@ const Moteur = (D => {
     return c;
   }
   function nouvelle(difficulte = "equilibre", graine = Date.now() | 0) {
-    const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, series: 3, discipline: null, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
+    const S = { v: 1, magie: 2, academie: 1, fureur: 0, or: 0, adminFin: 0, negociantFin: 0, messages: [], notes: "", signets: [], t: 0, graine, difficulte, vitesse: R.vitesseDepart, compteur: 0, signal: 0, savoir: 0, quetes: {}, series: 4, discipline: null, faveur: {}, trajets: [], rapports: [], stats: { victoires: 0 }, protection: R.protectionHeures * 3600, active: 0 };
     S.carte = 2; const { places, iles } = attribuer(DEPARTS[Math.floor(alea(S) * DEPARTS.length)]); S.maisons = iles;
     S.cites = D.cites.map((d, id) => creerCite({ ...d, ...capitale(places[id]) }, id)); S.concours = neufConcours(0); S.monuments = neufMonuments(); S.villages = neufsVillages(); S.pirates = neufsPirates(S.graine, 0); S.recit = neufRecit(); S.large = null; S.marchand = neufMarchand(S.graine); commencerTuto(S);
     return S;
   }
 
-  return { elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, relancerRecit, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };
