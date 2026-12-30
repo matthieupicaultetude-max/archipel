@@ -1,2 +1,2 @@
 // Répliques du tutoriel qui ont une voix, dans voix/. Écrit par outils/preparer_voix.py.
-const VOIX = ["01", "02"];
+const VOIX = ["01", "02", "04", "05", "06"];

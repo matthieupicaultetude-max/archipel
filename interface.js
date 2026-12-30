@@ -288,11 +288,11 @@ function dessinerRecit() {
 const TU = D.tutoriel, BONUS_TUTO = `Élan des débuts : production +${TU.bonus.production * 100} %, troupes formées ${TU.bonus.formation * 100} % plus vite`;
 const signeElan = `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#2f7d2b" stroke="#ffd766" stroke-width="1.6"/><path d="M10 4l5 6h-3v5H8v-5H5z" fill="#ffe9a8"/></svg>`;
 const voixTuto = q => q === "conseiller" ? NOMS_RECIT.conseiller : D.personnages[q];
-const texteTuto = (t, e) => ech(t.replace(/\{(\w+)\}/g, (_, k) => ({ village: e.v.nom, cite: e.c.nom, humeur: Math.floor(M.humeur(S, e.v)), troupe: TU.troupe })[k]));
-const batTuto = e => { const m = M.manque(e.c, B[e.etape.bat].requis).map(([b]) => b); return m.find(b => !e.c.file.some(f => f.b === b)) || (m.length ? null : e.etape.bat); }; // le chantier à lancer maintenant, null s'il faut attendre
+const texteTuto = (t, e) => ech(t.replace(/ ([!?:;%])/g, "\u00a0$1").replace(/\{(\w+)\}/g, (_, k) => ({ village: e.v.nom, cite: e.c.nom, humeur: Math.floor(M.humeur(S, e.v)), troupe: TU.troupe })[k]));
+const batTuto = e => { if (e.c.file.some(f => f.b === e.etape.bat)) return null; const m = M.manque(e.c, B[e.etape.bat].requis).map(([b]) => b); return m.find(b => !e.c.file.some(f => f.b === b)) || (m.length ? null : e.etape.bat); }; // le chantier à lancer maintenant, null s'il faut attendre
 function suiviTuto(e) { // ce qui se passe pendant l'étape : attente, compte, conseil
   const k = e.etape.cle, c = e.c;
-  if (e.etape.bat) { const b = batTuto(e), f = c.file.find(f => f.b === (b || M.manque(c, B[e.etape.bat].requis)[0][0])); if (f) return `${B[f.b].nom} niveau ${f.n} en chantier : ${minuterie(f.deb, f.fin)}`; return b && M.refusBatiment(S, c, b) === "Ressources insuffisantes" ? "Il manque des ressources : elles arrivent peu à peu." : ""; }
+  if (e.etape.bat) { const b = batTuto(e), f = c.file.find(f => f.b === (b || e.etape.bat)) || !b && c.file.find(f => M.manque(c, B[e.etape.bat].requis).some(([r]) => r === f.b)); if (f) return `${B[f.b].nom} niveau ${f.n} en chantier : ${minuterie(f.deb, f.fin)}`; return b && M.refusBatiment(S, c, b) === "Ressources insuffisantes" ? "Il manque des ressources : elles arrivent peu à peu." : ""; }
   if (k === "troupe") return `${e.revers ? "Ta troupe est tombée. Voici de quoi la reformer. " : ""}${Math.min(TU.troupe, (c.unites.epeiste || 0) + c.forme.reduce((n, f) => n + (f.u === "epeiste" ? f.reste : 0), 0))} sur ${TU.troupe}`;
   if (k === "attaque" && e.enRoute) return `Tes soldats arrivent dans ${minuterie(e.enRoute.dep, e.enRoute.arr)}`;
   return k === "pillage" && e.v.pret > S.t ? `Le village se repose encore ${minuterie(0, e.v.pret)}` : "";

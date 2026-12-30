@@ -457,16 +457,16 @@ const DONNEES = {
   // Première heure guidée. Règles : section « Tutoriel » de moteur.js (S.tuto) ; carte, flèche et cibles : même section dans interface.js.
   // troupe : épéistes demandés ; garde : défense du premier village ; trajet : secondes de marche vers lui, aller comme retour ; demande : la demande courte, qui n'existe que pendant le tutoriel (secondes, gain de chaque ressource).
   // bonus : récompense finale (production et vitesse de formation, en plus). Étapes : bouton = le joueur passe à la suite lui-même ; bat, niv : bâtiment demandé, lancer = la commande suffit ; gain : ressources reçues une fois l'étape accomplie.
-  // {village}, {cite}, {humeur}, {troupe} : valeurs de la partie. « dit » puis « consigne » sont lus par la voix de l'étape (voix/01.mp3 à 14.mp3, dans l'ordre) : garder les mêmes mots, sans valeur qui change.
+  // {village}, {cite}, {humeur}, {troupe} : valeurs de la partie. « dit », parfois suivi de « consigne », est lu par la voix de l'étape (voix/01.mp3 à 14.mp3, dans l'ordre) : garder les mêmes mots, sans valeur qui change.
   tutoriel: {
     troupe: 8, garde: { epeiste: 1 }, trajet: 20, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
     etapes: [
       { cle: "accueil", nom: "Bienvenue à {cite}", qui: "conseiller", dit: "La ville est petite, mais elle est à toi. Je te montre l'essentiel : bâtir, lever une troupe et tenir ton premier village.", bouton: "Commencer" },
       { cle: "senat", nom: "Le Sénat", qui: "conseiller", dit: "Tout se décide au Sénat. C'est de là que partent les ordres de construction.", consigne: "Ouvre le Sénat." },
       { cle: "visite", nom: "Le Sénat", qui: "conseiller", dit: "Chaque case est un bâtiment, avec son niveau. Pose le curseur ou le doigt dessus pour lire son prix et sa durée. Deux chantiers tiennent dans la file, et plus le Sénat est haut, plus ils vont vite.", bouton: "Continuer" },
-      { cle: "ferme", nom: "Du pain d'abord", qui: "architecte", dit: "La ferme nourrit tout le monde : sans elle, ni bâtiments ni soldats.", consigne: "Améliore la ferme au niveau 2.", bat: "ferme", niv: 2, lancer: true },
-      { cle: "conseil", nom: "Un Sénat plus grand", qui: "architecte", dit: "La file a deux places. Lance déjà le chantier suivant, il commencera tout seul.", consigne: "Améliore le Sénat au niveau 2.", bat: "conseil", niv: 2, lancer: true },
-      { cle: "caserne", nom: "La caserne", qui: "architecte", dit: "Avec un Sénat et une ferme au niveau 2, la caserne se débloque. D'autres bâtiments s'ouvriront de la même façon.", consigne: "Construis la caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
+      { cle: "ferme", nom: "Du pain d'abord", qui: "architecte", dit: "La ferme nourrit tout le monde : sans elle, ni bâtiments ni soldats. Allons voir comment la développer !", consigne: "Améliore la ferme au niveau 2.", bat: "ferme", niv: 2, lancer: true },
+      { cle: "conseil", nom: "Un Sénat plus grand", qui: "architecte", dit: "Sans administrateur, nous pouvons lancer deux ordres de chantiers, à vous l'honneur !", consigne: "Améliore le Sénat au niveau 2.", bat: "conseil", niv: 2 },
+      { cle: "caserne", nom: "La caserne", qui: "architecte", dit: "Nous avons à présent tout ce qu'il faut pour créer notre caserne ! Allons-y !", consigne: "Construis la caserne.", bat: "caserne", niv: 1, gain: [800, 100, 720] },
       { cle: "troupe", nom: "Tes premiers soldats", qui: "capitaine", dit: "Voici de quoi équiper des épéistes. Choisis leur nombre, puis valide.", consigne: "Commande {troupe} épéistes à la caserne." },
       { cle: "accelerer", nom: "Au pas de course", qui: "capitaine", dit: "D'habitude, former une troupe prend du temps. Cette fois, je m'en charge, et c'est gratuit.", consigne: "Accélère la formation.", action: "accelererTuto", bouton2: "Accélérer (gratuit)" },
       { cle: "attaque", nom: "Le premier village", qui: "capitaine", dit: "Ce village n'a qu'un seul soldat pour le défendre.", consigne: "Sélectionne toute ta troupe et lance l'attaque." },
