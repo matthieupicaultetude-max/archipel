@@ -496,6 +496,33 @@ const DONNEES = {
     ],
   },
 
+  // ---------- Le prix de la mer ----------
+  // Suite guidée du premier port : elle commence quand le joueur reçoit la dernière récompense de la série du Port. Même conduite que le tutoriel. Règles : section « Le prix de la mer » de moteur.js (S.voyage). Jusqu'à la fin, ni raid ordinaire, ni visite ordinaire du marchand (S.large.attend).
+  // echange : premier troc (taux, quantité), hors limite d'entrepôt ; navires : offerts pour de bon ; pret : flotte et hommes prêtés pour la bataille, rendus ensuite ; equipage : bateau de Skiron. Avec le prêt et les navires offerts, la victoire est sûre, même de nuit et avec la pire chance (vérifié par les tests) ; vainqueur ou vaincu, le joueur ne perd personne.
+  // trajet : secondes de mer, aller comme retour ; fuite : secondes que met Skiron à rejoindre son île ; visibles : heures pendant lesquelles les cités pirates restent au moins, une fois montrées. gain, or : récompense finale.
+  // Étapes : vue = vue ouverte en arrivant ; quai = le Phénicien est au port ; repaire = lieu montré. « dit » est le texte de la voix (voix/<voix>.mp3 ; M : Velerios, K : Skiron, C : le capitaine) : garder les mêmes mots, sans valeur qui change. « cinq » est écrit en toutes lettres : navires.transport.
+  voyage: {
+    nom: "Le prix de la mer", bateau: "La Barbe noire", echange: { taux: 2, stock: 300 }, navires: { transport: 5 }, pret: { eperon: 4, hoplite: 60 }, equipage: { epeiste: 15, archer: 10, bireme: 1 },
+    trajet: 15, fuite: 40, visibles: 24, gain: [500, 500, 500], or: 20,
+    etapes: [
+      { cle: "quai", nom: "Une voile pourpre", qui: "marchand", voix: "M01", vue: "cite", quai: true, dit: "Un port tout neuf ! On sent encore la résine. Je suis Velerios, marchand de Tyr. Monte à bord, je ne mords que les mauvais payeurs." },
+      { cle: "etal", nom: "Les trésors de Tyr", qui: "marchand", voix: "M02", quai: true, dit: "Des guerriers contre de l'argent, et des échanges où tu repars avec plus que tu n'as donné. Comment je gagne ma vie ? Mauvaise question.", bouton: "Continuer" },
+      { cle: "echange", nom: "Un premier échange", qui: "marchand", voix: "M03", quai: true, dit: "Donne-moi un peu de ce qui déborde chez toi. Je te rends le double de ce qui te manque. Un prix d'ami, pour une première fois." },
+      { cle: "cadeau", nom: "Cinq coques solides", qui: "marchand", voix: "M04", vue: "cite", quai: true, dit: "Un port sans navires, c'est une écurie sans chevaux. Prends ces cinq bateaux de transport, je te les offre. Ils ont connu des tempêtes, et ils flottent encore.", bouton: "Accepter les navires" },
+      { cle: "depart", nom: "La marée n'attend pas", qui: "marchand", voix: "M05", vue: "cite", quai: true, dit: "La marée descend, il faut que je file. Un conseil d'ami : si tu vois une voile noire, ne va pas l'accueillir sur le quai.", bouton: "Saluer Velerios" },
+      { cle: "raid", nom: "Les voiles noires", qui: "pirate", voix: "K01", vue: "cite", dit: "Quel joli port, et personne pour le garder ! Je suis Skiron, roi des pirates. Ton bois, ta pierre, ton argent : je prends tout. Ne te dérange pas, je connais la sortie.", bouton: "Continuer" },
+      { cle: "pret", nom: "Velerios fait demi-tour", qui: "marchand", voix: "M06", vue: "cite", quai: true, dit: "J'ai croisé leurs voiles et j'ai fait demi-tour. On ne vole pas mes clients ! Prends mes navires de guerre et mes meilleurs hommes. Tu me les rendras après.", bouton: "Prendre le commandement" },
+      { cle: "poursuite", nom: "À la mer !", qui: "capitaine", voix: "C12", dit: "Ils sont chargés jusqu'au bord, ils se traînent. On peut encore les rattraper. Nos bateaux portent les hommes, les siens ouvrent la route. À la mer !" },
+      { cle: "fuite", nom: "Skiron prend la fuite", qui: "pirate", voix: "K02", vue: "carte", dit: "Mes voiles ! Mes belles voiles ! Reprends ton bois et tes cailloux, je n'en voulais pas. Viens donc me chercher chez moi, si tu l'oses !", bouton: "Continuer" },
+      { cle: "retour", nom: "Tout est là", qui: "marchand", voix: "M07", vue: "cite", quai: true, dit: "Regarde-les rentrer. Ton bois, ta pierre, ton argent : tout y est, j'ai compté deux fois. Je reprends mes hommes et mes navires de guerre. Les cinq autres sont à toi.", bouton: "Rendre ses hommes" },
+      { cle: "brume", nom: "Derrière la brume", qui: "capitaine", voix: "C13", vue: "carte", repaire: "ile", dit: "J'ai fait suivre Skiron. Voilà où il se cache : trois repaires en pleine mer. La brume les couvre pendant des jours, puis elle se lève. Allons les voir de plus près.", bouton: "Continuer" },
+      { cle: "avantposte", nom: "L'avant-poste", qui: "capitaine", voix: "C14", repaire: "avantposte", dit: "D'abord, leur avant-poste. Une poignée d'hommes, pas de murs, et un trésor à leur taille. C'est par là qu'il faudra commencer." },
+      { cle: "garde", nom: "Le poste de garde", qui: "capitaine", voix: "C15", repaire: "garde", dit: "Plus loin, le poste de garde. Là, il y a des murs, des navires, et des hommes qui ne dorment pas. Mais le butin est bien plus gros." },
+      { cle: "ile", nom: "L'antre de Skiron", qui: "capitaine", voix: "C16", repaire: "ile", dit: "Et voici l'antre de Skiron. Tout ce qu'il a volé dort derrière ces remparts. N'y va pas sans une vraie armée." },
+      { cle: "fin", nom: "Le prix de la mer", qui: "marchand", voix: "M08", vue: "cite", quai: true, dit: "Tu as un port, des bateaux et un ennemi : te voilà vraiment marin. Je reviendrai souvent, garde un peu d'argent pour moi. Skiron reviendra aussi. Garde tes remparts pour lui.", bouton: "Recevoir la récompense" },
+    ],
+  },
+
   // ---------- Quêtes de construction ----------
   // La première, « Lancer la production », montre les bâtiments de base ; les autres (apres) s'ouvrent une fois la série nommée terminée : une par bâtiment à débloquer. « Ruée vers l'argent ! » réunit les améliorations de production et mène à la Grotte, puis ouvre celle du Port. Chaque étape rapproche des conditions de « requis ». Aucun point de savoir.
   // Étape : [nom, bâtiment ou liste de bâtiments, niveau, gain (bois, pierre, argent), or]. L'or est facultatif. Numéro de l'étape en cours : S.quetes, comme les voies.
@@ -573,7 +600,7 @@ const DONNEES = {
       "Les pêcheurs veulent un port, les bergers n'en veulent pas. Au Sénat de trancher.",
       "Un équipage se paie d'avance, et en argent. Creuse la grotte plus profond, qu'on ait de quoi tenir.",
       "La mer est à cent pas. Il est temps de la toucher.",
-    ] },
+    ], fini: { 3: "Le quai tient bon, et le bois craque comme il faut. Regarde au large : une voile pourpre. On vient déjà nous voir." }, bouton: "Aller sur le quai" },
     { id: "s_temple", nom: "Le regard des dieux", bat: "temple", apres: "s_academie", qui: "pretresse", etapes: [
       ["Lire dans le ciel", "academie", 3, [1100, 1200, 880], 10],
       ["La maison des dieux", "temple", 1, [580, 580, 580], 20],
@@ -662,8 +689,8 @@ const DONNEES = {
       { nom: "Digne d'Athéna", texte: "Termine 22 recherches.", dit: "Athéna elle-même s'arrêterait à notre porte. Laisse une lampe allumée.", but: ["stat", "etudes", 22], gain: 5000, voir: "ouvrir:academie" },
     ] },
     { id: "phenicien", nom: "Phénicien", port: true, qui: "marchand", quetes: [
-      { nom: "Une voile à l'horizon", texte: "Rends visite au marchand phénicien quand il est à quai.", dit: "Un nouveau port ! Permets que je jette l'ancre. Je m'appelle Velerios.", but: ["stat", "visitesM", 1], gain: 600, voir: "marchand" },
-      { nom: "Marché conclu", texte: "Échange des ressources avec lui, une première fois.", dit: "Ton marché te prend un quart de tout ? Chez moi, tu repars avec plus que tu n'apportes.", but: ["stat", "trocsM", 1], gain: 800, voir: "marchand" },
+      { nom: "La voile pourpre revient", texte: "Rends visite au marchand phénicien lors de 2 passages différents.", dit: "Je t'avais dit que je reviendrais. As-tu gardé un peu d'argent pour moi ?", but: ["stat", "visitesM", 2], gain: 600, voir: "marchand" },
+      { nom: "Marché conclu", texte: "Échange des ressources avec lui 3 fois.", dit: "Ton marché te prend un quart de tout ? Chez moi, tu repars avec plus que tu n'apportes.", but: ["stat", "trocsM", 3], gain: 800, voir: "marchand" },
       { nom: "Des bras venus de loin", texte: "Achète-lui 5 unités, à terre ou en mer.", dit: "Ces guerriers cherchent un maître. Ils sont prêts à te suivre dès ce soir.", but: ["stat", "unitesM", 5], gain: 1000, voir: "marchand" },
       { nom: "Un quai digne de ce nom", texte: "Améliore le port au niveau 3.", dit: "Ma coque racle ton ponton. Agrandis-le, et je viendrai plus chargé.", but: ["bat", "port", 3], gain: 1200 },
       { nom: "La route de la pourpre", texte: "Donne-lui 5 000 ressources en échange d'autres.", dit: "À Tyr, on parle déjà de toi. On dit que tu paies bien.", but: ["stat", "volumeM", 5000], gain: 1600, voir: "marchand" },
@@ -674,7 +701,7 @@ const DONNEES = {
       { nom: "L'ami de Tyr", texte: "Donne-lui 40 000 ressources en échange d'autres.", dit: "Mon roi te salue. Mon port est le tien, comme le tien est le mien.", but: ["stat", "volumeM", 40000], gain: 6000, voir: "marchand" },
     ] },
     { id: "pirates", nom: "Chasseur de pirates", port: true, qui: "pirate", quetes: [
-      { nom: "Des voiles noires", texte: "Porte à 70 la défense d'une de tes cités. Chaque habitant de tes troupes compte pour 1, et les remparts ajoutent 5 % par niveau.", dit: "Joli port. Mes hommes passeront bientôt vider tes entrepôts. Signé : Skiron.", but: ["defense", 70], gain: 600, voir: "ouvrir:muraille" },
+      { nom: "Des voiles noires", texte: "Porte à 70 la défense d'une de tes cités. Chaque habitant de tes troupes compte pour 1, et les remparts ajoutent 5 % par niveau.", dit: "Ton port me plaît toujours. Mes hommes repasseront vider tes entrepôts. Signé : Skiron.", but: ["defense", 70], gain: 600, voir: "ouvrir:muraille" },
       { nom: "Connaître l'ennemi", texte: "Essaie au simulateur un combat contre un bateau ou un repaire pirate.", dit: "Tu comptes mes navires ? Compte aussi les tiens, ce sera plus rapide.", but: ["stat", "essaisPirates", 1], gain: 800, voir: "page:pirates" },
       { nom: "Les mains vides", texte: "Fais repartir un raid pirate sans qu'il emporte rien : assez de défenseurs, ou tout à l'abri.", dit: "Je t'envoie un équipage. Prépare les caisses, il est pressé.", but: ["stat", "repousses", 1], gain: 1000, voir: "page:pirates" },
       { nom: "Le nid le plus proche", texte: "Prends un repaire pirate. L'avant-poste est le plus facile.", dit: "Un avant-poste ? Garde-le. J'en ai d'autres.", but: ["stat", "repaires", 1], gain: 1300, voir: "page:pirates" },

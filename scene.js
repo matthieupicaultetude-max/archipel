@@ -26,7 +26,7 @@ const Scene = (() => {
 
   // ---------- Ville ----------
   // chantiers : null, ou pour chaque bâtiment { n : prochain niveau, etat : "ok" | "non" | "max" } quand le marteau est ouvert
-  function ville({ nom, niv, enCours, heure, chantiers, marchand }) { // marchand : le Phénicien est à quai
+  function ville({ nom, niv, enCours, heure, chantiers, marchand }) { // marchand : bateau à quai, "marchand" (le Phénicien), "pirate" (Skiron, pendant « Le prix de la mer ») ou rien
     const e = etat(heure), t = e === "nuit" ? "nuit" : "jour", [W, H] = V.taille, objets = [];
     const bat = n => "ville/batiments/" + n;
     for (const b in V.batiments) {
@@ -41,7 +41,7 @@ const Scene = (() => {
     }
     const [ax, ay] = V.agora; objets.push([ay, `<g class="bat" data-act="ouvrir:agora" role="button" tabindex="0" data-bulle="Agora : simulateur de combat" aria-label="Agora : simulateur de combat"><ellipse cx="${ax}" cy="${ay}" rx="32" ry="17" fill="#ffe9a8" class="zone"/><path d="M${ax - 9} ${ay}V${ay - 34}L${ax} ${ay - 42}L${ax + 9} ${ay - 34}V${ay}Z" fill="#ffe9a8" class="zone"/></g>`]);
     V.bateaux.filter(q => niv.port >= q[3]).forEach(([n, x, y], i) => objets.push([y, `<g class="flotte fixe" style="animation-delay:-${i * 1.3}s">${img(`ville/bateaux/${n}_${t}`, x, y)}</g>`]));
-    if (marchand) { const [mx, my] = V.marchand; objets.push([my, `<g class="bat" data-act="marchand" role="button" tabindex="0" data-bulle="Marchand phénicien" aria-label="Marchand phénicien"><g class="flotte">${img("ville/bateaux/marchand_" + t, mx, my)}</g></g>`]); }
+    if (marchand === "pirate") objets.push([V.marchand[1], `<g class="flotte fixe">${img("carte/bateau_pirate_" + t, V.marchand[0], V.marchand[1], .9)}</g>`]); else if (marchand) { const [mx, my] = V.marchand; objets.push([my, `<g class="bat" data-act="marchand" role="button" tabindex="0" data-bulle="Marchand phénicien" aria-label="Marchand phénicien"><g class="flotte">${img("ville/bateaux/marchand_" + t, mx, my)}</g></g>`]); }
     const x = t === "jour" ? "gif" : "webp";
     objets.push([V.fermier[1], brut(`ville/fermier_${t}.${x}`, V.fermier[0], V.fermier[1], 40, 36, 'class="fixe"')], [V.bucheron[1], brut(`ville/bucheron_${t}.${x}`, V.bucheron[0], V.bucheron[1], 33, 37, 'class="fixe"')]);
     objets.sort((a, b) => a[0] - b[0]);
@@ -97,7 +97,7 @@ const Scene = (() => {
     for (let i = 0; i < K.iles.length; i++) s += titreIle(S, i);
     const choisi = cercle && S.villages.find(v => v.id === cercle); if (choisi) s += cercleVillage(choisi);
     for (const m of visibles(S)) { const parMer = S.cites[m.de].ile !== Moteur.but(S, m).ile; s += `<g class="mobile fixe" data-id="${m.id}">${parMer && m.genre !== "espion" ? img(`ville/bateaux/voilier_seul_${t}`, 0, 0, 1.3) : ""}${img("carte/marqueurs/" + (m.genre === "attaque" ? "attaque" : ["convoi", "offrande", "troc"].includes(m.genre) ? "tribut" : "retour"), 0, parMer && m.genre !== "espion" ? -48 : 0, .62)}</g>`; }
-    for (const b of S.pirates.bateaux) s += `<g class="lieu village pirate" data-bateau="${b.id}" data-act="pirate:${b.id}" role="button" tabindex="0" aria-label="${ech(b.nom)}, bateau pirate"><g class="grossir"><g class="cap">${img("carte/bateau_pirate_" + t, 0, 0, .62)}</g></g>${etiquette(0, 20, b.nom, b.niv, "#3a1512", "#f6e3b4", "#12262e")}</g>`;
+    for (const b of S.pirates.bateaux) s += `<g class="lieu village pirate" data-bateau="${b.id}" data-act="pirate:${b.id}" role="button" tabindex="0" aria-label="${ech(b.nom)}, bateau pirate"><g class="grossir"><g class="cap">${img("carte/bateau_pirate_" + t, 0, 0, .62)}</g></g>${etiquette(0, 20, b.nom, b.recit ? null : b.niv, "#3a1512", "#f6e3b4", "#12262e")}</g>`;
     return `<svg class="grand" role="group" aria-label="Carte de l'archipel">${s}</svg>`;
   }
   function deplacer(S) {
@@ -122,6 +122,7 @@ const Scene = (() => {
   const cadrerCarte = z => { CAM.carte.z = z; if (vue === "carte") camera(); };
   const recentrer = () => { Object.assign(CAM.cite, { x: V.centre[0], y: V.centre[1], z: 0 }); if (vue === "cite") camera(); };
   const viserBat = b => { [CAM.cite.x, CAM.cite.y] = V.batiments[b]; if (vue === "cite") camera(); };
+  const viserQuai = (dx, dy) => { const c = CAM.cite; c.z = c.z || c.depart; c.x = V.marchand[0] - dx / c.z; c.y = V.marchand[1] - dy / c.z; if (vue === "cite") camera(); }; // le bateau à quai, à cet écart du centre de l'écran
   const centre = () => ({ x: CAM.carte.x, y: CAM.carte.y });
   const allerA = (x, y, z) => { CAM.carte.x = x; CAM.carte.y = y; if (z) CAM.carte.z = z; if (vue === "carte") camera(); };
   function degager(l, [g, h, d, b]) { // déplace la carte juste assez pour que ce lieu tombe dans la zone libre de l'écran (bords en pixels)
@@ -146,5 +147,5 @@ const Scene = (() => {
   const ICONES = { b: "bois", p: "pierre", a: "argent", pop: "population", temps: "temps" };
   const icone = i => ICONES[i] ? `<img class="ic" src="${url(`icones/${ICONES[i]}.webp`)}" alt="" draggable="false">` : Dessins.icone(i);
   const vignette = b => `<img class="vignette" src="${url(`icones/bat_${b}.webp`)}" alt="" width="40" height="40" draggable="false">`;
-  return { url, zoom, degager, cadrerCarte, recentrer, viserBat, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
+  return { url, zoom, degager, cadrerCarte, recentrer, viserQuai, viserBat, centre, allerA, allerIle, ville, carte, deplacer, montrer, viser, zoomer, camera, brancher, icone, vignette, stade, etat, place };
 })();
