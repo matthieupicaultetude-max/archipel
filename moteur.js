@@ -783,7 +783,7 @@ const Moteur = (D => {
   // Bateau : { id : "b3", niv, unites, cale : ressources volées, raids, route : points suivis de dep à arr, cible : numéro de la cité visée ou null, enRoute, repos : départ suivant }
   // Repaire : { id : "p4", niv, unites, cale : trésor, mur, fin, tombe : garnison battue }
   const P = R.pirates, MER = { l: CARTE.taille[0] / CARTE.unite, h: CARTE.taille[1] / CARTE.unite };
-  const COTES = D.iles.map(l => ({ x: l.x, y: l.y, rx: l.genre === "depart" ? 100 : 165, ry: l.genre === "depart" ? 58 : 92 })); // contour des îles, à éviter
+  const COTES = D.iles.map(l => ({ x: l.x, y: l.y, rx: l.genre === "depart" ? 120 : 178, ry: l.genre === "depart" ? 70 : 100 })); // contour des îles, à éviter
   const NOMS_PIRATES = ["La Murène", "Le Crabe borgne", "La Harpie noire", "Le Requin d'Icare", "La Veuve salée", "Le Kraken", "La Lame rouge", "Le Vieux Triton", "La Gorgone", "Le Corbeau des mers"];
   const bateauPirate = (S, id) => { const b = S.pirates.bateaux.find(x => x.id === id); return b && Object.assign(b, positionPirate(b, S.t)); };
   const abordable = u => !!(U[u].vol || (U[u].mer && U[u].att > 0)); // qui peut attaquer un bateau en pleine mer
@@ -1533,8 +1533,12 @@ const Moteur = (D => {
     const L = [...S.villages].sort((a, b) => rang(a) - rang(b)); tenus.forEach((v, i) => Object.assign(L[i], { conquis: true, niv: v.niv, pret: v.pret }));
     for (const m of S.trajets) if (m.unites && ["attaque", "renfort"].includes(m.genre) && (m.vers[0] === "v" || (m.vers[0] !== "m" && avant[m.de] === avant[+m.vers]))) Object.assign(m, { genre: "retour", butin: null }); // partis à pied : ils rentrent
   }
+  function replacer(S) { // les emplacements peuvent bouger d'une version à l'autre : chacun retrouve sa place sur l'île
+    for (const c of S.cites) { const t = c.terrain && TERRAINS[+c.terrain.slice(1)]; if (t && t.ile === c.ile) { c.dx = t.dx; c.dy = t.dy; } }
+    S.villages.forEach((v, i) => { v.dx = D.villages[i].dx; v.dy = D.villages[i].dy; });
+  }
   function moderniser(S) {
-    if (S.carte !== 2) nouvelleCarte(S);
+    if (S.carte !== 2) nouvelleCarte(S); replacer(S);
     if (!S.concours) { // parties d'avant les îles des divinités : trois rivaux de plus, un peu grandis s'ils arrivent tard
       S.concours = neufConcours(S.t); S.monuments = neufMonuments();
       for (let id = S.cites.length; id < D.cites.length; id++) S.cites.push(creerCite({ ...D.cites[id], ...capitale(+Object.keys(S.maisons).find(i => S.maisons[i] === String(id))), force: Math.min(14, D.cites[id].force + Math.floor(S.t / 259200)) }, id, S.t));

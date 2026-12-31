@@ -4,6 +4,7 @@
 // Types de dégâts : c = contondant, t = tranchant, j = jet.
 // ============================================================
 if (typeof module !== "undefined") globalThis.CARTE = require("./carte.js"); // dans la page, carte.js est chargé avant
+const emplacement = (nom, ile, k) => { const [dx, dy, sens] = CARTE.iles[ile].villes[k]; return { nom, ile, dx, dy, sens }; }; // sens : côté du port, voir outils/placer_carte.py
 const DONNEES = {
   reglages: {
     villeTest: true,               // phase de test : ouvre le jeu sur une ville au maximum (false pour l'arrêter)
@@ -410,19 +411,8 @@ const DONNEES = {
   centre: { nom: "Île centrale", ile: 18, dx: -28, dy: 4 },
   // Emplacements de ville. Îles de départ : le premier est celui de la capitale.
   terrains: [
-    { nom: "Karpos", ile: 15, dx: 93, dy: 20 },
-    { nom: "Aloé", ile: 15, dx: 51, dy: 51 },
-    { nom: "Sitéa", ile: 15, dx: -43, dy: 45 },
-    { nom: "Moisson", ile: 15, dx: -28, dy: -33 },
-    { nom: "Achéron", ile: 16, dx: 93, dy: 1 },
-    { nom: "Léthé", ile: 16, dx: 57, dy: 37 },
-    { nom: "Cocyte", ile: 16, dx: -46, dy: 33 },
-    { nom: "Asphodèle", ile: 16, dx: -87, dy: 4 },
-    { nom: "Ambroisie", ile: 17, dx: 76, dy: 19 },
-    { nom: "Nectaria", ile: 17, dx: -49, dy: 26 },
-    { nom: "Idalie", ile: 17, dx: 4, dy: 52 },
-    { nom: "Pythos", ile: 17, dx: 51, dy: 40 },
-    ...["Aulis Alcyon Pharée", "Méandre Néréa Pyrgos", "Thalie Lindare Oréa", "Corvane Samélie Tarse", "Ismène Halia Corinne", "Orphée Égide Mélas", "Dorina Philée Ormène", "Séléné Naxia Zéphyre", "Phocas Calydre Héliée", "Anthèle Thessa Lykos", "Asterion Cressida Hylée Damaste Euphore Kallisto", "Brysée Ithome Lacène Pélion Rhodane Sciathe", "Kéos Lérina Mégaride Oléna Psara Tinéa", "Argylle Bérénice Cydonie Épirote Gortyne Hermione", "Iolcos Létée Milète Olynthe Phrygie Trézène"].flatMap((noms, i) => noms.split(" ").map((nom, k) => ({ nom, ile: i, dx: CARTE.iles[i].villes[k][0], dy: CARTE.iles[i].villes[k][1] }))),
+    ...["Karpos Aloé Sitéa Moisson", "Achéron Léthé Cocyte Asphodèle", "Ambroisie Nectaria Idalie Pythos"].flatMap((noms, i) => noms.split(" ").map((nom, k) => emplacement(nom, 15 + i, k))), // îles des divinités
+    ...["Aulis Alcyon Pharée", "Méandre Néréa Pyrgos", "Thalie Lindare Oréa", "Corvane Samélie Tarse", "Ismène Halia Corinne", "Orphée Égide Mélas", "Dorina Philée Ormène", "Séléné Naxia Zéphyre", "Phocas Calydre Héliée", "Anthèle Thessa Lykos", "Asterion Cressida Hylée Damaste Euphore Kallisto", "Brysée Ithome Lacène Pélion Rhodane Sciathe", "Kéos Lérina Mégaride Oléna Psara Tinéa", "Argylle Bérénice Cydonie Épirote Gortyne Hermione", "Iolcos Létée Milète Olynthe Phrygie Trézène"].flatMap((noms, i) => noms.split(" ").map((nom, k) => emplacement(nom, i, k))),
   ],
   villages: ["Aulne Brisants Hautpré", "Roselière Pierrefont Oliveraie", "Figuier Sablon Grisgrotte", "Romarin Galets Vieux-Puits", "Cyprès Lagune Belvédère", "Genêt Falaise Moulin-Bas", "Laurier Cormoran Combe-Verte", "Asphodèles Ancrage Bois-Clair", "Thymaie Récif Terrasses", "Amandier Goélands Hautbois", "Selve Fontclaire Ravine", "Pierrelame Vignoble Rochebrune", "Grisroc Chênaie Marelle", "Ventôse Tourbière Longpré", "Cendrelle Palmeraie Escarpe"].flatMap((noms, i) => noms.split(" ").map((nom, k) => ({
     nom: nom.replace("-", " "), ile: i, dx: CARTE.iles[i].villages[k][0], dy: CARTE.iles[i].villages[k][1], niv: i < 10 ? [1, 1, 2][k] : [2, 3, 3][k],
