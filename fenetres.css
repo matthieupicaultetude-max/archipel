@@ -216,3 +216,11 @@ svg.sort{display:block;width:38px;height:38px;filter:drop-shadow(0 1px 1px #0007
 .rang-am{display:grid;grid-template-columns:40px 92px 1fr 62px 106px;gap:8px;align-items:center;min-height:46px;padding:2px 8px;border-top:1px solid #d9bd86}.rang-am:first-child{border-top:0}.rang-am:nth-child(even){background:#fff6dd70}#panneau .rang-am .curseur{padding:4px 0}
 .rang-am .btn{width:106px;min-width:0;padding-left:4px;padding-right:4px}.rang-am .fav{white-space:nowrap}
 .rang.ames-r{justify-content:center;padding:6px}
+
+/* Agora : culture */
+.niveau-c{position:relative;display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;padding:8px 10px 4px}.laurier{width:92px;height:92px}.niveau-c>b{position:absolute;left:10px;top:8px;width:92px;font:700 28px/92px var(--titre,serif);color:#ffe9a8;text-align:center;text-shadow:1px 1px 2px #000}#panneau .niveau-c p{margin:0;font-size:13px;line-height:1.5}
+.cadre .barre-v{margin:6px 12px 5px;height:22px}.cadre .barre-v b{line-height:22px}#panneau .cen{margin:0 0 8px;text-align:center}
+#panneau .combat-c{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding:8px}.combat-c b{font-size:24px;line-height:1}
+.offres-c{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #b98f45}.offres-c>div{padding:8px 10px}.offres-c>div+div{border-left:1px solid #d9bd86}#panneau .offres-c p{display:flex;align-items:center;gap:4px;margin:3px 0 0;font-size:11.5px}.offres-c .cout{margin:4px 0 0;font-size:11.5px;flex-wrap:wrap;gap:2px 7px}.offres-c .ic{width:16px;height:16px}
+.villes-c{position:absolute;inset:112px 0 0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#8a6a35 #e9cf92}.villes-c>.petit{padding:7px 10px}#panneau .tete-c,.ville-c{display:grid;grid-template-columns:1fr 145px 145px;gap:8px;align-items:center;margin:0;padding:4px 10px}#panneau .tete-c{font-size:11px;font-weight:700;color:#5c451f}.tete-c span+span{text-align:center}
+.ville-c{min-height:52px;border-top:1px solid #d9bd86}.ville-c.ici{background:#fff3cf90}.ville-c>.lien{text-align:left;overflow:hidden;text-overflow:ellipsis}.cel-c{display:grid;justify-items:center;gap:1px;font-size:11.5px;text-align:center}.cel-c small{font-size:10px;line-height:1.15}

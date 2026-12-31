@@ -108,3 +108,6 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 #ihm.etroit #h-notifs{bottom:100px;right:6px;z-index:5}#ihm.couche #h-notifs{right:146px;bottom:98px;z-index:5}#ihm.couche:has(#h-pirates button) #h-notifs{right:auto;left:auto;right:352px}
 #ihm:is(.etroit,.couche) .mot-n{max-width:230px;font-size:12px}#ihm.etroit .oter-n{width:28px;height:28px;line-height:24px;font-size:17px;top:0}.etroit .mot-n b{padding-right:8px}
 .etroit .rang-am{grid-template-columns:44px 1fr auto auto;gap:4px 10px;padding:8px}.etroit .rang-am .curseur{grid-column:1/-1;grid-row:2}
+
+/* Agora : culture */
+.etroit .villes-c{position:static;overflow:visible}.etroit #panneau .tete-c,.etroit .ville-c{grid-template-columns:1fr 1fr}.etroit .tete-c span:first-child{display:none}.etroit .ville-c>.lien{grid-column:1/-1;font-size:14px}.etroit .cel-c{font-size:13px}.etroit .cel-c small,.etroit #panneau .offres-c p,.etroit .offres-c .cout{font-size:12.5px}

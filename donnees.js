@@ -38,6 +38,13 @@ const DONNEES = {
     protectionHeures: 48,          // aucune attaque ennemie avant
     tauxMarche: 0.75,
     milice: { parNiveau: 10, niveauMax: 25, heures: 3, malusProduction: 0.5 },
+    // ---------- Culture ---------- (aide officielle, article 3533 : 300 points par marche et académie 30 pour un festival ; réduits ici, une partie dure 30 jours)
+    culture: {
+      depart: 2,                   // niveau culturel de départ : autant de villes permises que de niveaux
+      marche: { points: 100, heures: 8, gain: 1 },   // points de combat ; durées pour un monde de vitesse 1
+      festival: { cout: [15000, 18000, 15000], academie: 15, heures: 24, gain: 1 },
+      test: 1000,                  // points de combat offerts dans la ville de test
+    },
     faveurParAme: 1, // ressusciter un soldat mort en défense
     faveur: { max: 500, parNiveau: 1 }, // faveur divine : plafond par dieu, et gain par heure et par niveau de temple
     fureurMax: 5000,               // fureur : seconde réserve, propre à Arès
@@ -142,7 +149,7 @@ const DONNEES = {
     illumination:  { nom: "Illumination de Tyché", camp: "att", effet: { terre: 0.1, mer: 0.1 }, heures: 168, texte: "Les unités de la ville attaquent avec 10 % de force en plus." },
     troie:         { nom: "Défense troyenne", rempart: 1, milice: 5, heures: 12, texte: "Remparts : un niveau de plus. Milice : 5 hommes de plus par niveau de ferme, jusqu'au niveau 25." },
     benediction:   { nom: "Bénédiction dorée", or: 50, texte: "Tu reçois 50 pièces d'or." },
-    fete:          { nom: "Fête de la Fortune de Tyché", heures: 168, texte: "Les festivals coûtent 20 % de moins.", attente: "Les festivals n'existent pas encore dans le jeu" },
+    fete:          { nom: "Fête de la Fortune de Tyché", heures: 168, festival: 0.8, texte: "Les festivals de la ville coûtent 20 % de moins." },
     cavalier:      { nom: "Renforts de Cavaliers", renfort: "cavalier", parHeure: 2 },
     char:          { nom: "Renforts de Chars", renfort: "char", parHeure: 1 },
     marche:        { nom: "Mouvement des troupes amélioré", marche: 0.3, heuresParNiveau: 1, texte: "Les attaques et les soutiens qui partent de la ville vont 30 % plus vite, sauf vers les îles des divinités : le courant divin y mène tout le monde à la même allure." },
@@ -326,13 +333,13 @@ const DONNEES = {
     grele:        { nom: "Grêle de pierres", aca: 31, cout: [8500, 5900, 6600], min: 1900, texte: "Après une victoire, chaque catapulte survivante ajoute 10 % de chances d'abattre un niveau d'un bâtiment." },
     pillage:      { nom: "Pillage de temple", aca: 31, cout: [9200, 5300, 10000], min: 1900, texte: "Après une victoire, chaque unité mythique survivante vole 5 de faveur, sauf l'hydre." },
     divine:       { nom: "Sélection divine", aca: 31, cout: [10000, 8000, 12000], min: 1900, texte: "Les unités mythiques sont 10 % plus fortes, en attaque et en défense." },
-    experience:   { nom: "Expérience de combat", aca: 34, cout: [9800, 11400, 14200], min: 2200, texte: "Points de combat en plus : 10 % des unités perdues.", attente: "Les points de combat n'existent pas encore dans le jeu" },
-    vin:          { nom: "Vin fort", aca: 34, cout: [8000, 6500, 11000], min: 2200, texte: "Festivals et Jeux olympiques durent 10 h au lieu de 12.", attente: "Les festivals n'existent pas encore dans le jeu" },
+    experience:   { nom: "Expérience de combat", aca: 34, cout: [9800, 11400, 14200], min: 2200, texte: "Un point de combat en plus pour 10 unités perdues contre un autre joueur." },
+    vin:          { nom: "Vin fort", aca: 34, cout: [8000, 6500, 11000], min: 2200, texte: "Les festivals de la ville durent un sixième de temps en moins." },
     voiles:       { nom: "Mettre les voiles", aca: 34, cout: [13000, 9700, 15500], min: 2200, texte: "Les navires de colons se déplacent 10 % plus vite." },
   },
   // Forces des recherches : tout se règle ici.
   effetsRecherche: { milice: 1.5, diplomatie: 0.15, loyaute: { gain: 1.15, delai: 2 }, marche: 0.1, espion: 1.2, contreEspion: 1.1, entrepot: 2500, prixBatiment: 0.85, dureeBatiment: 0.85,
-    formation: 0.9, prixUnite: 0.9, population: 200, places: 6, force: 1.1, percee: 0.5, grele: 0.1, faveurParMythe: 5 },
+    formation: 0.9, prixUnite: 0.9, population: 200, places: 6, force: 1.1, percee: 0.5, experience: 0.1, festival: 5 / 6, grele: 0.1, faveurParMythe: 5 },
   // Parties d'avant les recherches de Grepolis : ancienne étude → nouvelle
   anciennesRecherches: { fronde: "fronde", archerie: "archerie", garde: "garde", phalange: "hoplite", charpente: "bireme", charrue: "charrue", equitation: "equitation", pillage: "butin", eperonnage: "bateaufeu", maconnerie: "grue", discipline: "instructeur", charrerie: "char", forge: "phalange", siege: "catapulte", colonisation: "colonisation" },
 
@@ -382,7 +389,7 @@ const DONNEES = {
     illusion:     { dieu: "artemis", nom: "Illusion", faveur: 260, cible: ["rival"], illusion: 15, texte: "Le rival voit arriver une armée qui n'existe pas : il garde ses troupes chez lui et gaspille sa faveur." },
     purification: { dieu: "artemis", nom: "Purification", faveur: 200, cible: ["ville", "rival", "assaut"], purge: 1, texte: "Lève tous les sorts qui agissent sur une ville ou une troupe, sauf si Athéna la protège." },
     narcisse:     { dieu: "aphrodite", nom: "Narcissisme", faveur: 350, cible: ["rival"], camp: "att", ville: { heures: 12 }, effet: { ennemiTerre: -0.1, ennemiMer: -0.1 }, texte: "Les unités qui défendent la ville sont 10 % moins efficaces pendant 12 h." },
-    festival:     { dieu: "aphrodite", nom: "Festival caritatif", faveur: 130, cible: ["ville"], attente: "Il n'y a pas encore de marches triomphales dans le jeu", texte: "Réduit le coût de la prochaine marche triomphale. Sans usage pour l'instant : ces marches n'existent pas encore dans le jeu." },
+    festival:     { dieu: "aphrodite", nom: "Festival caritatif", faveur: 130, cible: ["ville"], marche: { parSort: 0.02, max: 0.2 }, texte: "Prochaine marche de la victoire de la ville : 2 % de points de combat en moins par sort actif sur elle, 20 % au plus. Ne se cumule pas." },
     hymne:        { dieu: "aphrodite", nom: "Hymne à Aphrodite", faveur: 140, cible: ["ville"], ville: { heures: 2, tribut: { base: 0.2, parSort: 0.015, max: 0.5 } }, texte: "Demandes et pillages dans les villages : +20 %, et +1,5 % par sort actif sur la ville, pendant 2 h." },
     pygmalion:    { dieu: "aphrodite", nom: "Pygmalion", faveur: 0, cible: [], passif: { popFerme: 5 }, texte: "+5 de population maximale par niveau de ferme, tant que la ville vénère Aphrodite." },
     sacrifice:    { dieu: "ares", nom: "Le sacrifice d'Arès", faveur: 100, cible: ["troupes"], sacrifice: { pop: 50, fureur: 2 }, texte: "Sacrifie jusqu'à 50 habitants de troupes non mythiques : 2 points de fureur par habitant." },
