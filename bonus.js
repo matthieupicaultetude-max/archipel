@@ -8,18 +8,18 @@ const Bonus = X => {
   const jour = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };
   const minuit = () => { const d = new Date(), m = new Date(d); m.setHours(24, 0, 0, 0); return (m - d) / 1000; };
   const etat = () => M.etatBonus(S(), jour());
-  const IMAGES_O = { architectes: [2], architectes2: [3, 6, 9], recrutement: [3], recrutement2: [3, 6], frondeur: [5, 6, 7, 8], hoplite: [4, 5, 6, 7], epeiste: [5, 6, 7, 8], archer: [6, 7, 8] };
+  const IMAGES_O = { architectes: [2], architectes2: [3, 6, 9], recrutement: [3], recrutement2: [3, 6], frondeur: [5, 6, 7, 8], hoplite: [4, 5, 6, 7], epeiste: [5, 6, 7, 8], archer: [6, 7, 8], char: [5, 6, 7], cavalier: [4, 5, 7], marche: [3, 4, 6], attaque: [3, 4], attaque2: [5, 7], defense: [3, 4], defense2: [5, 7], prod_bois: [2, 3, 4], prod_pierre: [2, 3, 4], prod_argent: [2, 3, 4], loyaute: [4, 6] };
   const adresse = (id, niv) => Scene.url(`objets/${id}_${(IMAGES_O[id] || [1]).includes(niv) ? niv : (IMAGES_O[id] || [1])[0]}.webp`);
   const image = (id, niv, cl = "objet") => `<img class="${cl}" src="${adresse(id, niv)}" alt="" draggable="false">`;
-  const avecNiveau = id => !D.objets[id].or && id !== "troie";
-  const nom = (id, niv) => D.objets[id].nom + (avecNiveau(id) ? " " + ROMAINS[niv] : "");
+  const avecNiveau = id => !D.objets[id].or && !["troie", "ferveur"].includes(id);
+  const nom = (id, niv) => D.objets[id].nom + (niv && avecNiveau(id) ? " " + ROMAINS[niv] : "");
   const tempsLong = h => h >= 48 ? `${h / 24} jours` : h < 1 ? `${h * 60} minutes` : `${Math.floor(h)} ${h % 1 ? `h ${h % 1 * 60}` : h < 2 ? "heure" : "heures"}`;
   const texte = (id, niv) => { const x = D.objets[id]; if (x.renfort) return `${M.renfortHeure(id)} ${U[x.renfort].pluriel || X.plur(x.renfort, 2)} par heure pendant ${tempsLong(niv)}, soit ${nb(M.renfortTotal({ id, niv }))}. Il faut autant d'habitants libres, sinon le reste est perdu.`; const h = M.heuresObjet({ id, niv }); return x.texte + (h ? ` Durée : ${tempsLong(h)}.` : "") + (x.attente ? ` ${x.attente} : il n'est pas encore tiré au sort.` : ""); };
 
   // ---------- Liste des récompenses d'un jour ----------
   const liste = n => { const g = D.bonusJour[n - 1]; return `<div class="liste-b"><h4>Jour ${n}</h4><p>${X.pic("i_bois")}${nb(g.res)} de chaque ressource</p><p>${X.pic("i_eclair")}${nb(g.faveur)} faveur</p><h5>ou l'un de ces objets, au hasard</h5>${g.coupe.map(([id, niv]) => `<p class="${D.objets[id].attente ? "gris-b" : ""}">${image(id, niv)}<span><b>${nom(id, niv)}</b><br>${texte(id, niv)}</span></p>`).join("")}</div>`; };
   function fiche(k) { // infobulles
-    const [g, a, b] = k.split(":"); if (g === "jour") { const n = +a; return `<div class="fiche-b"><p>${n === 1 ? "Récompenses du premier jour :" : `Connecte-toi ${n} jours d'affilée pour recevoir l'une des récompenses suivantes :`}</p><h4>Jour ${n}</h4><p>${X.pic("i_bois")}${nb(D.bonusJour[n - 1].res)} de chaque ressource</p><p>${X.pic("i_eclair")}${nb(D.bonusJour[n - 1].faveur)} faveur</p>${D.bonusJour[n - 1].coupe.map(([id, niv]) => `<p class="${D.objets[id].attente ? "gris-b" : ""}">${image(id, niv)}${nom(id, niv)}</p>`).join("")}</div>`; }
+    const [g, a, b] = k.split(":"); if (g === "jour") { const n = +a; return `<div class="fiche-b ${D.bonusJour[n - 1].coupe.length > 9 ? "deux-b" : ""}"><p>${n === 1 ? "Récompenses du premier jour :" : `Connecte-toi ${n} jours d'affilée pour recevoir l'une des récompenses suivantes :`}</p><h4>Jour ${n}</h4><p>${X.pic("i_bois")}${nb(D.bonusJour[n - 1].res)} de chaque ressource</p><p>${X.pic("i_eclair")}${nb(D.bonusJour[n - 1].faveur)} faveur</p>${D.bonusJour[n - 1].coupe.map(([id, niv]) => `<p class="${D.objets[id].attente ? "gris-b" : ""}">${image(id, niv)}${nom(id, niv)}</p>`).join("")}</div>`; }
     return `<div class="fiche-u sortf">${image(a, +b)}<div><b>${nom(a, +b)}</b><br>${texte(a, +b)}</div></div>`;
   }
 

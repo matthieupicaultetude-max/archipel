@@ -110,18 +110,19 @@ const DONNEES = {
   // Après le septième jour, la liste du jour 7 revient tant que la série n'est pas rompue. coupe : [objet, niveau], même chance pour tous.
   bonusJour: [
     { res: 2000, faveur: 60, coupe: [["frondeur", 5], ["hoplite", 4], ["architectes", 2]] },
-    { res: 2500, faveur: 80, coupe: [["frondeur", 5], ["hoplite", 4], ["architectes2", 3], ["recrutement", 3]] },
-    { res: 3000, faveur: 100, coupe: [["frondeur", 5], ["hoplite", 4], ["epeiste", 5], ["architectes2", 3], ["recrutement2", 3]] },
-    { res: 3500, faveur: 125, coupe: [["frondeur", 6], ["hoplite", 5], ["epeiste", 6], ["archer", 6], ["architectes2", 6], ["recrutement2", 6]] },
-    { res: 4000, faveur: 150, coupe: [["frondeur", 6], ["hoplite", 6], ["epeiste", 6], ["archer", 6], ["architectes2", 6], ["motivation", 1]] },
-    { res: 4500, faveur: 180, coupe: [["frondeur", 7], ["hoplite", 6], ["epeiste", 7], ["archer", 7], ["architectes2", 6], ["motivation", 1], ["troie", 1], ["encouragement", 1]] },
-    { res: 6000, faveur: 280, coupe: [["frondeur", 8], ["hoplite", 7], ["epeiste", 8], ["archer", 8], ["architectes2", 9], ["motivation", 1], ["troie", 1], ["illumination", 1], ["encouragement", 1], ["benediction", 1], ["fete", 1]] },
+    { res: 2500, faveur: 80, coupe: [["frondeur", 5], ["hoplite", 4], ["architectes2", 3], ["recrutement", 3], ["prod_bois", 2], ["prod_pierre", 2], ["prod_argent", 2]] },
+    { res: 3000, faveur: 100, coupe: [["frondeur", 5], ["hoplite", 4], ["epeiste", 5], ["architectes2", 3], ["recrutement2", 3], ["marche", 3], ["attaque", 3], ["defense", 3]] },
+    { res: 3500, faveur: 125, coupe: [["frondeur", 6], ["hoplite", 5], ["epeiste", 6], ["archer", 6], ["architectes2", 6], ["recrutement2", 6], ["cavalier", 4], ["loyaute", 4], ["prod_bois", 3], ["prod_pierre", 3], ["prod_argent", 3]] },
+    { res: 4000, faveur: 150, coupe: [["frondeur", 6], ["hoplite", 6], ["epeiste", 6], ["archer", 6], ["architectes2", 6], ["motivation", 1], ["cavalier", 5], ["char", 5], ["marche", 4], ["attaque", 4], ["defense", 4]] },
+    { res: 4500, faveur: 180, coupe: [["frondeur", 7], ["hoplite", 6], ["epeiste", 7], ["archer", 7], ["architectes2", 6], ["motivation", 1], ["troie", 1], ["encouragement", 1], ["char", 6], ["attaque2", 5], ["defense2", 5], ["ferveur", 1], ["prod_bois", 4], ["prod_pierre", 4], ["prod_argent", 4]] },
+    { res: 6000, faveur: 280, coupe: [["frondeur", 8], ["hoplite", 7], ["epeiste", 8], ["archer", 8], ["architectes2", 9], ["motivation", 1], ["troie", 1], ["illumination", 1], ["encouragement", 1], ["benediction", 1], ["fete", 1], ["cavalier", 7], ["char", 7], ["marche", 6], ["attaque2", 7], ["defense2", 7], ["loyaute", 6], ["ferveur", 1]] },
   ],
   inventaire: { cases: 10, prix: [50, 50, 50, 50, 50, 100, 100, 100, 100, 100] }, // cases gratuites, puis prix en or de chaque case suivante
   // Objets. renfort : unité envoyée, « parHeure » × vitesse du monde à chaque heure, pendant autant d'heures que le niveau. heures : durée fixe ; heuresParNiveau : durée qui dépend du niveau.
   // chantier, formation : part de la durée qui reste. effet : comme celui d'un sort, dans le camp « camp ». genre : deux objets du même genre ne s'ajoutent pas, et l'effet raccourcit aussi les ordres en cours.
   // Chiffres de Grepolis : renforts, architectes et recrutement (page « Récompenses des quêtes d'île » du wiki, envoyée par Matthieu) ; Tyché (aide officielle, article 3212) ; +1 rempart et 5 miliciens de la Défense troyenne.
-  // Choisis ici, faute de source : 12 h de la Défense troyenne, 50 or de la bénédiction (l'aide cite 50 or au jour 7).
+  // Ceux qui suivent « fete » viennent de la même page. production : part de la production de base ajoutée ; marche : vitesse des attaques et des soutiens qui partent ; faveur : pour toutes les villes du joueur (partout).
+  // Choisis ici, faute de source : leur place et leur niveau dans les jours du bonus, 1 h par niveau pour la production ; 12 h de la Défense troyenne, 50 or de la bénédiction (l'aide cite 50 or au jour 7).
   objets: {
     frondeur:      { nom: "Renforts de Frondeurs", renfort: "frondeur", parHeure: 6 },
     hoplite:       { nom: "Renforts d'Hoplites", renfort: "hoplite", parHeure: 5 },
@@ -137,6 +138,18 @@ const DONNEES = {
     troie:         { nom: "Défense troyenne", rempart: 1, milice: 5, heures: 12, texte: "Remparts : un niveau de plus. Milice : 5 hommes de plus par niveau de ferme, jusqu'au niveau 25." },
     benediction:   { nom: "Bénédiction dorée", or: 50, texte: "Tu reçois 50 pièces d'or." },
     fete:          { nom: "Fête de la Fortune de Tyché", heures: 168, texte: "Les festivals coûtent 20 % de moins.", attente: "Les festivals n'existent pas encore dans le jeu" },
+    cavalier:      { nom: "Renforts de Cavaliers", renfort: "cavalier", parHeure: 2 },
+    char:          { nom: "Renforts de Chars", renfort: "char", parHeure: 1 },
+    marche:        { nom: "Mouvement des troupes amélioré", marche: 0.3, heuresParNiveau: 1, texte: "Les attaques et les soutiens qui partent de la ville vont 30 % plus vite." },
+    attaque:       { nom: "Attaque améliorée (rare)", genre: "attaque", camp: "att", effet: { terre: 0.1, mer: 0.1 }, heuresParNiveau: 1, texte: "Les unités de la ville attaquent avec 10 % de force en plus, si l'attaque arrive pendant l'effet." },
+    attaque2:      { nom: "Attaque améliorée (épique)", genre: "attaque", camp: "att", effet: { terre: 0.2, mer: 0.2 }, heuresParNiveau: 1, texte: "Les unités de la ville attaquent avec 20 % de force en plus, si l'attaque arrive pendant l'effet." },
+    defense:       { nom: "Défense améliorée (rare)", genre: "defense", camp: "def", effet: { terre: 0.05, mer: 0.05 }, heuresParNiveau: 1, texte: "Les unités qui défendent la ville sont 5 % plus efficaces." },
+    defense2:      { nom: "Défense améliorée (épique)", genre: "defense", camp: "def", effet: { terre: 0.1, mer: 0.1 }, heuresParNiveau: 1, texte: "Les unités qui défendent la ville sont 10 % plus efficaces." },
+    prod_bois:     { nom: "Production de bois améliorée", production: { b: 2.5 }, heuresParNiveau: 1, texte: "La ville produit en plus 250 % de sa production de base de bois." },
+    prod_pierre:   { nom: "Production de pierre améliorée", production: { p: 2.5 }, heuresParNiveau: 1, texte: "La ville produit en plus 250 % de sa production de base de pierre." },
+    prod_argent:   { nom: "Production d'argent améliorée", production: { a: 2.5 }, heuresParNiveau: 1, texte: "La ville produit en plus 250 % de sa production de base d'argent." },
+    loyaute:       { nom: "Loyauté forcée", loyaute: true, heuresParNiveau: 1, texte: "Les villages ne perdent pas d'humeur et ne se révoltent pas quand cette ville les pille ou leur demande des unités." },
+    ferveur:       { nom: "Production de faveur améliorée", faveur: 0.5, partout: true, heures: 6, texte: "Toutes tes villes produisent 50 % de faveur en plus." },
   },
   ressources: { b: "Bois", p: "Pierre", a: "Argent" },
   types: { c: "Contondant", t: "Tranchant", j: "Jet" },

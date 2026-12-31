@@ -64,7 +64,7 @@ const Rapports = X => {
   const perdu = (av, ap) => { const P = { b: 0, p: 0, a: 0, f: 0, pop: 0 }; for (const [u, n] of compte(av)) { const k = n - (ap[u] || 0), x = U[u]; if (k > 0) { M.RES.forEach((r, i) => { P[r] += k * (x.cout?.[i] || 0); }); P.f += k * (x.faveur || 0); P.pop += k * x.pop; } } return P; };
   function combat(r) {
     const A = perdu(r.attAvant, r.attApres), Z = r.aveugle ? null : perdu(r.defAvant, r.defApres), points = r.offensif ? Z?.pop : A.pop, total = o => M.RES.reduce((s, k) => s + (o[k] || 0), 0), mur0 = r.murAvant || 0, ch = Math.round(r.chance * 100);
-    const sorts = (L = [], O = []) => (L || []).length || O.length ? `<div class="sorts-r">${(L || []).map(s => `<span data-fiche="sort:${s}" role="img" aria-label="${ech(D.sorts[s].nom)}">${G.sort(s)}</span>`).join("")}${O.map(o => `<span data-fiche="objet:${o}:1" role="img" aria-label="${ech(D.objets[o].nom)}">${X.objet(o, 1)}</span>`).join("")}</div>` : "";
+    const sorts = (L = [], O = []) => (L || []).length || O.length ? `<div class="sorts-r">${(L || []).map(s => `<span data-fiche="sort:${s}" role="img" aria-label="${ech(D.sorts[s].nom)}">${G.sort(s)}</span>`).join("")}${O.map(o => `<span data-fiche="objet:${o}:0" role="img" aria-label="${ech(D.objets[o].nom)}">${X.objet(o, 1)}</span>`).join("")}</div>` : "";
     const essai = p => `<button class="essai-r" data-act="simulerC:${r.id}:${p}" data-bulle="Reprendre ces troupes dans le simulateur" aria-label="Reprendre ces troupes dans le simulateur">${mur("simuler")}</button>`;
     const rang = (k, i) => `<span>${nb(A[k])}</span><i>${i}</i><span>${Z ? nb(Z[k]) : "?"}</span>`;
     const mots = [

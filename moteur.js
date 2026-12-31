@@ -35,7 +35,8 @@ const Moteur = (D => {
   const bonusIle = c => D.iles[c.ile].bonus || {}; // îles des divinités
   const coutUnite = (S, c, u) => (u === "colon" ? Array(3).fill(exigeColon(S, c).prix) : U[u].cout).map(v => Math.round(v * (bonusIle(c).prix || 1) * (!U[u].dieu && sait(c, U[u].mer ? "maths" : "conscription") ? E.prixUnite : 1)));
   const elan = (S, c) => c.joueur && (S.elanFin || 0) > S.t; // récompense du tutoriel
-  const production = (S, c, r) => prodNiveau(c.niv[SOURCES[r]]) * Math.max(0, 1 + (c.sorts || []).reduce((t, x) => t + (D.sorts[x.id].ville?.production || 0), 0))
+  const productionObjets = (c, r) => objetsActifs(c).reduce((t, x) => t + (x.production?.[r] || 0), 0); // part de la production de base, en plus de tout le reste
+  const production = (S, c, r) => prodNiveau(c.niv[SOURCES[r]]) * productionObjets(c, r) + prodNiveau(c.niv[SOURCES[r]]) * Math.max(0, 1 + (c.sorts || []).reduce((t, x) => t + (D.sorts[x.id].ville?.production || 0), 0))
     * (1 + (bonusIle(c).production || 0)) * (c.miliceFin ? R.milice.malusProduction : 1) * (c.joueur ? 1 + (negociantActif(S) ? R.negociant.bonus : 0) + (elan(S, c) ? D.tutoriel.bonus.production : 0) : R.difficultes[S.difficulte].rythme);
   const tempsUnite = (S, c, u) => Math.max(20, Math.round(60 * U[u].min / R.vitesseMonde * partNiveau(D.partFormation, c.niv[U[u].lieu]) * (!U[u].dieu && sait(c, U[u].mer ? "chantier" : "instructeur") ? E.formation : 1) * effetVille(c, U[u].lieu) * effetObjets(c, "formation") * (bonusIle(c).formation || 1) / (elan(S, c) ? 1 + D.tutoriel.bonus.formation : 1)));
   // Navire de colons : plus un maître a de villes, plus le suivant est exigeant. Les navires déjà prêts, en chantier ou en mer comptent.
@@ -54,7 +55,8 @@ const Moteur = (D => {
   // Le joueur a une réserve par dieu, commune à ses cités ; chaque rival a la sienne.
   const faveur = (S, c, d = c.dieu) => !d ? 0 : c.joueur ? S.faveur[d] || 0 : c.faveur || 0;
   function donnerFaveur(S, c, v) { if (!c.dieu) return; const n = Math.max(0, Math.min(R.faveur.max, faveur(S, c) + v)); if (c.joueur) S.faveur[c.dieu] = n; else c.faveur = n; }
-  const prodFaveur = (S, c) => c.dieu ? c.niv.temple * R.faveur.parNiveau * (1 + (bonusIle(c).faveur || 0) + (S.concours.bonus[maitre(c)] || 0)) : 0;
+  const prodFaveur = (S, c) => c.dieu ? c.niv.temple * R.faveur.parNiveau * (1 + (bonusIle(c).faveur || 0) + (S.concours.bonus[maitre(c)] || 0) + faveurObjets(S, c)) : 0;
+  const faveurObjets = (S, c) => c.joueur ? S.cites.reduce((t, x) => t + (x.joueur ? objetsActifs(x).reduce((s, o) => s + (o.faveur || 0), 0) : 0), 0) : 0; // un seul à la fois : partout
   // Fureur : seconde réserve, pour Arès seulement, au joueur ou au rival
   const fureur = (S, c) => c.dieu !== "ares" ? 0 : (c.joueur ? S.fureur : c.fureur) || 0;
   function donnerFureur(S, c, v) { if (c.dieu !== "ares") return; const n = Math.max(0, Math.min(R.fureurMax, Math.floor(fureur(S, c) + v))); if (c.joueur) S.fureur = n; else c.fureur = n; }
@@ -500,9 +502,9 @@ const Moteur = (D => {
   const allure = (c, u) => Math.round(10 * (1 + (sait(c, U[u].mer ? "cartographie" : "meteo") ? E.marche : 0) + (u === "colon" && sait(c, "voiles") ? E.marche : 0))) / 10;
   // Durée d'un trajet en secondes : préparation, puis route à cette allure. vitesse : celle des unités ou celle du commerce.
   const dureeRoute = (d, allure, vitesse = R.vitesseUnites) => Math.round(60 * (R.minutesDepart / R.vitesseMonde + d * R.minutesParDistance / (allure * vitesse)));
-  function dureeTrajet(de, vers, us) {
-    const parMer = de.ile !== vers.ile, elan = 1 + Object.entries(us).reduce((t, [u, n]) => t + (U[u].elan ? Math.min(U[u].elan.max, n * U[u].elan.par) : 0), 0); // sirènes
-    const v = Object.entries(us).filter(([u, n]) => n > 0 && (!parMer || U[u].mer || U[u].vol)).map(([u]) => U[u].vit * (U[u].mer ? elan : 1) * allure(de, u));
+  function dureeTrajet(de, vers, us, retour = false) { // retour : l'objet de vitesse ne compte qu'au départ de la ville
+    const parMer = de.ile !== vers.ile, hate = retour ? 1 : 1 + objetsActifs(de).reduce((t, x) => t + (x.marche || 0), 0), elan = 1 + Object.entries(us).reduce((t, [u, n]) => t + (U[u].elan ? Math.min(U[u].elan.max, n * U[u].elan.par) : 0), 0); // sirènes
+    const v = Object.entries(us).filter(([u, n]) => n > 0 && (!parMer || U[u].mer || U[u].vol)).map(([u]) => U[u].vit * (U[u].mer ? elan : 1) * allure(de, u) * hate);
     return dureeRoute(distance(de, vers), Math.min(...(v.length ? v : [10])));
   }
   // Une attaque arrive par la mer si elle vient d'une autre île, ou si un navire de colons l'accompagne : les troupes embarquent alors sur des transports.
@@ -614,7 +616,7 @@ const Moteur = (D => {
     us = Object.fromEntries(Object.entries(us).filter(([, n]) => n > 0));
     if (!Object.keys(us).length) return;
     const de = S.cites[m.de];
-    S.trajets.push({ id: ++S.compteur, genre: "retour", de: m.de, vers: m.vers, unites: us, butin, dep: S.t, arr: S.t + Math.min(marcheCourte(S, de, m.vers), dureeTrajet(de, but(S, m), us)), ...(m.point ? { point: m.point } : {}) });
+    S.trajets.push({ id: ++S.compteur, genre: "retour", de: m.de, vers: m.vers, unites: us, butin, dep: S.t, arr: S.t + Math.min(marcheCourte(S, de, m.vers), dureeTrajet(de, but(S, m), us, true)), ...(m.point ? { point: m.point } : {}) });
   }
   function ajouter(c, us) { for (const u in us) c.unites[u] = (c.unites[u] || 0) + us[u]; }
   function deposer(c, res) { if (res) for (const r of RES) c.res[r] = Math.max(c.res[r], Math.min(capaciteDe(c), c.res[r] + (res[r] || 0))); }
@@ -1037,11 +1039,12 @@ const Moteur = (D => {
   const tauxVillage = (S, v) => Math.round(entre(v.taux + (S.t - v.tauxT) / 3600 * V.echange.parHeure, V.echange.plancher, V.echange.taux) * 100) / 100;
   const recuVillage = (S, v) => v.recuJ === jour(S.t) ? v.recu : 0; // ressources données depuis minuit
   const vexer = (S, v, n) => { v.humeur = humeur(S, v) - n; v.humeurT = S.t; };
+  const loyal = c => objetsActifs(c).some(x => x.loyaute);
   function offreTribut(c, v, i, pillage = false) { // ce que rapporte une demande, de chaque ressource, le repos du village en secondes et l'humeur perdue
     if (i === COURTE) { const o = TUTO.demande; return { gain: o.gain, repos: o.sec, humeur: 0 }; }
     const o = D.tributs[i], l = sait(c, "loyaute");
     const g = Math.round(o.gain * V.parNiveau[v.niv - 1] * (1 + bonusTribut(c) + (sait(c, "diplomatie") ? E.diplomatie : 0)) * (l ? 1 + E.loyaute.gain : 1));
-    return { gain: pillage ? g * V.pillage : g, repos: o.min * 60 * (l ? E.loyaute.delai : 1), humeur: pillage ? o.humeur : 0 };
+    return { gain: pillage ? g * V.pillage : g, repos: o.min * 60 * (l ? E.loyaute.delai : 1), humeur: pillage && !loyal(c) ? o.humeur : 0 };
   }
   const refusVillage = (S, c, v) => !v.conquis || v.ile !== c.ile ? "Village hors de portée" : assiege(S, v) ? "Le village est encerclé : envoie d'abord des soldats" : v.pret > S.t ? "Le village prépare encore la prochaine demande" : null;
   function refusTribut(S, c, v, i, pillage = false) {
@@ -1063,14 +1066,14 @@ const Moteur = (D => {
     Object.assign(v, neufVillage(S.t), { conquis: false, garde: Object.fromEntries(Object.entries(V.revolte.garde).map(([u, [a, b]]) => [u, a * v.niv + b * (v.niv - 1)]).filter(([, n]) => n > 0)) });
     noter(S, "revolte", `${v.nom} se révolte ! Le village ne t'obéit plus : il faut le reconquérir.`); S.signal++; return true;
   }
-  const offreUnites = (v, k) => { const o = V.unites[k]; return { u: o.u, n: o.nombre[v.niv - 1], repos: o.min * 60, humeur: o.humeur }; };
+  const offreUnites = (v, k, c = null) => { const o = V.unites[k]; return { u: o.u, n: o.nombre[v.niv - 1], repos: o.min * 60, humeur: c && loyal(c) ? 0 : o.humeur }; };
   function refusUnites(S, c, v, k) {
-    if (!V.unites[k]) return "Demande inconnue"; if (["demande", "pillage"].includes(etapeTuto(S, v))) return "Suis d'abord le tutoriel"; const o = offreUnites(v, k);
+    if (!V.unites[k]) return "Demande inconnue"; if (["demande", "pillage"].includes(etapeTuto(S, v))) return "Suis d'abord le tutoriel"; const o = offreUnites(v, k, c);
     return refusVillage(S, c, v) || (humeur(S, v) < o.humeur ? "Humeur trop basse : laisse le village se calmer" : popLibre(S, c) < o.n * U[o.u].pop ? "Pas assez de population : agrandis la ferme" : null);
   }
   function demanderUnites(S, c, v, k) { // des villageois rejoignent la cité, sans rien coûter que de l'humeur
     const r = refusUnites(S, c, v, k); if (r) return r;
-    const o = offreUnites(v, k); ajouter(c, { [o.u]: o.n }); vexer(S, v, o.humeur); v.pret = S.t + o.repos; soulever(S, v); return null;
+    const o = offreUnites(v, k, c); ajouter(c, { [o.u]: o.n }); v.pret = S.t + o.repos; if (o.humeur) { vexer(S, v, o.humeur); soulever(S, v); } return null;
   }
   const resteVillage = v => v.niv >= V.max ? 0 : V.niveaux[v.niv] - v.dev; // ressources qui manquent pour le niveau suivant
   function developper(S, c, v, res) {
@@ -1509,6 +1512,7 @@ const Moteur = (D => {
     if (!o) return "Objet introuvable"; const x = D.objets[o.id]; if (x.attente) return x.attente;
     if (x.renfort) return renfortLoge(S, c, o) ? null : "Aucun habitant libre pour ces renforts : agrandis la ferme";
     if (x.genre && (c.effets || []).some(e => e.id !== o.id && D.objets[e.id].genre === x.genre)) return "Un effet du même genre agit déjà sur cette ville";
+    const ailleurs = x.partout && S.cites.find(v => v !== c && v.joueur && (v.effets || []).some(e => e.id === o.id)); if (ailleurs) return `Cet effet agit déjà partout, depuis ${ailleurs.nom}`;
     return null;
   }
   const objetDe = (S, k) => S.inventaire.objets.find(o => o.k === +k);
@@ -1753,7 +1757,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { etatBonus, refusBonus, prendreBonus, tirage, rangeables, prixCase, ouvrirCase, ranger, renfortHeure, renfortTotal, renfortLoge, heuresObjet, refusObjet, utiliserObjet, jeterObjet, objetsCombat, murDe, effacerRapports, commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, transportsRequis, parLaMer, aMoi, troupesSiege, leverSiege, garnisonHades, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
+  return { etatBonus, refusBonus, prendreBonus, tirage, rangeables, prixCase, ouvrirCase, ranger, renfortHeure, renfortTotal, renfortLoge, productionObjets, faveurObjets, loyal, heuresObjet, refusObjet, utiliserObjet, jeterObjet, objetsCombat, murDe, effacerRapports, commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, transportsRequis, parLaMer, aMoi, troupesSiege, leverSiege, garnisonHades, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remettreMondeAZero, remplir };

@@ -39,5 +39,6 @@
 .couche .page-b{--u:calc(1px/2.02)}.couche .mot-b{font-size:11.5px;line-height:1.3;gap:2px}.couche .tire-b img{width:54px;height:54px}
 .etroit .cases-i{grid-template-columns:repeat(5,68px);gap:6px}.etroit .banniere-i{background-size:auto 35px}
 .etroit .detail-i{grid-template-columns:52px 1fr}.etroit .detail-i>.objet{width:52px;height:52px}.etroit .boutons-i{grid-column:1/-1;grid-template-columns:1fr 1fr}
-.simu .bonus-s{gap:2px}.simu .bonus-s .objet{width:30px;height:30px}.simu .bonus-s .col-s.fine{width:31px}.simu .bonus-s .col-s{width:41px}
+.simu .bonus-s{gap:2px}.simu .bonus-s .objet{width:30px;height:30px}.simu .bonus-s .col-s.fine{width:28px}.simu .bonus-s .fine .objet,.simu .bonus-s .fine .vign{width:28px}.simu .bonus-s .col-s{width:40px}
 .etroit .mot-b:has(.btn){font-size:11px;line-height:1.2;gap:2px}
+.deux-b{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;font-size:11px;line-height:1.2}.deux-b>p:first-child,.deux-b h4{grid-column:1/-1}.deux-b .objet{width:24px;height:24px;flex:none}.simu .plus-o{font:700 10px var(--texte);color:#2a1a06}
