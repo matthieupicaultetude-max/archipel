@@ -118,20 +118,19 @@ const DONNEES = {
     { res: 6000, faveur: 280, coupe: [["frondeur", 8], ["hoplite", 7], ["epeiste", 8], ["archer", 8], ["architectes2", 9], ["motivation", 1], ["troie", 1], ["illumination", 1], ["encouragement", 1], ["benediction", 1], ["fete", 1]] },
   ],
   inventaire: { cases: 10, prix: [50, 50, 50, 50, 50, 100, 100, 100, 100, 100] }, // cases gratuites, puis prix en or de chaque case suivante
-  // Objets. renfort : unité envoyée, « niveau » par heure pendant renfortHeures. heures : durée, fixe ; heuresParNiveau : durée qui dépend du niveau.
-  // chantier, formation : part de la durée qui reste. effet : comme celui d'un sort, dans le camp « camp ». genre : deux objets du même genre ne s'ajoutent pas.
-  // Chiffres de Grepolis : Tyché (aide officielle, article 3212), +30 % du recrutement accéléré, +1 rempart et 5 miliciens de la Défense troyenne.
-  // Choisis ici, faute de source : quantités des renforts, effet des architectes et de la réduction épique, durées en heures, 50 or de la bénédiction (l'aide cite 50 or au jour 7).
-  renfortHeures: 5,
+  // Objets. renfort : unité envoyée, « parHeure » × vitesse du monde à chaque heure, pendant autant d'heures que le niveau. heures : durée fixe ; heuresParNiveau : durée qui dépend du niveau.
+  // chantier, formation : part de la durée qui reste. effet : comme celui d'un sort, dans le camp « camp ». genre : deux objets du même genre ne s'ajoutent pas, et l'effet raccourcit aussi les ordres en cours.
+  // Chiffres de Grepolis : renforts, architectes et recrutement (page « Récompenses des quêtes d'île » du wiki, envoyée par Matthieu) ; Tyché (aide officielle, article 3212) ; +1 rempart et 5 miliciens de la Défense troyenne.
+  // Choisis ici, faute de source : 12 h de la Défense troyenne, 50 or de la bénédiction (l'aide cite 50 or au jour 7).
   objets: {
-    frondeur:      { nom: "Renforts de Frondeurs", renfort: "frondeur" },
-    hoplite:       { nom: "Renforts d'Hoplites", renfort: "hoplite" },
-    epeiste:       { nom: "Renforts de Combattants à l'épée", renfort: "epeiste" },
-    archer:        { nom: "Renforts d'Archers", renfort: "archer" },
-    architectes:   { nom: "Architectes efficaces (rare)", genre: "chantier", chantier: 0.8, heuresParNiveau: 2, texte: "Les chantiers lancés durent 20 % de moins." },
-    architectes2:  { nom: "Architectes efficaces (épique)", genre: "chantier", chantier: 0.7, heuresParNiveau: 2, texte: "Les chantiers lancés durent 30 % de moins." },
-    recrutement:   { nom: "Recrutement accéléré", genre: "formation", formation: 1 / 1.3, heuresParNiveau: 2, texte: "Troupes et navires commandés : formation 30 % plus rapide." },
-    recrutement2:  { nom: "Réduction de la durée de recrutement (épique)", genre: "formation", formation: 0.6, heuresParNiveau: 2, texte: "Troupes et navires commandés : formation 40 % plus courte." },
+    frondeur:      { nom: "Renforts de Frondeurs", renfort: "frondeur", parHeure: 6 },
+    hoplite:       { nom: "Renforts d'Hoplites", renfort: "hoplite", parHeure: 5 },
+    epeiste:       { nom: "Renforts de Combattants à l'épée", renfort: "epeiste", parHeure: 6 },
+    archer:        { nom: "Renforts d'Archers", renfort: "archer", parHeure: 6 },
+    architectes:   { nom: "Architectes efficaces (rare)", genre: "chantier", chantier: 0.75, heuresParNiveau: 0.5, texte: "Chantiers en cours ou lancés : durée réduite de 25 %." },
+    architectes2:  { nom: "Architectes efficaces (épique)", genre: "chantier", chantier: 0.5, heuresParNiveau: 0.5, texte: "Chantiers en cours ou lancés : durée réduite de 50 %." },
+    recrutement:   { nom: "Recrutement accéléré", genre: "formation", formation: 0.75, heuresParNiveau: 0.5, texte: "Troupes et navires, en cours ou commandés : formation réduite de 25 %." },
+    recrutement2:  { nom: "Réduction de la durée de recrutement (épique)", genre: "formation", formation: 0.5, heuresParNiveau: 0.5, texte: "Troupes et navires, en cours ou commandés : formation réduite de 50 %." },
     motivation:    { nom: "Motivation de Tyché", formation: 1 / 1.2, heures: 168, texte: "Troupes et navires commandés : formation 20 % plus rapide." },
     encouragement: { nom: "Encouragement de Tyché", camp: "def", effet: { terre: 0.05, mer: 0.05 }, heures: 168, texte: "Les unités qui défendent la ville sont 5 % plus efficaces." },
     illumination:  { nom: "Illumination de Tyché", camp: "att", effet: { terre: 0.1, mer: 0.1 }, heures: 168, texte: "Les unités de la ville attaquent avec 10 % de force en plus." },

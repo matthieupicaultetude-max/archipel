@@ -63,6 +63,11 @@ const Moteur = (D => {
   // Objets de l'inventaire en cours sur une cité : c.effets, [{ id, niv, deb, fin }], et { proch, reste } pour un renfort
   const objetsActifs = c => (c.effets || []).map(e => D.objets[e.id]);
   const effetObjets = (c, k) => objetsActifs(c).reduce((p, x) => p * (x[k] || 1), 1);
+  const genreActif = (c, g) => objetsActifs(c).some(x => x.genre === g);
+  function presser(S, c, x) { // un objet qui commence raccourcit aussi les ordres en cours, une seule fois chacun (presse)
+    if (x.chantier) c.file.forEach((f, i) => { const d = f.fin - Math.max(f.deb, S.t), n = f.presse ? d : Math.max(1, Math.round(d * x.chantier)); if (i) f.deb = c.file[i - 1].fin; f.fin = Math.max(f.deb, S.t) + n; f.presse = true; });
+    if (x.formation) for (const f of c.forme) if (!f.presse) { const n = Math.min(f.chaque, Math.max(20, Math.round(f.chaque * x.formation))); if (f.proch !== null) f.proch = S.t + (f.proch - S.t) * n / f.chaque; f.chaque = n; f.presse = true; }
+  }
   const miliceObjets = c => objetsActifs(c).reduce((t, x) => t + (x.milice || 0), 0) * Math.min(R.milice.niveauMax, c.niv.ferme);
   const objetsCombat = (c, camp) => (c.effets || []).filter(e => D.objets[e.id].effet && D.objets[e.id].camp === camp).map(e => e.id);
   const murDe = c => c.niv.muraille + objetsActifs(c).reduce((t, x) => t + (x.rempart || 0), 0); // remparts tels qu'un attaquant les rencontre
@@ -139,7 +144,7 @@ const Moteur = (D => {
     payer(c, cout); if (remise) S.or -= R.remise.or;
     const deb = c.file.length ? c.file[c.file.length - 1].fin : S.t;
     const duree = tutoActif(S) && c.joueur ? Math.min(TUTO.chantier, tempsBat(c, b, n)) : tempsBat(c, b, n); // le tutoriel bloque le reste : pas de longue attente
-    c.file.push({ b, n, deb, fin: deb + duree, cout });
+    c.file.push({ b, n, deb, fin: deb + duree, cout, ...(genreActif(c, "chantier") && { presse: true }) });
     return null;
   }
   function annulerConstruction(S, c, i) { // retire l'ordre et ceux du même bâtiment qui en dépendent
@@ -175,7 +180,7 @@ const Moteur = (D => {
     const prix = coutUnite(S, c, u); payer(c, prix.map(x => x * n)); if (U[u].faveur) donnerFaveur(S, c, -U[u].faveur * n);
     const chaque = tempsUnite(S, c, u);
     const enCours = c.forme.some(f => U[f.u].lieu === U[u].lieu);
-    c.forme.push({ u, prix, reste: n, total: n, chaque, proch: enCours ? null : S.t + chaque });
+    c.forme.push({ u, prix, reste: n, total: n, chaque, proch: enCours ? null : S.t + chaque, ...(genreActif(c, "formation") && { presse: true }) });
     return null;
   }
   function limiteRecrues(S, c, u) { // pourquoi on ne peut pas en former un de plus
@@ -1495,13 +1500,14 @@ const Moteur = (D => {
   }
   const prixCase = S => D.inventaire.prix[S.inventaire.cases - D.inventaire.cases]; // indéfini : toutes les cases sont ouvertes
   function ouvrirCase(S) { const p = prixCase(S); if (!p) return "Toutes les cases sont ouvertes"; if ((S.or || 0) < p) return "Pas assez d'or"; S.or -= p; S.inventaire.cases++; return null; }
-  const renfortTotal = niv => niv * D.renfortHeures, heuresObjet = o => { const x = D.objets[o.id]; return x.renfort ? D.renfortHeures : x.heures || (x.heuresParNiveau || 0) * o.niv; };
+  const renfortHeure = id => D.objets[id].parHeure * R.vitesseMonde, renfortTotal = o => o.niv * renfortHeure(o.id), heuresObjet = o => { const x = D.objets[o.id]; return x.renfort ? o.niv : x.heures || (x.heuresParNiveau || 0) * o.niv; };
+  function renfortLoge(S, c, o) { // renforts qui auront leur place aujourd'hui, une fois comptés ceux déjà attendus ; les autres seraient perdus, comme dans Grepolis
+    const attendus = (c.effets || []).reduce((t, e) => t + (e.reste ? e.reste * U[D.objets[e.id].renfort].pop : 0), 0);
+    return Math.min(renfortTotal(o), Math.max(0, Math.floor((popLibre(S, c) - attendus) / U[D.objets[o.id].renfort].pop)));
+  }
   function refusObjet(S, c, o) {
     if (!o) return "Objet introuvable"; const x = D.objets[o.id]; if (x.attente) return x.attente;
-    if (x.renfort) { // la population des renforts déjà attendus est comptée
-      const attendus = (c.effets || []).reduce((t, e) => t + (e.reste ? e.reste * U[D.objets[e.id].renfort].pop : 0), 0), pop = renfortTotal(o.niv) * U[x.renfort].pop;
-      return popLibre(S, c) - attendus < pop ? `Il faut ${pop} habitants libres : agrandis la ferme` : null;
-    }
+    if (x.renfort) return renfortLoge(S, c, o) ? null : "Aucun habitant libre pour ces renforts : agrandis la ferme";
     if (x.genre && (c.effets || []).some(e => e.id !== o.id && D.objets[e.id].genre === x.genre)) return "Un effet du même genre agit déjà sur cette ville";
     return null;
   }
@@ -1509,9 +1515,9 @@ const Moteur = (D => {
   function utiliserObjet(S, c, k) { // agit sur la cité c ; le même effet, déjà en cours, est prolongé
     const o = objetDe(S, k), r = refusObjet(S, c, o); if (r) return r; const x = D.objets[o.id], duree = heuresObjet(o) * 3600; c.effets ||= [];
     if (x.or) S.or = (S.or || 0) + x.or;
-    else if (x.renfort) c.effets.push({ id: o.id, niv: o.niv, deb: S.t, fin: S.t + duree, proch: S.t + 3600, reste: renfortTotal(o.niv), venus: 0 });
+    else if (x.renfort) c.effets.push({ id: o.id, niv: o.niv, deb: S.t, fin: S.t + duree, proch: S.t + 3600, parHeure: renfortHeure(o.id), reste: renfortTotal(o), venus: 0 });
     else {
-      const e = c.effets.find(e => e.id === o.id), avant = miliciens(c); if (e) { e.fin += duree; e.niv = Math.max(e.niv, o.niv); } else c.effets.push({ id: o.id, niv: o.niv, deb: S.t, fin: S.t + duree });
+      const e = c.effets.find(e => e.id === o.id), avant = miliciens(c); if (e) { e.fin += duree; e.niv = Math.max(e.niv, o.niv); } else { c.effets.push({ id: o.id, niv: o.niv, deb: S.t, fin: S.t + duree }); if (x.genre) presser(S, c, x); }
       if (x.milice && c.miliceFin) c.unites.milice = (c.unites.milice || 0) + miliciens(c) - avant; // la milice déjà levée reçoit ses renforts
     }
     S.inventaire.objets.splice(S.inventaire.objets.indexOf(o), 1); compter(S, c, "objets"); return null;
@@ -1519,7 +1525,7 @@ const Moteur = (D => {
   function jeterObjet(S, k) { const o = objetDe(S, k); if (!o) return "Objet introuvable"; S.inventaire.objets.splice(S.inventaire.objets.indexOf(o), 1); return null; }
   function suivreEffets(S, c) {
     for (const e of c.effets) while (e.reste && e.proch <= S.t) { // une troupe par heure ; sans place dans la ville, elle repart
-      const u = D.objets[e.id].renfort, n = Math.min(e.niv, e.reste), venus = Math.min(n, Math.max(0, Math.floor(popLibre(S, c) / U[u].pop)));
+      const u = D.objets[e.id].renfort, n = Math.min(e.parHeure || e.niv, e.reste), venus = Math.min(n, Math.max(0, Math.floor(popLibre(S, c) / U[u].pop)));
       if (venus) ajouter(c, { [u]: venus }); e.venus += venus; e.reste -= n; e.proch += 3600;
     }
     const finis = c.effets.filter(e => e.reste === undefined ? e.fin <= S.t : !e.reste); if (!finis.length) return;
@@ -1747,7 +1753,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { etatBonus, refusBonus, prendreBonus, tirage, rangeables, prixCase, ouvrirCase, ranger, renfortTotal, heuresObjet, refusObjet, utiliserObjet, jeterObjet, objetsCombat, murDe, effacerRapports, commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, transportsRequis, parLaMer, aMoi, troupesSiege, leverSiege, garnisonHades, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
+  return { etatBonus, refusBonus, prendreBonus, tirage, rangeables, prixCase, ouvrirCase, ranger, renfortHeure, renfortTotal, renfortLoge, heuresObjet, refusObjet, utiliserObjet, jeterObjet, objetsCombat, murDe, effacerRapports, commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, transportsRequis, parLaMer, aMoi, troupesSiege, leverSiege, garnisonHades, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remettreMondeAZero, remplir };
