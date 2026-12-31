@@ -97,3 +97,13 @@ body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 .couche #h-tuto{right:146px;bottom:98px}.couche .tuto{width:252px;grid-template-columns:52px 1fr;padding:7px 9px;font-size:12px}.couche .tuto:not(.court) .buste{width:52px;height:57px}.couche .tuto:not(.court) .buste .pic{zoom:.6}
 .couche #h-tuto:has(.court){left:6px;right:6px}.couche .tuto.court{width:auto;min-height:52px}.guide-t.couche #fen,.guide-t.couche #fen.batiment,.guide-t.couche #fen.village{max-height:calc(100% - var(--tuto,52px) - 14px)}
 .guide-t.etroit #avis{bottom:auto;top:92px;z-index:14}.guide-t.couche #avis{bottom:auto;top:70px;z-index:14}
+
+/* Rapports et notifications */
+.etroit .page-r{height:100%;gap:9px}.etroit #fen:has(.page-r) #panneau{padding:4px 2px 6px}.etroit .outils-r{height:auto;flex-wrap:wrap;padding:6px}.etroit .outils-r>b{flex:1 0 70%;font-size:14px}#ihm.etroit #panneau .outils-r :is(select,input){flex:1 1 40%;width:auto;min-width:0;height:32px;font-size:16px}
+#ihm.etroit .ligne-r>button:first-child{height:auto;min-height:50px;grid-template:auto auto/30px minmax(0,1fr) auto;gap:0 9px;font-size:13.5px;padding:5px 0 5px 7px!important}.etroit .ligne-r i{grid-row:1/3;width:30px;height:30px}.etroit .ligne-r span{grid-column:2/4;white-space:normal;line-height:1.25}.etroit .ligne-r em{grid-area:2/3;font-size:12px}.etroit .ligne-r small{grid-area:2/2;font-size:12px}
+.etroit .coche-r{width:42px;height:44px}.etroit .coche-r::before{left:13px;top:14px;width:16px;height:16px}.etroit .coche-r[aria-checked=true]::after{left:18px;top:14px;width:5px;height:12px}
+#ihm.etroit .tourne-r{width:38px;height:32px;line-height:32px;font-size:12px}#ihm.etroit .actions-r .btn{flex:1 1 40%}.etroit .boite-r>header{min-height:32px;font-size:13.5px}#ihm.etroit .tourner-r{height:28px}.etroit .fiche-rap footer{min-height:40px}
+.etroit .tete-r,.etroit .combat-r{grid-template-columns:1fr 1fr}.etroit .milieu-r{grid-area:1/1/2/3}.etroit .ville-r,.etroit .camp-r{grid-row:2}.etroit .ville-r{flex-direction:column}.etroit .ville-r.droite{flex-direction:column;align-items:flex-end}.etroit .ville-r>span,.etroit .ville-r small{font-size:13px}
+.etroit .milieu-r{background:var(--g-rap_fleche) center/228px 70px no-repeat,var(--g-terre)}.etroit .bilan-r{grid-area:1/1/2/3;border-width:0 0 1px}.etroit .camp-r+.bilan-r+.camp-r{border-left:1px solid #d2a65a}#panneau .camp-r>p{flex-wrap:wrap}
+#ihm.etroit #h-notifs{bottom:100px;right:6px;z-index:5}#ihm.couche #h-notifs{right:146px;bottom:98px;z-index:5}#ihm.couche:has(#h-pirates button) #h-notifs{right:auto;left:auto;right:352px}
+#ihm:is(.etroit,.couche) .mot-n{max-width:230px;font-size:12px}#ihm.etroit .oter-n{width:28px;height:28px;line-height:24px;font-size:17px;top:0}.etroit .mot-n b{padding-right:8px}
