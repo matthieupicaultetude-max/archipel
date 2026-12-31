@@ -41,7 +41,7 @@ const Moteur = (D => {
   // Navire de colons : plus un maître a de villes, plus le suivant est exigeant. Les navires déjà prêts, en chantier ou en mer comptent.
   function rangVille(S, c) { // numéro de la ville que le prochain navire donnera : 2 pour la deuxième
     const k = maitre(c), L = S.cites.filter(x => maitre(x) === k), ids = new Set(L.map(x => x.id));
-    return 1 + L.length + L.reduce((t, x) => t + (x.unites.colon || 0) + x.forme.reduce((s, f) => s + (f.u === "colon" ? f.reste : 0), 0), 0) + S.trajets.reduce((t, m) => t + (ids.has(m.de) && m.unites?.colon || 0), 0);
+    return 1 + L.length + L.reduce((t, x) => t + (x.unites.colon || 0) + x.forme.reduce((s, f) => s + (f.u === "colon" ? f.reste : 0), 0), 0) + S.trajets.reduce((t, m) => t + (ids.has(m.de) && m.unites?.colon || 0), 0) + S.cites.reduce((t, x) => t + (x.siege ? x.siege.troupes.reduce((s, g) => s + (ids.has(g.de) && g.unites.colon || 0), 0) : 0), 0);
   }
   function exigeColon(S, c, rang = rangVille(S, c)) {
     const K = R.colonisation, n = K.villes.length, i = Math.max(0, rang - 2), base = K.villes[Math.min(i, n - 1)], plus = Math.max(0, i - n + 1);
@@ -251,7 +251,7 @@ const Moteur = (D => {
       const retirer = us => { for (const u in us) if (duDieu(u, avant)) delete us[u]; };
       retirer(c.unites);
       for (const m of S.trajets) if (m.de === c.id && m.unites) { retirer(m.unites); m.sorts = []; }
-      for (const g of citeHades(S).garnison) if (g.de === c.id) retirer(g.unites); nettoyerHades(S);
+      for (const g of [...citeHades(S).garnison, ...S.cites.flatMap(x => x.siege?.troupes || [])]) if (g.de === c.id) retirer(g.unites); nettoyerHades(S);
       S.trajets = S.trajets.filter(m => m.de !== c.id || !m.unites || Object.values(m.unites).some(n => n > 0));
       if (avant === "ares" && !(c.joueur && S.cites.some(x => x !== c && x.joueur && x.dieu === avant))) donnerFureur(S, c, -R.fureurMax);
       c.sorts = c.sorts.filter(s => D.sorts[s.id].dieu !== avant);
@@ -262,7 +262,8 @@ const Moteur = (D => {
   }
   const ciblesSort = id => D.sorts[id].cible;
   // Attaque du camp adverse en route vers c (ou, pour le joueur, vers une de ses cités). Une illusion trompe les rivaux.
-  const assautVers = (S, c) => m => (m.genre === "attaque" || m.genre === "illusion") && m.vers[0] !== "v" && !S.cites[m.de].joueur === !!c.joueur && (+m.vers === c.id || (!!c.joueur && but(S, m).joueur));
+  const aMoi = l => !!(l.joueur || l.siege); // tes villes, et celles que tu assièges
+  const assautVers = (S, c) => m => (m.genre === "attaque" || m.genre === "illusion") && m.vers[0] !== "v" && !S.cites[m.de].joueur === !!c.joueur && (+m.vers === c.id || (!!c.joueur && aMoi(but(S, m))));
   const menace = (S, c) => S.trajets.find(m => assautVers(S, c)(m) && +m.vers === c.id && !(m.cache > S.t)); // ce qu'un rival voit venir
   // genre : une des cibles du sort ; ref : numéro du trajet, de la cité, ou nom de l'unité (troupes)
   function refusSort(S, c, id, genre, ref) {
@@ -371,6 +372,9 @@ const Moteur = (D => {
   const mer = us => Object.fromEntries(Object.entries(us || {}).filter(([u, n]) => n > 0 && U[u].mer));
   const survivants = (us, perte) => Object.fromEntries(Object.entries(us).map(([u, n]) => [u, n - Math.min(n, Math.round(n * perte))]));
   const places = (us, tech = []) => somme(us, u => u.places ? u.places + (tech.includes("couchettes") ? E.places : 0) : 0);
+  // Navires de transport à prendre pour ces troupes, en plus des autres navires qui en portent (transports rapides)
+  const transportsRequis = (us, tech = []) => Math.max(0, Math.ceil((popABord(us) - places({ ...us, transport: 0 }, tech)) / places({ transport: 1 }, tech)));
+  const refusPlaces = (us, tech) => { const n = transportsRequis(us, tech), k = us.transport || 0; return n > k ? `Il faut ${n} ${n > 1 ? "navires" : "navire"} de transport pour ces troupes (${popABord(us)} places), ${k ? `tu en as choisi ${k}` : "tu n'en as choisi aucun"}` : null; };
   const forceTech = (tech, u) => (tech || []).includes(U[u].dieu ? "divine" : U[u].mer ? "belier" : "phalange") ? E.force : 1;
   const popTerre = us => somme(terre(us), u => u.pop);
   const popABord = us => somme(terre(us), u => u.vol ? 0 : u.bord || u.pop); // les créatures ailées n'embarquent pas
@@ -463,13 +467,12 @@ const Moteur = (D => {
   }
 
   // ---------- Simulateur : mêmes règles que arriver(), sans toucher à la partie ----------
-  // Des navires (hors colons) chez l'attaquant : il vient d'une autre île. Sinon l'assaut part de la même île, sans bataille navale.
+  // Des navires chez l'attaquant : il arrive par la mer. Sinon l'assaut part à pied de la même île, sans bataille navale.
   function simuler({ att, def, rempart = 0, chance = 0, nuit = false }) {
-    const A = att.unites, navires = Object.keys(mer(A)), troupes = popTerre(A), parMer = navires.some(u => u !== "colon") || (navires.length > 0 && !troupes);
+    const A = att.unites, navires = Object.keys(mer(A)), troupes = popTerre(A), parMer = navires.length > 0;
     if (!navires.length && !troupes) return { refus: "Ajoute des troupes à l'attaquant." };
     if (navires.some(u => U[u].sacrifice)) return { refus: "Les navires incendiaires ne servent qu'en défense." };
-    const manqueP = popABord(A) - places(A, att.tech);
-    if (parMer && manqueP > 0) { const n = Math.ceil(manqueP / places({ transport: 1 }, att.tech)); return { refus: `Il manque ${manqueP} places à bord : ajoute ${n} ${n > 1 ? "navires" : "navire"} de transport (sans aucun navire, l'attaque part de la même île).` }; }
+    const manqueP = parMer && refusPlaces(A, att.tech); if (manqueP) return { refus: `${manqueP.replace("tu en as", "il y en a").replace("tu n'en as choisi aucun", "il n'y en a aucun").replace(/choisi (\d+)$/, "$1").replace("il y en a choisi", "il y en a")}. Sans aucun navire, l'attaque part à pied, de la même île.` };
     const B2 = bonusCombat(att, def), o = { att: { unites: A, tech: att.tech, percee: att.percee, bonus: B2.att }, def: { unites: def.unites, tech: def.tech, bonus: B2.def }, rempart, nuit, parMer };
     const reussi = r => r.terrestre ? r.gagne : !!r.navale?.gagne, r = combattre({ ...o, chance }), max = Math.round(R.chance * 100);
     let seuil = null; // plus petite chance, en %, qui donne la victoire à l'attaquant
@@ -491,12 +494,16 @@ const Moteur = (D => {
     const v = Object.entries(us).filter(([u, n]) => n > 0 && (!parMer || U[u].mer || U[u].vol)).map(([u]) => U[u].vit * (U[u].mer ? elan : 1) * allure(de, u));
     return dureeRoute(distance(de, vers), Math.min(...(v.length ? v : [10])));
   }
+  // Une attaque arrive par la mer si elle vient d'une autre île, ou si un navire de colons l'accompagne : les troupes embarquent alors sur des transports.
+  const parLaMer = (c, cible, us, genre = "attaque") => c.ile !== cible.ile || (genre === "attaque" && us.colon > 0);
   function refusTrajet(S, c, ref, us, genre) {
     const cible = lieu(S, ref), choix = Object.entries(us).filter(([, n]) => n > 0); if (!cible) return "Ces pirates ont disparu";
     if (!choix.length) return "Choisis des troupes";
     if (choix.some(([u, n]) => u === "milice" || n > (c.unites[u] || 0) || !Number.isInteger(n))) return "Troupes indisponibles";
     if (cible === c) return "C'est cette cité";
     if (cible.pnj && S.recit.etape < rangRecit("troupe")) return "Repousse d'abord leur attaque";
+    if (cible.siege && c.joueur && genre === "attaque") return "Tu assièges déjà cette ville : envoie des renforts";
+    if (cible.siege && c.joueur && us.colon) return "Un navire de colons attend déjà devant la ville";
     if (cible.pnj && us.colon && !Object.keys(terre(us)).length) return "Le navire a besoin de troupes pour l'accompagner";
     if (ref[0] === "s") return genre !== "fondation" ? "Seul un navire de colons peut s'y rendre" : !terrainLibre(S, ref) ? "Ce terrain est déjà occupé" : !terrainOuvert(S, maitre(c), cible) ? "Cette île est réservée à un autre joueur" : choix.length > 1 || us.colon !== 1 ? "Un seul navire de colons suffit" : null;
     if (ref[0] === "m") {
@@ -514,15 +521,15 @@ const Moteur = (D => {
       if (ref[0] === "p" && !Object.keys(terre(us)).length) return "Il faut des troupes à terre pour prendre le repaire";
       if (ref[0] === "p" && S.t + dureeTrajet(c, cible, us) >= cible.fin) return "Le repaire aura disparu avant ton arrivée";
     }
-    const parMer = c.ile !== cible.ile;
-    if (ref[0] === "v" && parMer) return "Ce village n'est attaquable que depuis son île";
+    const parMer = parLaMer(c, cible, us, genre);
+    if (ref[0] === "v" && c.ile !== cible.ile) return "Ce village n'est attaquable que depuis son île";
+    if (us.colon && ref[0] === "v") return "Un village ne se colonise pas";
     if (ref[0] === "v" && genre === "renfort") return !assiege(S, cible) ? "Ce village n'a pas besoin de renforts" : popTerre(us) < SCENE.soldats ? `Envoie au moins ${SCENE.soldats} soldats` : null;
-    if (!parMer && genre === "attaque" && choix.some(([u]) => U[u].mer && u !== "colon")) return "Les navires ne servent que vers une autre île";
-    if (us.colon && (genre !== "attaque" || ref[0] === "v")) { if (ref[0] === "v") return "Un village ne se colonise pas"; }
+    if (!parMer && genre === "attaque" && choix.some(([u]) => U[u].mer)) return ref[0] === "v" ? "Un village s'attaque à pied" : "Sur ton île, les navires ne servent qu'avec un navire de colons";
     if (us.colon && genre === "attaque" && !cible.pnj && !sait(c, "conquete")) return "À étudier : " + T.conquete.nom;
     if (genre === "attaque" && choix.some(([u]) => U[u].sacrifice)) return "Les navires incendiaires ne servent qu'en défense";
-    if (parMer && popABord(us) > places(us, c.tech)) return "Pas assez de places dans les transports";
-    if (genre === "attaque" && cible.joueur === c.joueur && ref[0] !== "v" && ref[0] !== "m" && !enMer(ref)) return "Cette cité est alliée";
+    if (parMer && refusPlaces(us, c.tech)) return refusPlaces(us, c.tech);
+    if (genre === "attaque" && cible.joueur === c.joueur && !cible.siege && ref[0] !== "v" && ref[0] !== "m" && !enMer(ref)) return "Cette cité est alliée";
     if (genre === "attaque" && ref[0] === "v" && cible.conquis) return "Ce village est déjà à toi";
     return null;
   }
@@ -531,12 +538,12 @@ const Moteur = (D => {
     const r = refusTrajet(S, c, ref, us, genre) || (percee && !sait(c, "percee") ? "À étudier : " + T.percee.nom : null); if (r) return r;
     for (const u in us) c.unites[u] -= us[u];
     const { d, point } = rejoindre(S, c, ref, us);
-    S.trajets.push({ id: ++S.compteur, genre, de: c.id, vers: ref, unites: us, dep: S.t, arr: S.t + d, ...(point ? { point } : {}), ...(percee && genre === "attaque" && c.ile !== lieu(S, ref).ile ? { percee: true } : {}) });
+    S.trajets.push({ id: ++S.compteur, genre, de: c.id, vers: ref, unites: us, dep: S.t, arr: S.t + d, ...(point ? { point } : {}), ...(percee && genre === "attaque" && parLaMer(c, lieu(S, ref), us) ? { percee: true } : {}) });
     return null;
   }
   function rappeler(S, id) {
     const m = S.trajets.find(x => x.id === id);
-    if (!m || ["retour", "espion", "illusion"].includes(m.genre)) return "Impossible de rappeler";
+    if (!m || m.recit || ["retour", "espion", "illusion"].includes(m.genre)) return "Impossible de rappeler";
     const ecoule = S.t - m.dep;
     Object.assign(m, { genre: "retour", dep: S.t, arr: S.t + ecoule, butin: m.res || null });
     return null;
@@ -614,6 +621,7 @@ const Moteur = (D => {
     if (m.vers === "m1" && (m.genre === "renfort" || m.genre === "attaque")) { assautHades(S, m, de); return; }
     if (m.genre === "renfort") {
       if (village && assiege(S, cible)) { S.discipline.sauve = true; S.signal++; noter(S, "quete", `${cible.nom} est sauvé : les assaillants se rendent sans combattre.`); }
+      if (cible.siege && de.joueur) { rejoindreSiege(S, m, de, cible); return; }
       if (cible.joueur === de.joueur) { ajouter(cible, m.unites); S.signal++; } else rentrer(S, m, m.unites, null);
       return;
     }
@@ -627,47 +635,79 @@ const Moteur = (D => {
     }
     if (m.genre === "illusion") { if (de.joueur) rapport(S, { genre: "sort", bon: true, sort: "illusion", de: de.nom, vers: cible.nom, ref: "", texte: "L'armée fantôme s'est dissipée aux portes de la cité." }); return; }
     // Attaque
-    if (m.recit) { assautBandits(S, m, de, cible); return; }
+    if (m.recit) { (m.recit === "pirates" ? assautPirateSiege : assautBandits)(S, m, de, cible); return; }
+    if (cible.siege) { (de.joueur ? rejoindreSiege : assautSiege)(S, m, de, cible); return; }
     if (village ? cible.conquis : cible.joueur === de.joueur) { rentrer(S, m, m.unites, null); return; }
     const surVille = village ? [] : sortsCombat(cible), aAtt = s => D.sorts[s].camp === "att"; // un sort jeté sur la cité par l'ennemi sert l'attaquant
     const sortsAtt = [...(m.sorts || []), ...surVille.filter(aAtt)], sortsDef = [...(m.sortsDef || []), ...surVille.filter(s => !aAtt(s))], bo = bonusCombat({ sorts: sortsAtt, fureur: m.fureur }, { sorts: sortsDef });
     const chance = Math.round((alea(S) * 2 - 1) * R.chance * 100) / 100, nuit = estNuit(S.t);
     const avant = clone(village ? cible.garde : cible.unites);
-    const parMer = de.ile !== cible.ile, mur = village ? 0 : cible.niv.muraille;
+    const parMer = parLaMer(de, cible, m.unites), mur = village ? 0 : cible.niv.muraille;
     const r = combattre({ att: { unites: m.unites, tech: de.tech, percee: m.percee, bonus: bo.att }, def: { unites: avant, tech: cible.tech || [], bonus: bo.def }, rempart: mur, chance, nuit, parMer });
     for (const s of sortsAtt) if (D.sorts[s].rendu) donnerFureur(S, de, D.sorts[s].rendu * (somme(m.unites, u => u.pop) - somme(r.att, u => u.pop)));
-    let butin = null, cap = 0, conquete = false, grele = null, vol = 0;
+    let butin = null, cap = 0, conquete = false, grele = null, vol = 0; const siege = !village && r.gagne && r.att.colon > 0 && !!de.joueur;
     if (village) { cible.garde = r.def; if (r.gagne) { Object.assign(cible, neufVillage(S.t), { conquis: true }); conquete = true; } else if (de.joueur) reversTuto(S, de, m, r.att); }
     else {
       cible.unites = r.def; cible.niv.muraille = r.rempart;
       if (cible.miliceFin && !cible.unites.milice) cible.unites.milice = 0;
       cible.file = cible.file.filter(f => f.b !== "muraille" || r.rempart === mur);
       recaler(S, cible);
-      if (r.gagne) { const p = piller(cible, r.att); butin = p.pris; cap = p.cap; compter(S, de, "butin", RES.reduce((s, r) => s + butin[r], 0)); }
+      if (r.gagne && !siege) { const p = piller(cible, r.att); butin = p.pris; cap = p.cap; compter(S, de, "butin", RES.reduce((s, r) => s + butin[r], 0)); }
       if (r.gagne && sait(de, "grele") && r.att.catapulte > 0 && alea(S) < r.att.catapulte * E.grele) grele = abattre(S, cible);
       if (r.gagne && sait(de, "pillage") && de.dieu && cible.dieu) {
         vol = Math.floor(Math.min(faveur(S, cible), R.faveur.max - faveur(S, de), somme(r.att, (u, id) => u.dieu && id !== "hydre" ? E.faveurParMythe : 0)));
         if (vol > 0) { donnerFaveur(S, cible, -vol); donnerFaveur(S, de, vol); }
       }
-      if (r.gagne && r.att.colon > 0 && de.joueur) {
-        conquete = true; r.att.colon--; cible.unites = {};
-        Object.assign(cible, { joueur: true, file: [], forme: [], etude: null, miliceFin: null, dieu: null, faveur: 0, fureur: 0, sorts: [] });
-        for (const x of S.trajets) if (x.de === cible.id) x.perdu = true; // les armées de l'ancien maître se dispersent
-        S.trajets = S.trajets.filter(x => !x.perdu);
-        const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== cible.id); nettoyerHades(S);
-        ajouter(cible, r.att); deposer(cible, butin);
-        cible.pnj = false;
-      }
+      if (siege) assieger(S, cible, de, r.att);
     }
     if (r.gagne && !village && cible.id !== S.recit?.cite) compter(S, de, "victoires"); if (r.navale?.gagne && r.navale.defense > 0) compter(S, de, "navales");
     if (de.joueur || cible.joueur) rapport(S, {
-      genre: "combat", offensif: !!de.joueur, bon: de.joueur ? r.gagne : !r.gagne, de: de.nom, vers: cible.nom, ref: m.vers, village, conquete,
+      genre: "combat", offensif: !!de.joueur, bon: de.joueur ? r.gagne : !r.gagne, de: de.nom, vers: cible.nom, ref: m.vers, village, conquete, siege,
       chance, nuit, sortsAtt, sortsDef, fureur: m.fureur, attAvant: m.unites, attApres: r.att, defAvant: avant, defApres: r.def,
       // sans survivant, on ne sait rien de la défense adverse
       aveugle: de.joueur && !Object.values(r.att).some(n => n > 0),
       murAvant: mur, murApres: r.rempart, navale: r.navale, terrestre: r.terrestre, butin, cap, grele, vol,
     });
-    if (!(conquete && !village)) rentrer(S, m, r.att, butin);
+    if (!siege) rentrer(S, m, r.att, butin);
+  }
+
+  // ---------- Siège : une ville battue ne se prend qu'en gardant le navire de colons devant elle ----------
+  // x.siege : { de : cité qui a lancé l'attaque ; debut, fin ; troupes : [{ de, unites }], navire de colons compris ; recit : siège de l'histoire, qui ne finit qu'avec elle }. La ville reste à son maître jusqu'à la fin, mais il n'y commande plus rien.
+  const troupesSiege = x => reunir(x.siege.troupes);
+  function assieger(S, x, de, us) {
+    Object.assign(x, { unites: {}, file: [], forme: [], etude: null, miliceFin: null, siege: { de: de.id, debut: S.t, fin: S.t + R.siege.heures * 3600, troupes: [{ de: de.id, unites: Object.fromEntries(Object.entries(us).filter(([, n]) => n > 0)) }], ...(x.pnj ? { recit: true } : {}) } });
+    noter(S, "troupes", `Siège ${deNom(x.nom)} : le navire de colons doit tenir ${R.siege.heures} heures.`);
+  }
+  function rejoindreSiege(S, m, de, x) {
+    const L = x.siege.troupes; let g = L.find(q => q.de === de.id); if (!g) L.push(g = { de: de.id, unites: {} });
+    for (const u in m.unites) g.unites[u] = (g.unites[u] || 0) + m.unites[u];
+    if (cleRecit(S) === "soutien" && x.siege.recit) S.recit.soutien = true;
+    S.signal++; noter(S, "troupes", `Les troupes de ${de.nom} renforcent le siège ${deNom(x.nom)}.`);
+  }
+  function conquerir(S, x) { // le siège a tenu : la ville change de maître, les assiégeants s'y installent
+    const Q = x.siege; delete x.siege; Q.troupes.find(g => g.unites.colon > 0).unites.colon--;
+    Object.assign(x, { joueur: true, pnj: false, unites: {}, file: [], forme: [], etude: null, miliceFin: null, dieu: null, faveur: 0, fureur: 0, sorts: [] });
+    S.trajets = S.trajets.filter(m => m.de !== x.id); // les armées de l'ancien maître se dispersent
+    const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== x.id); nettoyerHades(S);
+    ajouter(x, troupesSiege({ siege: Q })); S.signal++; noter(S, "troupes", `${x.nom} est à toi : le navire de colons a tenu.`);
+  }
+  function finirSiege(S, x) { // siège rompu ou levé : la ville reste à son maître, les survivants rentrent
+    const Q = x.siege; delete x.siege; for (const g of Q.troupes) rentrer(S, { de: g.de, vers: String(x.id) }, g.unites, null);
+  }
+  function leverSiege(S, x) {
+    if (!x?.siege) return "Il n'y a pas de siège ici"; if (x.siege.recit) return "Ce n'est pas le moment d'abandonner";
+    finirSiege(S, x); noter(S, "troupes", `Le siège ${deNom(x.nom)} est levé : tes troupes rentrent.`); S.signal++; return null;
+  }
+  function combatSiege(S, m, de, x, parMer) { // l'attaquant affronte les assiégeants, à l'abri des remparts de la ville
+    const chance = Math.round((alea(S) * 2 - 1) * R.chance * 100) / 100, nuit = estNuit(S.t), avant = clone(troupesSiege(x)), sortsAtt = m.sorts || [], sortsDef = m.sortsDef || [], bo = bonusCombat({ sorts: sortsAtt, fureur: m.fureur }, { sorts: sortsDef });
+    const r = combattre({ att: { unites: m.unites, tech: m.recit ? [] : de.tech, bonus: bo.att }, def: { unites: avant, tech: S.cites[x.siege.de].tech, bonus: bo.def }, rempart: x.niv.muraille, chance, nuit, parMer });
+    const rompu = r.gagne || !!r.navale?.gagne && r.navale.attaque > 0; r.def.colon = rompu ? 0 : avant.colon; // le navire de colons ne coule que si la défense tombe
+    return { r, rompu, compte: () => rapport(S, { genre: "combat", offensif: false, bon: !rompu, defSiege: rompu ? "rompu" : "tenu", de: m.depuis?.nom || de.nom, vers: x.nom, ref: m.vers, conquete: false, chance, nuit, sortsAtt, sortsDef, fureur: m.fureur, attAvant: m.unites, attApres: r.att, defAvant: avant, defApres: r.def, aveugle: false, murAvant: x.niv.muraille, murApres: r.rempart, navale: r.navale, terrestre: r.terrestre, butin: null, cap: 0, grele: null, vol: 0 }) };
+  }
+  function assautSiege(S, m, de, x) { // le navire de colons coule : tout est à refaire
+    const { r, rompu, compte } = combatSiege(S, m, de, x, de.ile !== x.ile); partager(x.siege.troupes, r.def); x.niv.muraille = r.rempart; compte();
+    if (rompu) { finirSiege(S, x); noter(S, "troupes", `Le siège ${deNom(x.nom)} est rompu : le navire de colons a coulé.`); }
+    rentrer(S, m, r.att, null);
   }
   function recaler(S, c) { c.file.forEach((x, k) => { const d = x.fin - x.deb; if (k) x.deb = c.file[k - 1].fin; else if (x.deb > S.t) x.deb = S.t; x.fin = x.deb + d; }); }
 
@@ -706,7 +746,9 @@ const Moteur = (D => {
 
   // Cité d'Hadès : tenue par la garnison d'un seul maître, qui peut réunir les troupes de plusieurs de ses villes
   const citeHades = S => S.monuments[1];
-  const enGarnison = (S, c) => { const P = {}; for (const g of citeHades(S).garnison) if (g.de === c.id) for (const u in g.unites) P[u] = (P[u] || 0) + g.unites[u]; return P; };
+  const reunir = L => { const P = {}; for (const g of L) for (const u in g.unites) P[u] = (P[u] || 0) + g.unites[u]; return P; };
+  const garnisonHades = (S, c) => reunir(citeHades(S).garnison.filter(g => g.de === c.id));
+  const enGarnison = (S, c) => reunir([...citeHades(S).garnison, ...S.cites.flatMap(x => x.siege?.troupes || [])].filter(g => g.de === c.id)); // Cité d'Hadès et sièges en cours
   const troupesHades = S => { const P = { ...citeHades(S).garde }; for (const g of citeHades(S).garnison) for (const u in g.unites) P[u] = (P[u] || 0) + g.unites[u]; return P; };
   function nettoyerHades(S) { // retire les unités à zéro ; sans garnison, la cité redevient libre
     const h = citeHades(S); for (const g of h.garnison) for (const u in g.unites) if (!(g.unites[u] > 0)) delete g.unites[u];
@@ -720,11 +762,13 @@ const Moteur = (D => {
   function repartirPertes(S, reste) { // les pertes se partagent entre les villes selon leur part de la garnison
     const h = citeHades(S);
     if (h.tenant === null) { h.garde = Object.fromEntries(Object.entries(reste).filter(([, n]) => n > 0)); return; }
+    partager(h.garnison, reste); nettoyerHades(S);
+  }
+  function partager(troupes, reste) {
     for (const u in reste) {
-      const L = h.garnison.filter(g => g.unites[u] > 0), tot = L.reduce((s, g) => s + g.unites[u], 0); let r = reste[u];
+      const L = troupes.filter(g => g.unites[u] > 0), tot = L.reduce((s, g) => s + g.unites[u], 0); let r = reste[u];
       L.forEach((g, i) => { const n = i === L.length - 1 ? r : Math.min(r, Math.round(g.unites[u] * reste[u] / tot)); g.unites[u] = n; r -= n; });
     }
-    nettoyerHades(S);
   }
   function assautHades(S, m, de) {
     const h = citeHades(S), moi = maitre(de);
@@ -1041,7 +1085,7 @@ const Moteur = (D => {
   const cleTuto = S => tutoActif(S) ? TUTO.etapes[S.tuto.etape - 1].cle : null;
   const etapeTuto = (S, v) => S.tuto?.v === v.id ? cleTuto(S) : null; // étape en cours, si elle concerne ce village
   const marcheTuto = (S, c, ref) => tutoActif(S) && c.joueur && ref === S.tuto.v; // le premier village est tout près
-  const marcheCourte = (S, c, ref) => marcheTuto(S, c, ref) ? TUTO.trajet : c.joueur && sceneVise(S, ref) ? SCENE.trajet : S.voyage && c.id === S.voyage.c && ref === S.voyage.b ? VOY.trajet : Infinity; // durée maximale d'une marche guidée
+  const marcheCourte = (S, c, ref) => c.joueur && cleRecit(S) === "soutien" && ref === String(S.recit.cite) ? RECIT.soutien : marcheTuto(S, c, ref) ? TUTO.trajet : c.joueur && sceneVise(S, ref) ? SCENE.trajet : S.voyage && c.id === S.voyage.c && ref === S.voyage.b ? VOY.trajet : Infinity; // durée maximale d'une marche guidée
   const numeroTuto = cle => 1 + TUTO.etapes.findIndex(e => e.cle === cle);
   function commencerTuto(S, c = chezMoi(S)) { // le premier village de l'île redevient libre, presque sans défense
     const v = S.villages.find(v => v.ile === c.ile); Object.assign(v, neufVillage(S.t), { conquis: false, garde: clone(TUTO.garde), niv: D.villages[+v.id.slice(1)].niv });
@@ -1257,13 +1301,14 @@ const Moteur = (D => {
   const finirSeries = S => { for (const w of D.series) S.quetes[w.id] = w.etapes.length; }; // ville de test : tout y est déjà bâti
 
   // ---------- Récit : « Les bandits de l'île » ----------
-  // S.recit : { v : 2 ; etape : 0 avant, puis le numéro dans D.recit.etapes, plus un à la fin ; cite : numéro de la ville des bandits ; troupe : habitants demandés ; attend : une étape guidée est prête et commence dès que l'écran est libre (ouvrirRecit) ; repousse : l'attaque est finie ; montre : dernière page ouverte d'elle-même }
+  // S.recit : { v : 3 ; etape : 0 avant, puis le numéro dans D.recit.etapes, plus un à la fin ; cite : numéro de la ville des bandits ; troupe : habitants demandés ; attend : une étape guidée est prête et commence dès que l'écran est libre (ouvrirRecit) ; repousse : l'attaque est finie ; pret : birèmes prêtées par Velerios, encore à rendre ; soutien : elles sont auprès du navire de colons ; coules : les pirates sont battus ; montre : dernière page ouverte d'elle-même }
   // La ville des bandits porte « pnj » : elle ne pense pas, ne compte pas parmi les rivaux et les pirates l'ignorent. Elle devient une cité comme les autres une fois prise.
-  const RECIT = D.recit, FIN_RECIT = RECIT.etapes.length + 1, rangRecit = cle => 1 + RECIT.etapes.findIndex(e => e.cle === cle), neufRecit = () => ({ v: 2, etape: 0, cite: null, troupe: RECIT.troupe, attend: false, repousse: false });
+  const RECIT = D.recit, FIN_RECIT = RECIT.etapes.length + 1, rangRecit = cle => 1 + RECIT.etapes.findIndex(e => e.cle === cle), neufRecit = () => ({ v: 3, etape: 0, cite: null, troupe: RECIT.troupe, attend: false, repousse: false, pret: 0, soutien: false, coules: false });
+  const cleRecit = S => etapeRecit(S)?.cle;
   const deNom = n => /^[aeiouyhéèêœ]/i.test(n) ? "d'" + n : "de " + n;
   const maMaison = S => +(Object.keys(S.maisons).find(i => S.maisons[i] === "moi") ?? -1);
   const terrainRecit = S => TERRAINS.find(t => t.ile === maMaison(S) && terrainLibre(S, t.id) && !S.trajets.some(m => m.genre === "fondation" && m.vers === t.id));
-  const chezMoi = S => S.cites.find(c => c.joueur && c.ile === maMaison(S)); // d'où part l'attaque : à pied, sans transports
+  const chezMoi = S => S.cites.find(c => c.joueur && c.ile === maMaison(S)); // d'où part l'attaque
   const etapeRecit = S => S.recit?.etape > 0 ? RECIT.etapes[S.recit.etape - 1] : null, banditsActifs = S => !!etapeRecit(S)?.guide && !S.recit.attend; // une étape guidée se joue
   function commencerRecit(S) {
     if (S.avantTest && !S.aZero || S.large?.attend || guideActif(S)) return; // jamais d'elle-même dans la ville de test au maximum, ni pendant une autre histoire
@@ -1275,7 +1320,7 @@ const Moteur = (D => {
   const payerRecit = (S, c, { gain: g = 0, savoir = 0, or = 0 }) => { offrir(c, [g, g, g]); S.savoir += savoir; S.or = (S.or || 0) + or; };
   function etatBandits(S) { // étape guidée, sous la même forme que le tutoriel ; v : lieu montré
     const Q = S.recit, etape = etapeRecit(S), k = etape.cle, c = chezMoi(S), cite = S.cites[Q.cite];
-    return { bandits: true, qui: etape.qui, etape, i: Q.etape, n: RECIT.etapes.length, c, cite, v: k === "assaut" ? c : cite, enRoute: S.trajets.find(m => m.recit), fait: etape.bouton ? false : k === "milice" ? !!c.miliceFin : Q.repousse };
+    return { bandits: true, qui: etape.qui, etape, i: Q.etape, n: RECIT.etapes.length, c, cite, v: k === "assaut" ? c : cite, enRoute: k === "soutien" ? S.trajets.find(m => m.genre === "renfort" && m.vers === String(cite.id)) : S.trajets.find(m => m.recit), fait: etape.bouton ? false : { milice: !!c.miliceFin, assaut: Q.repousse, soutien: Q.soutien, bataille: Q.coules }[k] };
   }
   function suivreBandits(S) {
     const e = etatBandits(S), Q = S.recit; if (!e.fait && !e.etape.bouton) return "Étape pas encore accomplie";
@@ -1283,9 +1328,30 @@ const Moteur = (D => {
   }
   function aiderBandits(S) { // aucune étape sans issue : la milice tient jusqu'au bout, et l'attaque part toujours
     const Q = S.recit, c = chezMoi(S), cite = S.cites[Q.cite], k = etapeRecit(S).cle; if (!c || !cite) { Q.etape = FIN_RECIT; return; }
+    if (rangRecit(k) >= rangRecit("siege")) { aiderSiege(S, Q, c, cite, k); return; }
     if (k !== "assaut" || Q.repousse || S.trajets.some(m => m.recit)) return;
     if (!c.miliceFin) leverMilice(S, c); c.miliceFin = Math.max(c.miliceFin, S.t + 600); c.unites.milice = Math.max(c.unites.milice || 0, miliciens(c));
     S.trajets.push({ id: ++S.compteur, genre: "attaque", recit: true, de: cite.id, vers: String(c.id), unites: clone(RECIT.assaut), dep: S.t, arr: S.t + RECIT.trajet });
+  }
+  // Le siège de l'histoire : les birèmes de Velerios arrivent toujours avant les pirates, et suffisent toujours
+  function aiderSiege(S, Q, c, x, k) {
+    if (!x.siege && !x.joueur) { Q.etape = rangRecit("conquete"); return; }
+    if (!x.siege && rangRecit(k) < rangRecit("fuite")) { Q.etape = rangRecit("fuite"); k = "fuite"; }
+    if (k === "siege" && !Q.lu) { Q.lu = true; x.siege.debut = S.t; x.siege.fin = S.t + R.siege.heures * 3600; }
+    if (k === "soutien" && !Q.pret) { Q.pret = RECIT.pret.bireme; ajouter(c, RECIT.pret); }
+    if (k === "bataille" && !Q.coules && !S.trajets.some(m => m.recit)) {
+      const g = x.siege.troupes.find(q => q.de === c.id), n = Q.pret - (g?.unites.bireme || 0); if (n > 0) { const u = Math.min(n, c.unites.bireme || 0); c.unites.bireme -= u; if (g) g.unites.bireme = (g.unites.bireme || 0) + u; else x.siege.troupes.push({ de: c.id, unites: { bireme: u } }); } // aucune birème prêtée ne reste à quai
+      const p = position(x), o = RECIT.large; S.trajets.push({ id: ++S.compteur, genre: "attaque", recit: "pirates", de: x.id, vers: String(x.id), depuis: { ile: "mer", nom: "Les pirates", x: p.x + o[0], y: p.y + o[1] }, unites: clone(RECIT.flotte), dep: S.t, arr: S.t + RECIT.trajet });
+    }
+    if (rangRecit(k) >= rangRecit("fuite")) { rendreBiremes(S, c, x); if (x.siege) conquerir(S, x); }
+  }
+  function rendreBiremes(S, c, x) { // Velerios reprend ce qui flotte encore ; les pertes sont pour lui
+    let n = S.recit.pret; S.recit.pret = 0; if (!n) return;
+    for (const us of [...(x.siege?.troupes || []).filter(g => g.de === c.id).map(g => g.unites), x.joueur ? x.unites : {}, c.unites]) { const k = Math.min(n, us.bireme || 0); if (k) { us.bireme -= k; n -= k; } }
+  }
+  function assautPirateSiege(S, m, de, x) { // vrai combat naval : seules des birèmes prêtées peuvent couler
+    if (!x.siege) return; const { r, compte } = combatSiege(S, m, de, x, true), avant = troupesSiege(x), perdues = Math.min(S.recit.pret, Math.max(0, avant.bireme - r.def.bireme));
+    r.def = { ...avant, bireme: avant.bireme - perdues }; partager(x.siege.troupes, r.def); S.recit.pret -= perdues; S.recit.coules = true; compte(); S.rapports[0].bon = true; S.rapports[0].defSiege = "tenu"; S.rapports[0].lu = true;
   }
   function assautBandits(S, m, de, c) { // vrai combat, contre la milice et les troupes présentes. Seuls des miliciens peuvent tomber : les soldats sont soignés, et rien n'est volé.
     const chance = Math.round((alea(S) * 2 - 1) * R.chance * 100) / 100, nuit = estNuit(S.t), avant = clone(c.unites), mur = c.niv.muraille;
@@ -1296,33 +1362,34 @@ const Moteur = (D => {
   const troupeATerre = c => somme(terre(c.unites), (u, id) => id === "milice" ? 0 : u.pop);
   function etatRecit(S) { // étape libre en cours : { etape, i, n, cite, base, v, but, fait }, ou null
     const Q = S.recit, etape = etapeRecit(S); if (!etape || etape.guide) return null; const cite = S.cites[Q.cite], base = chezMoi(S);
-    const [v, but] = { troupe: [troupeATerre(base), Q.troupe], navire: [base.unites.colon || 0, 1], conquete: [+cite.joueur, 1] }[etape.cle];
+    const [v, but] = { troupe: [troupeATerre(base), Q.troupe], navire: [base.unites.colon || 0, 1], conquete: [+aMoi(cite), 1] }[etape.cle];
     return { etape, i: Q.etape, n: RECIT.etapes.length, cite, base, v, but, fait: v >= but, enRoute: S.trajets.find(m => m.de === base.id && m.vers === String(cite.id)), chantier: base.forme.find(f => f.u === "colon") };
   }
   function suivreRecit(S, c) { // passe à l'étape suivante et donne la récompense à la cité c
     const e = etatRecit(S); if (!e) return "Le récit est terminé"; if (!e.fait) return "Étape pas encore accomplie";
     payerRecit(S, c, e.etape); S.recit.etape++; return null;
   }
-  function guetterRecit(S) { // la ville est prise : la fin guidée s'annonce, et les étapes sautées sont payées
-    if (S.recit.etape === 0) return commencerRecit(S); const e = etatRecit(S); if (!e?.cite.joueur) return;
+  function guetterRecit(S) { // la ville est battue : la fin guidée s'annonce, et les étapes sautées sont payées
+    if (S.recit.etape === 0) return commencerRecit(S); const e = etatRecit(S); if (!e || !aMoi(e.cite)) return;
     while (etatRecit(S)) { payerRecit(S, e.base, etapeRecit(S)); S.recit.etape++; } S.recit.attend = true;
   }
   function ancienRecit(S) { // parties d'avant « Les bandits de l'île » : « La cité volée » continue à l'étape la plus proche
-    const Q = S.recit; if (Q.v === 2) return; const k = Q.etape, x = k && S.cites[Q.cite], base = chezMoi(S), T = Q.troupe || 25; S.recit = { ...neufRecit(), montre: null, ...(Q.sans ? { sans: true } : {}) }; if (!k) return; Object.assign(S.recit, { etape: FIN_RECIT, cite: Q.cite });
+    const Q = S.recit; if (Q.v === 3) return; if (Q.v === 2) { Object.assign(Q, { v: 3, pret: 0, soutien: false, coules: false, etape: Q.etape > 8 ? rangRecit("fuite") + Q.etape - 9 : Q.etape }); return; } // l'histoire sans siège avait 10 étapes, la ville était prise à la 9e
+    const k = Q.etape, x = k && S.cites[Q.cite], base = chezMoi(S), T = Q.troupe || 25; S.recit = { ...neufRecit(), montre: null, ...(Q.sans ? { sans: true } : {}) }; if (!k) return; Object.assign(S.recit, { etape: FIN_RECIT, cite: Q.cite });
     if (k > 6 || !x || !base) return; if (x.joueur) { Object.assign(S.recit, { etape: rangRecit("lecon"), attend: true }); return; }
     if (k === 1 && S.avantTest && !S.aZero && x.id === S.cites.length - 1) { retirerBandits(S, x); return; } // ville de test au maximum : le bouton des Réglages lance l'histoire
     S.recit.troupe = T; if (k === 1) { x.unites = clone(RECIT.garde); Object.assign(S.recit, { etape: 1, attend: true, troupe: RECIT.troupe }); return; }
     if (k === 4) ajouter(base, { colon: 1 }); S.recit.etape = rangRecit(k < 4 ? "troupe" : "conquete"); // le navire promis par Poséidon est donné
   }
-  function retirerBandits(S, x) { for (const m of S.trajets.filter(m => m.vers === String(x.id) && m.de !== x.id && m.unites)) ajouter(S.cites[m.de], m.unites); S.trajets = S.trajets.filter(m => m.vers !== String(x.id) && m.de !== x.id); S.cites.pop(); S.recit = neufRecit(); }
+  function retirerBandits(S, x) { if (x.siege) { for (const g of x.siege.troupes) ajouter(S.cites[g.de], g.unites); delete x.siege; } if (S.recit.pret) rendreBiremes(S, chezMoi(S), x); for (const m of S.trajets.filter(m => m.vers === String(x.id) && m.de !== x.id && m.unites)) ajouter(S.cites[m.de], m.unites); S.trajets = S.trajets.filter(m => m.vers !== String(x.id) && m.de !== x.id); S.cites.pop(); S.recit = neufRecit(); }
   function pronostic(S, c, ref, us) { // assaut contre la cité du récit, dont la garnison est connue : "sur", "risque" ou "perdu"
-    const x = lieu(S, ref), nuit = estNuit(S.t + dureeTrajet(c, x, us)), essai = chance => combattre({ att: { unites: us, tech: c.tech }, def: { unites: x.unites, tech: x.tech }, rempart: x.niv.muraille, chance, nuit, parMer: c.ile !== x.ile }).gagne;
+    const x = lieu(S, ref), nuit = estNuit(S.t + dureeTrajet(c, x, us)), essai = chance => combattre({ att: { unites: us, tech: c.tech }, def: { unites: x.unites, tech: x.tech }, rempart: x.niv.muraille, chance, nuit, parMer: parLaMer(c, x, us) }).gagne;
     return essai(-R.chance) ? "sur" : essai(R.chance) ? "risque" : "perdu";
   }
 
   // ---------- Rivaux : mêmes règles et mêmes coûts que le joueur ----------
   function penser(S, c) {
-    c.pense = S.t + 1200 + Math.floor(alea(S) * 900);
+    c.pense = S.t + 1200 + Math.floor(alea(S) * 900); if (c.siege) return; // assiégée, elle ne commande plus rien
     const epargne = etendre(S, c);
     if (c.file.length < 2) {
       const besoinFerme = popLibre(S, c) < popMax(c) * 0.12;
@@ -1355,7 +1422,7 @@ const Moteur = (D => {
       if (mix.length) { const u = mix[0][0], n = Math.min(1 + c.niv.conseil, Math.floor(maxRecrues(S, c, u) * 0.4)); if (n) recruter(S, c, u, n); }
     }
     concourir(S, c); chasserPirates(S, c);
-    if (S.t > S.protection && alea(S) < R.difficultes[S.difficulte].attaque) attaquerIA(S, c);
+    if (S.cites.some(x => x.siege && x.id !== c.id && maitre(x) === maitre(c)) || S.t > S.protection && alea(S) < R.difficultes[S.difficulte].attaque) attaquerIA(S, c); // il vole au secours de sa ville assiégée
   }
   // Un rival fonde des villes : sur son île d'abord, puis une fois sur deux sur la grande île la plus proche.
   // Rend vrai quand il met de côté pour la recherche ou le navire de colons.
@@ -1381,11 +1448,11 @@ const Moteur = (D => {
   }
   function attaquerIA(S, c) {
     if (S.trajets.some(m => m.de === c.id) || menace(S, c)) return; // menacé, il garde ses troupes
-    for (const cible of S.cites.filter(x => x.joueur && !S.calme && distance(x, c) < R.rivaux.portee).sort((a, b) => distance(a, c) - distance(b, c)).slice(0, 5)) {
+    for (const cible of S.cites.filter(x => (x.joueur ? S.t > S.protection : x.siege && !x.pnj) && !S.calme && distance(x, c) < R.rivaux.portee).sort((a, b) => !!b.siege - !!a.siege || distance(a, c) - distance(b, c)).slice(0, 5)) {
       if (S.t - (S.dernierAssaut ?? -1e9) < 8 * 3600) continue;
       const parMer = cible.ile !== c.ile, us = armeeAssaut(c, parMer);
       if (popTerre(us) < 15) continue;
-      const r = combattre({ att: { unites: us, tech: c.tech }, def: { unites: cible.unites }, rempart: cible.niv.muraille, chance: -0.05, parMer });
+      const r = combattre({ att: { unites: us, tech: c.tech }, def: { unites: cible.siege ? troupesSiege(cible) : cible.unites }, rempart: cible.niv.muraille, chance: -0.05, parMer });
       if (!r.gagne) continue;
       if (envoyer(S, c, String(cible.id), us) === null) {
         for (const s in D.sorts) if (D.sorts[s].dieu === c.dieu && D.sorts[s].cible.includes("attaque") && !D.sorts[s].cache && lancerSort(S, c, s, "attaque", S.compteur) === null) break;
@@ -1407,7 +1474,7 @@ const Moteur = (D => {
       if (c.etude) t = Math.min(t, c.etude.fin);
       if (c.miliceFin) t = Math.min(t, c.miliceFin);
       for (const s of c.sorts) t = Math.min(t, s.fin);
-      if (!c.joueur && !c.pnj) t = Math.min(t, c.pense);
+      if (!c.joueur && !c.pnj) t = Math.min(t, c.pense); if (c.siege && !c.siege.recit) t = Math.min(t, c.siege.fin);
     }
     for (const m of S.trajets) t = Math.min(t, m.arr);
     return t;
@@ -1433,6 +1500,7 @@ const Moteur = (D => {
     }
     const arrives = S.trajets.filter(m => m.arr <= S.t).sort((a, b) => a.arr - b.arr || a.id - b.id);
     for (const m of arrives) { if (!S.trajets.includes(m)) continue; S.trajets.splice(S.trajets.indexOf(m), 1); arriver(S, m); }
+    for (const c of S.cites) if (c.siege && !c.siege.recit && c.siege.fin <= S.t) conquerir(S, c);
     if (!guideActif(S)) guetterRecit(S); traiterLarge(S); suivreDiscipline(S);
   }
   function avancer(S, dt, arretAuSignal = false) {
@@ -1465,13 +1533,14 @@ const Moteur = (D => {
     S.trajets = S.trajets.filter(m => m.de !== c.id); // ses troupes en route disparaissent avec les autres
     for (const m of [...S.trajets]) if (m.genre === "attaque" && m.vers === String(c.id)) { S.trajets.splice(S.trajets.indexOf(m), 1); rentrer(S, m, m.unites, null); }
     const h = citeHades(S); h.garnison = h.garnison.filter(g => g.de !== c.id); nettoyerHades(S);
+    for (const x of S.cites) if (x.siege) { x.siege.troupes = x.siege.troupes.filter(g => g.de !== c.id); if (!x.pnj && x.siege.de === c.id) finirSiege(S, x); }
     Object.assign(S, { or: 0, savoir: 0, quetes: {}, stats: { victoires: 0 }, faveur: {}, fureur: 0, adminFin: 0, negociantFin: 0, tuto: null, rites: null, voyage: null, quaiVu: false, discipline: null, voixC: [], pretresse: null, elanFin: 0, protection: S.t + R.protectionHeures * 3600, aZero: true });
     S.pirates.bateaux = S.pirates.bateaux.filter(b => !b.recit); if (!ports(S).length) { S.large = null; S.marchand = neufMarchand(S.graine); for (const b of S.pirates.bateaux) if (b.cible === c.id) b.cible = null; } // les pirates et le marchand attendent de nouveau le port
     const Q = S.recit, x = Q.etape >= 1 && Q.etape < FIN_RECIT && S.cites[Q.cite];
     if (x && !x.pnj) S.recit = { ...neufRecit(), etape: FIN_RECIT, cite: x.id };
     else if (x && chezMoi(S) === c) {
       if (x.id === S.cites.length - 1) retirerBandits(S, x); // la quête attendra que la ville grandisse
-      else { S.trajets = S.trajets.filter(m => !m.recit); x.unites = clone(RECIT.garde); S.recit = { ...neufRecit(), etape: rangRecit("troupe"), cite: x.id }; } // un rival a fondé une ville depuis : les numéros ne bougent pas, les bandits restent
+      else { S.trajets = S.trajets.filter(m => !m.recit); if (x.siege) finirSiege(S, x); x.unites = clone(RECIT.garde); S.recit = { ...neufRecit(), etape: rangRecit("troupe"), cite: x.id }; } // un rival a fondé une ville depuis : les numéros ne bougent pas, les bandits restent
     }
   }
 
@@ -1500,8 +1569,8 @@ const Moteur = (D => {
     const base = chezMoi(S); if (!base) return "Il faut une cité sur ton île de départ"; const Q = S.recit; if (S.cites[Q.cite]?.joueur || !terrainRecit(S) && !S.cites[Q.cite]?.pnj) { // rejouer : une ville déjà prise redevient un terrain libre
       const x = Q.cite !== null && S.cites[Q.cite]; if (!x || x.id !== S.cites.length - 1) return "Il ne reste aucun terrain libre sur ton île"; retirerBandits(S, x); }
     const r = commencerRuee(S); if (r) return r; const c = chezMoi(S); S.elanFin = 0; Object.assign(c.niv, { ...RECIT.apres, scierie: 8, carriere: 7, mine: 7, ferme: 12, entrepot: 8 });
-    finirSeries(S); S.discipline = null; c.tech = ["fronde", "colonisation"]; c.unites.epeiste = 40; S.savoir = 3; S.stats.milices = 0; for (const q of RES) c.res[q] = capaciteDe(c); ouvrirLarge(S, false); S.large.vu = true;
-    if (S.recit.etape) { if (!S.cites[S.recit.cite]?.pnj) return "Il ne reste aucun terrain libre sur ton île"; Object.assign(S.recit, { etape: 1, attend: true }); } else commencerRecit(S); suivreDiscipline(S); return null;
+    finirSeries(S); S.discipline = null; c.tech = ["fronde", "colonisation"]; c.unites.epeiste = 40; c.unites.transport = VOY.navires.transport; S.savoir = 3; S.stats.milices = 0; for (const q of RES) c.res[q] = capaciteDe(c); ouvrirLarge(S, false); S.large.vu = true;
+    if (S.recit.etape) { if (!S.cites[S.recit.cite]?.pnj) return "Il ne reste aucun terrain libre sur ton île"; Object.assign(S.recit, neufRecit(), { etape: 1, cite: S.recit.cite, attend: true }); } else commencerRecit(S); suivreDiscipline(S); return null;
   }
 
   // ---------- Parties enregistrées avant le temple et les dieux ----------
@@ -1609,7 +1678,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
+  return { commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, transportsRequis, parLaMer, aMoi, troupesSiege, leverSiege, garnisonHades, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };

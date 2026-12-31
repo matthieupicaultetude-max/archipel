@@ -304,7 +304,7 @@ const Fenetres = X => {
     const chance = r.seuil === null ? "Défaite quelle que soit la chance." : r.seuil <= -max ? "Victoire quelle que soit la chance." : `Victoire à partir de ${r.seuil > 0 ? "+" : ""}${r.seuil} % de chance.`;
     const force = (nom, t, i) => t ? `<span>${nom}</span><b class="fa">${nb(t.attaque)}</b><i class="duel"><i style="width:${t.attaque / (t.attaque + t.defense || 1) * 100}%"></i></i><b>${nb(t.defense)}</b>` : `<span>${nom}</span><em>${i}</em>`;
     const oisifs = !r.parMer && Object.keys(M.mer(o.def.unites)).length;
-    return `<div class="issue"><div><b class="${r.reussi ? "oui" : "non"}">${titre}</b><span>${chance}</span>${r.gagne && r.att.colon > 0 ? "<span>Le navire de colons prend la cité.</span>" : ""}</div><div class="forces-s">${force("En mer", r.navale, oisifs ? "même île : les navires restent au port" : "pas de bataille navale")}${force("À terre", r.terrestre, "pas de combat terrestre")}</div><div><span>Population perdue : <b>${nb(popP("att"))}</b> contre <b>${nb(popP("def"))}</b></span>${o.rempart ? `<span>Remparts : <b>${o.rempart}${r.rempart < o.rempart ? ` → ${r.rempart}` : ", intacts"}</b></span>` : ""}${r.butin ? `<span>Butin transportable : <b>${nb(r.butin)}</b></span>` : ""}</div></div>`;
+    return `<div class="issue"><div><b class="${r.reussi ? "oui" : "non"}">${titre}</b><span>${chance}</span>${r.gagne && r.att.colon > 0 ? `<span>Le navire de colons commence le siège, ${R.siege.heures} h à tenir.</span>` : ""}</div><div class="forces-s">${force("En mer", r.navale, oisifs ? "même île : les navires restent au port" : "pas de bataille navale")}${force("À terre", r.terrestre, "pas de combat terrestre")}</div><div><span>Population perdue : <b>${nb(popP("att"))}</b> contre <b>${nb(popP("def"))}</b></span>${o.rempart ? `<span>Remparts : <b>${o.rempart}${r.rempart < o.rempart ? ` → ${r.rempart}` : ", intacts"}</b></span>` : ""}${r.butin ? `<span>Butin transportable : <b>${nb(r.butin)}</b></span>` : ""}</div></div>`;
   }
 
   // ---------- Îles des divinités ----------
@@ -327,7 +327,7 @@ const Fenetres = X => {
       + podium(0) + cadre([0, 356, 490], "Offrandes en route", E.length ? E.map(m => `<p class="lg"><span>${ech(S().cites[m.de].nom)} : ${nb(M.RES.reduce((s, r) => s + (m.res[r] || 0), 0))} ressources</span><b>${minuterie(m.dep, m.arr)}</b></p>`).join("") : `<div class="texte"><p class="vide">Aucune.</p></div>`);
   }
   function hades() {
-    const c = cite(), h = S().monuments[1], us = M.troupesHades(S()), moi = h.joueur, ici = Object.keys(M.enGarnison(S(), c)).length, A = S().trajets.filter(m => m.vers === "m1" && m.genre === "attaque" && (S().cites[m.de].joueur || moi) && !(m.cache > S().t && !S().cites[m.de].joueur));
+    const c = cite(), h = S().monuments[1], us = M.troupesHades(S()), moi = h.joueur, ici = Object.keys(M.garnisonHades(S(), c)).length, A = S().trajets.filter(m => m.vers === "m1" && m.genre === "attaque" && (S().cites[m.de].joueur || moi) && !(m.cache > S().t && !S().cites[m.de].joueur));
     const vu = S().rapports.find(r => r.ref === "m1" && (r.vu || (r.genre === "combat" && !r.aveugle))), connu = vu && (vu.vu?.unites || vu.defApres);
     const vign = o => compte(o).length ? `<div class="pertes">${compte(o).map(([u, n]) => `<span class="vign" data-fiche="combat:${u}">${G.portrait(u)}<b>${nb(n)}</b></span>`).join("")}</div>` : `<p class="vide">Aucune troupe.</p>`;
     return croquis("hades") + banniere(1, "Prends la cité, puis défends-la. Chaque minute de règne vaut un point.") + podium(1)
