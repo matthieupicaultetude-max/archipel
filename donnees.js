@@ -57,6 +57,10 @@ const DONNEES = {
       donFaveurMin: 10,
       hades: { mur: 5, garde: { epeiste: 50, archer: 50, hoplite: 50, cerbere: 1 }, ouvertureRivaux: 24, parHeure: 60 }, // remparts fixes, premiers gardiens, heure du premier assaut rival, points par heure de règne
     },
+    // Début du monde : les trois îles des divinités sont cachées et fermées à tous, pendant tant de jours
+    brouillard: { jours: 5 },
+    // Courant divin : tout envoi vers ces îles (troupes, colons, espions, ressources) dure autant, quels que soient la cité, l'unité ou les bonus
+    courant: { heures: 5 },
     // ---------- Pirates ----------
     pirates: {
       bateaux: 5, relance: 8,      // bateaux en mer au plus ; heures avant qu'un nouveau remplace un bateau coulé
@@ -140,7 +144,7 @@ const DONNEES = {
     fete:          { nom: "Fête de la Fortune de Tyché", heures: 168, texte: "Les festivals coûtent 20 % de moins.", attente: "Les festivals n'existent pas encore dans le jeu" },
     cavalier:      { nom: "Renforts de Cavaliers", renfort: "cavalier", parHeure: 2 },
     char:          { nom: "Renforts de Chars", renfort: "char", parHeure: 1 },
-    marche:        { nom: "Mouvement des troupes amélioré", marche: 0.3, heuresParNiveau: 1, texte: "Les attaques et les soutiens qui partent de la ville vont 30 % plus vite." },
+    marche:        { nom: "Mouvement des troupes amélioré", marche: 0.3, heuresParNiveau: 1, texte: "Les attaques et les soutiens qui partent de la ville vont 30 % plus vite, sauf vers les îles des divinités : le courant divin y mène tout le monde à la même allure." },
     attaque:       { nom: "Attaque améliorée (rare)", genre: "attaque", camp: "att", effet: { terre: 0.1, mer: 0.1 }, heuresParNiveau: 1, texte: "Les unités de la ville attaquent avec 10 % de force en plus, si l'attaque arrive pendant l'effet." },
     attaque2:      { nom: "Attaque améliorée (épique)", genre: "attaque", camp: "att", effet: { terre: 0.2, mer: 0.2 }, heuresParNiveau: 1, texte: "Les unités de la ville attaquent avec 20 % de force en plus, si l'attaque arrive pendant l'effet." },
     defense:       { nom: "Défense améliorée (rare)", genre: "defense", camp: "def", effet: { terre: 0.05, mer: 0.05 }, heuresParNiveau: 1, texte: "Les unités qui défendent la ville sont 5 % plus efficaces." },

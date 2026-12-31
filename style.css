@@ -57,3 +57,9 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 /* Cercle de boutons d'un village : taille constante à l'écran */
 .cercle{transform:scale(calc(var(--i,1)*var(--ech,1)*var(--rc,1)*1.08))}.cercle ellipse{fill:none;stroke:#14110ccc;stroke-width:2.5}.rb{cursor:pointer;outline:none}.rb:hover image,.rb:focus-visible image{filter:brightness(1.2) drop-shadow(0 0 4px #ffd766)}
 .rb text{display:none;font-size:12.5px;font-weight:700;fill:#ffd98a;stroke:#1b1206;stroke-width:3.5px;paint-order:stroke}@media(hover:none){.rb text{display:block}}
+
+/* Courant divin et brouillard des îles des divinités ; animés par petits pas, pour ménager les téléphones */
+.courant path{fill:none;stroke-linecap:round;stroke-linejoin:round}.courant .c1{stroke:#2fd6e8;stroke-width:46;opacity:.13}.courant .c2{stroke:#7ff3ff;stroke-width:18;opacity:.2}.courant .c1.large{stroke-width:84;opacity:.17}.courant .c2.large{stroke-width:38;opacity:.24}
+.courant .c3{stroke:#f2ffff;stroke-width:5;opacity:.6;stroke-dasharray:46 74;animation:courant 4s steps(40) infinite}@keyframes courant{to{stroke-dashoffset:-120}}
+.banc{animation:banc 24s steps(240) infinite alternate}@keyframes banc{from{transform:translateX(-38px)}to{transform:translateX(38px)}}.brume:hover .banc image{filter:none}
+@media(prefers-reduced-motion:reduce){.courant .c3,.banc{animation:none}}

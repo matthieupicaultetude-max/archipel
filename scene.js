@@ -77,13 +77,40 @@ const Scene = (() => {
     const p = place(v);
     return `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="cercle" role="group" aria-label="${ech(v.nom)}"><ellipse rx="84" ry="50" class="fixe"/>${CERCLE.map(([a, i, nom, x, y]) => `<g class="rb" data-act="ov:${v.id}:${a}" data-bulle="${nom}" role="button" tabindex="0" aria-label="${nom} : ${ech(v.nom)}">${img("villages/b_" + i, x, y)}<text x="${x}" y="${y + 41}" text-anchor="middle">${nom === "Informations" ? "Infos" : nom}</text></g>`).join("")}</g></g>`;
   }
+  // Courant divin : un anneau relie les trois îles des divinités, chaque cité y a sa branche. Points en pixels de carte.
+  const DIVINES = DONNEES.monuments.map(m => m.ile), ANNEAU = (() => { const [a, b, c] = DIVINES.map(centreIle), cy = (() => { const h = b.y, d = a.y; return h + (d - h) * 2 / 3; })(), cx = b.x, ry = cy - b.y; return { cx, cy, ry, rx: Math.abs(a.x - cx) / Math.sqrt(1 - ((a.y - cy) / ry) ** 2) }; })();
+  const angle = p => Math.atan2((p.y - ANNEAU.cy) / ANNEAU.ry, (p.x - ANNEAU.cx) / ANNEAU.rx), surAnneau = a => ({ x: ANNEAU.cx + ANNEAU.rx * Math.cos(a), y: ANNEAU.cy + ANNEAU.ry * Math.sin(a) });
+  function branche(p) { // de la cité à l'anneau, qu'elle rejoint en tournant
+    const a = angle(p), s = a > Math.PI / 2 || (a < 0 && a > -Math.PI / 2) ? 1 : -1, f = surAnneau(a + s * .3), q = surAnneau(a), L = [];
+    for (let i = 0; i <= 12; i++) { const k = i / 12, u = 1 - k; L.push({ x: u * u * p.x + 2 * u * k * q.x + k * k * f.x, y: u * u * p.y + 2 * u * k * q.y + k * k * f.y }); } return L;
+  }
+  function cheminDivin(p, ile, fin) { // toute la route d'une cité à une île des divinités
+    if (DIVINES.includes(p.ile)) return [p, fin]; const L = branche(p), a = angle(L[L.length - 1]); let d = angle(centreIle(ile)) - a; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+    const n = Math.max(1, Math.ceil(Math.abs(d) / .12)); for (let i = 1; i < n; i++) L.push(surAnneau(a + d * i / n)); return [...L, fin];
+  }
+  const trace = L => "M" + L.map(p => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join("L");
+  function courants(S) {
+    const { cx, cy, rx, ry } = ANNEAU, rond = `M${(cx - rx).toFixed(0)},${cy.toFixed(0)}a${rx.toFixed(0)},${ry.toFixed(0)} 0 1 1 ${(2 * rx).toFixed(0)},0a${rx.toFixed(0)},${ry.toFixed(0)} 0 1 1 ${(-2 * rx).toFixed(0)},0`;
+    const L = S.cites.filter(c => !c.pnj && !Moteur.divine(c)), tous = L.map(c => trace(branche(place(c)))).join(""), moi = L.filter(c => c.joueur).map(c => trace(branche(place(c)))).join("");
+    return `<g class="courant fixe"><path d="${tous}" class="c1"/><path d="${tous}" class="c2"/><path d="${rond}" class="c1 large"/><path d="${rond}" class="c2 large"/><path d="${moi}" class="c2"/><path d="${moi}${rond}" class="c3"/></g>`;
+  }
+  // Route d'un trajet : par le courant vers une île des divinités, droit sinon
+  const route = (S, m) => { const a = depart(S, m), b = Moteur.but(S, m), p = place(a), q = place(b); return Moteur.divine(b) && a.ile !== "mer" ? cheminDivin({ ...p, ile: a.ile }, b.ile, q) : [p, q]; };
+  function sur(L, k) { // point à la part k du chemin
+    const D2 = L.slice(1).map((p, i) => Math.hypot(p.x - L[i].x, p.y - L[i].y)); let r = k * D2.reduce((s, d) => s + d, 0);
+    for (let i = 0; i < D2.length; i++) { if (r <= D2[i] || i === D2.length - 1) { const t = D2[i] ? Math.min(1, r / D2[i]) : 0; return { x: L[i].x + (L[i + 1].x - L[i].x) * t, y: L[i].y + (L[i + 1].y - L[i].y) * t }; } r -= D2[i]; }
+  }
+  function brouillard(t) { // trois bancs par île, qui glissent lentement
+    return DONNEES.monuments.map((m, i) => { const c = centreIle(m.ile), f = "carte/brouillard_" + t; return `<g class="lieu brume" data-act="ouvrir:m${i}" role="button" tabindex="0" aria-label="${ech(m.titre)}, dans le brouillard"><ellipse cx="${c.x}" cy="${c.y}" rx="560" ry="300" fill="#fff" opacity="0"/><g class="fixe">${[[0, 0, 1.72, 1], [-90, 46, 1.5, -1], [80, -30, 1.4, 1]].map(([x, y, k, s], j) => `<g transform="translate(${(c.x + x).toFixed(0)} ${(c.y + y).toFixed(0)}) scale(${k * s} ${k})"><g class="banc" style="animation-delay:-${j * 9 + i * 4}s">${img(f, 0, 0)}</g></g>`).join("")}</g>${etiquette(c.x, c.y, m.titre + " : brouillard", null, "#46566b")}</g>`; }).join("");
+  }
   function carte(S, active, cercle) {
     const e = etat(Moteur.heure(S.t)), t = e === "nuit" ? "nuit" : "jour", [W, H] = K.taille;
     let s = `<defs><pattern id="mer" width="1024" height="512" patternUnits="userSpaceOnUse">${brut("carte/mer.webp", 0, 0, 1024, 512)}</pattern></defs><rect width="${W}" height="${H}" fill="url(#mer)"/>`;
     for (const [n, x, y] of K.decor) s += img("carte/" + n, x, y, 1, 'class="fixe"');
+    s += courants(S); const voilee = l => Moteur.brume(S, l);
     for (let i = 0; i < K.iles.length; i++) s += ile(i);
     const v = e === "nuit" ? ["#050d2e", .52] : VOILE[e]; if (v) s += `<rect width="${W}" height="${H}" fill="${v[0]}" opacity="${v[1]}" class="fixe"/>`;
-    for (const m of visibles(S)) { const a = place(depart(S, m)), b = place(Moteur.but(S, m)); s += `<path class="route" d="M${a.x},${a.y}L${b.x},${b.y}" stroke="${S.cites[m.de].joueur ? "#fff" : "#ff6a45"}"/>`; }
+    for (const m of visibles(S)) { s += `<path class="route" d="${trace(route(S, m))}" stroke="${S.cites[m.de].joueur ? "#fff" : "#ff6a45"}"/>`; }
     for (const b of S.pirates.bateaux) if (b.enRoute && b.cible !== null && S.cites[b.cible].joueur) s += `<path class="route" d="M${b.route.map(p => `${(p.x * K.unite).toFixed(1)},${(p.y * K.unite).toFixed(1)}`).join("L")}" stroke="#ff6a45"/>`;
     const lieux = [];
     for (const x of S.pirates.cites) { const p = place(x); lieux.push([p.y, `<g class="lieu repaire" data-act="pirate:${x.id}" role="button" tabindex="0" aria-label="${ech(x.nom)}, repaire pirate"><g transform="translate(${p.x} ${p.y})"><g class="grossir">${img(`carte/${{ avantposte: "avantposte_pirate", garde: "garde_pirate" }[x.type] || "repaire_pirate"}_${t}`, 0, 0, x.type === "ile" ? 1.2 : 1)}</g></g>${etiquette(p.x, p.y + (x.type === "ile" ? 76 : 52), x.nom, null, { avantposte: "#3f6b2a", garde: "#8a5a12" }[x.type] || "#7a1a14")}</g>`]); }
@@ -94,11 +121,12 @@ const Scene = (() => {
       if (c.siege) { lieux.push([p.y, `<g class="lieu siege" data-act="lieu:${c.id}" role="button" tabindex="0" aria-label="${ech(c.nom)}, ville que tu assièges">${imageVille(p, n, t)}${fumee(p.x, p.y - 16)}${img("carte/marqueurs/drapeau_rouge", p.x + 4, p.y - 26, 1.4)}${img(`ville/bateaux/voilier_seul_${t}`, p.x + 74, p.y + 30, 1.5)}${img("carte/marqueurs/drapeau_bleu", p.x + 78, p.y - 2, 1)}${etiquette(p.x, p.y + 34, c.nom, c.niv.conseil, "#6b4a12", "#f6e3b4", "#12262e")}</g>`]); continue; }
       if (c.pnj) { lieux.push([p.y, `<g class="lieu" data-act="lieu:${c.id}" role="button" tabindex="0" aria-label="${ech(c.nom)}, ville des bandits">${imageVille(p, n, t)}${fumee(p.x, p.y - 16)}${img("carte/marqueurs/drapeau_rouge", p.x + 4, p.y - 26, 1.4)}${etiquette(p.x, p.y + 34, c.nom, c.niv.conseil, "#4a2430", "#f6e3b4", "#12262e")}${viseRecit ? `<path class="vise fixe" d="M${p.x} ${p.y - 74}l-19 -23h11v-25h16v25h11z"/>` : ""}</g>`]); continue; }
       lieux.push([p.y, `<g class="lieu" data-act="lieu:${c.id}" role="button" tabindex="0" aria-label="${ech(c.nom)}, ${moi ? "ta cité" : "cité rivale"}">${c.id === active ? `<ellipse cx="${p.x}" cy="${p.y + 4}" rx="66" ry="36" class="active"/>` : ""}${moi && S.t < S.protection ? img("carte/marqueurs/bouclier", p.x, p.y + 18, 1.4, 'opacity=".5"') : ""}${imageVille(p, n, t)}${img("carte/marqueurs/drapeau_" + (moi ? "bleu" : "rouge"), p.x + 4, p.y - 26, 1.4)}${etiquette(p.x, p.y + 34, c.nom, c.niv.conseil, moi ? "#1c4f80" : "#8f2f1a", "#f6e3b4", "#12262e")}</g>`]); }
-    S.monuments.forEach((m, i) => { const p = place(m), d = DONNEES.monuments[i], h = d.cle === "hades";
+    S.monuments.forEach((m, i) => { if (voilee(m)) return; const p = place(m), d = DONNEES.monuments[i], h = d.cle === "hades";
       lieux.push([p.y, `<g class="lieu" data-act="ouvrir:${m.id}" role="button" tabindex="0" aria-label="${ech(d.nom)}">${img(`carte/monument_${d.cle}_${t}`, p.x, p.y)}${h && m.tenant !== null ? img("carte/marqueurs/drapeau_" + (m.joueur ? "bleu" : "rouge"), p.x + 58, p.y - 74, 1.6) : ""}${etiquette(p.x, p.y + 62, d.nom, null, h ? "#5a1420" : i ? "#3d5f8f" : "#7a5a12")}</g>`]); });
-    for (const x of Moteur.TERRAINS) if (Moteur.terrainLibre(S, x.id)) { const p = place(x), ouvert = Moteur.terrainOuvert(S, "moi", x), nom = ouvert ? "Terrain libre" : "Réservé"; lieux.push([p.y, `<g class="lieu village terrain${ouvert ? "" : " reserve"}" data-act="terrain:${x.id}" role="button" tabindex="0" aria-label="${ouvert ? "Terrain libre" : "Terrain réservé"}">${img("carte/terrain_" + t, p.x, p.y, .8)}${etiquette(p.x, p.y + 26, nom, null, "#4a4436")}</g>`]); }
+    for (const x of Moteur.TERRAINS) if (Moteur.terrainLibre(S, x.id) && !voilee(x)) { const p = place(x), ouvert = Moteur.terrainOuvert(S, "moi", x), nom = ouvert ? "Terrain libre" : "Réservé"; lieux.push([p.y, `<g class="lieu village terrain${ouvert ? "" : " reserve"}" data-act="terrain:${x.id}" role="button" tabindex="0" aria-label="${ouvert ? "Terrain libre" : "Terrain réservé"}">${img("carte/terrain_" + t, p.x, p.y, .8)}${etiquette(p.x, p.y + 26, nom, null, "#4a4436")}</g>`]); }
     { const c = DONNEES.centre, p = place(c); lieux.push([p.y, `<g class="lieu" data-act="page:centre" role="button" tabindex="0" aria-label="${c.nom}">${img("carte/centre", p.x, p.y, 2)}${etiquette(p.x, p.y + 74, c.nom, null, "#4b2f6b")}</g>`]); }
     s += lieux.sort((a, b) => a[0] - b[0]).map(l => l[1]).join("");
+    if (S.brouillard > S.t) s += brouillard(t);
     for (let i = 0; i < K.iles.length; i++) s += titreIle(S, i);
     const choisi = cercle && S.villages.find(v => v.id === cercle); if (choisi) s += cercleVillage(choisi);
     for (const m of visibles(S)) { const parMer = depart(S, m).ile !== Moteur.but(S, m).ile || m.unites?.colon > 0 || m.unites?.bireme > 0; s += `<g class="mobile fixe" data-id="${m.id}">${parMer && m.genre !== "espion" ? img(`ville/bateaux/voilier_seul_${t}`, 0, 0, 1.3) : ""}${img("carte/marqueurs/" + (m.genre === "attaque" ? "attaque" : ["convoi", "offrande", "troc"].includes(m.genre) ? "tribut" : "retour"), 0, parMer && m.genre !== "espion" ? -48 : 0, .62)}</g>`; }
@@ -107,7 +135,7 @@ const Scene = (() => {
   }
   function deplacer(S) {
     document.querySelectorAll(".pirate").forEach(e => { const b = S.pirates.bateaux.find(x => x.id === e.dataset.bateau); if (!b) return; const p = Moteur.positionPirate(b, S.t); e.setAttribute("transform", `translate(${(p.x * K.unite).toFixed(1)} ${(p.y * K.unite).toFixed(1)})`); e.querySelector(".cap").setAttribute("transform", `scale(${Moteur.capPirate(b, S.t)} 1)`); });
-    document.querySelectorAll(".mobile").forEach(e => { const m = S.trajets.find(x => x.id === +e.dataset.id); if (!m) return; let a = place(depart(S, m)), b = place(Moteur.but(S, m)); if (m.genre === "retour") [a, b] = [b, a]; const k = Math.min(1, (S.t - m.dep) / (m.arr - m.dep)); e.setAttribute("transform", `translate(${(a.x + (b.x - a.x) * k).toFixed(1)} ${(a.y + (b.y - a.y) * k).toFixed(1)})`); }); }
+    document.querySelectorAll(".mobile").forEach(e => { const m = S.trajets.find(x => x.id === +e.dataset.id); if (!m) return; const k = Math.min(1, (S.t - m.dep) / (m.arr - m.dep)), p = sur(route(S, m), m.genre === "retour" ? 1 - k : k); e.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`); }); }
 
   // ---------- Caméra : glisser, molette, pincement ----------
   // x, y : point du décor au centre de l'écran ; z : pixels d'écran par pixel de décor.
