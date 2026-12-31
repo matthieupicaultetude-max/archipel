@@ -24,8 +24,9 @@ const DONNEES = {
     remise: { or: 20, taux: 0.25 },                // bouton « -25 % » du Sénat
     reserveEntrepot: 100,          // ressources cachées par niveau d'entrepôt
     orParQuete: 15,
-    savoirParQuete: 1,             // points de savoir : ils paient les recherches de tes cités, à la place des ressources
+    savoirParQuete: 1,             // points de savoir : ils peuvent payer une recherche de tes cités, à la place des ressources
     savoirParRecherche: 1,
+    aiseRecherche: 2,              // un rival n'étudie une amélioration que s'il a ce multiple de son prix
     savoirTest: 20,                // offerts dans la ville de test
     achatOr: { or: 10, prix: 150 }, // prix : de chaque ressource
     fileRecrutement: 7,            // comme dans Grepolis
@@ -37,7 +38,6 @@ const DONNEES = {
     protectionHeures: 48,          // aucune attaque ennemie avant
     tauxMarche: 0.75,
     milice: { parNiveau: 10, niveauMax: 25, heures: 3, malusProduction: 0.5 },
-    pointsParAcademie: 4,
     faveur: { max: 500, parNiveau: 1 }, // faveur divine : plafond par dieu, et gain par heure et par niveau de temple
     fureurMax: 5000,               // fureur : seconde réserve, propre à Arès
     // ---------- Vitesses du monde, comme dans Grepolis ----------
@@ -117,7 +117,7 @@ const DONNEES = {
     entrepot: { nom: "Entrepôt", max: 25, pop: 0, requis: {}, texte: "Fixe la quantité maximale de chaque ressource." },
     caserne:  { nom: "Caserne", max: 20, pop: 1, requis: { conseil: 2, ferme: 2 }, texte: "Forme les troupes terrestres. Chaque niveau accélère la formation." },
     muraille: { nom: "Remparts", max: 20, pop: 1, requis: { conseil: 3, caserne: 1 }, texte: "Renforce toutes les troupes qui défendent la cité." },
-    academie: { nom: "Académie", max: 36, pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Donne 4 points de recherche par niveau. Chaque recherche en occupe quelques-uns et coûte un point de savoir, gagné par les quêtes." },
+    academie: { nom: "Académie", max: 36, pop: 3, paliers: "academie", requis: { conseil: 8, ferme: 6, caserne: 5 }, texte: "Chaque niveau rapproche de nouvelles recherches. Une recherche coûte des ressources et du temps ; un point de savoir, gagné par les quêtes, remplace les ressources." },
     marche:   { nom: "Marché", max: 15, pop: 1, requis: { conseil: 3, entrepot: 3 }, texte: "Échange les ressources et ravitaille tes autres cités." },
     cachette: { nom: "Grotte", max: 10, pop: 1, requis: { conseil: 10, entrepot: 7, marche: 4 }, texte: "Protège une part des ressources du pillage et finance les espions." },
     port:     { nom: "Port", max: 20, pop: 2, requis: { conseil: 12, scierie: 10, cachette: 3 }, texte: "Construit les navires, indispensables pour atteindre les autres îles." },
@@ -231,52 +231,52 @@ const DONNEES = {
     sirene:     { nom: "Sirène", lieu: "port", mer: 1, dieu: "aphrodite", faveur: 110, att: 180, defMer: 170, vit: 22, pop: 16, elan: { par: 0.02, max: 1 }, cout: [1700, 1300, 2200], min: 51, requis: { temple: 12, port: 8 }, texte: "Chaque sirène accélère de 2 % tous les navires qui l'accompagnent, jusqu'à 100 %." },
   },
 
-  // Recherches de Grepolis. aca = niveau d'académie, pts = points de recherche, min = durée en minutes.
-  // Tes cités paient en points de savoir (reglages.savoirParRecherche) ; cout, en ressources, ne sert qu'aux rivaux, qui n'ont pas de quêtes.
+  // Recherches de Grepolis. aca = niveau d'académie, cout = bois, pierre, argent, min = durée en minutes.
+  // Tes cités paient cout, ou reglages.savoirParRecherche point de savoir au choix, pour la même durée ; les rivaux, sans quêtes, paient toujours cout.
   // Niveaux, points, prix et effets : aide officielle de Grepolis. Durées : publiées pour instructeur, charpentier naval, conscription,
   // phalange, bélier et sélection divine ; les autres sont estimées à partir de celles-là.
   // attente = sans effet tant que le jeu n'a pas ce qu'il faut : la recherche est montrée mais ne se paie pas.
   recherches: {
-    fronde:       { nom: "Frondeur", aca: 1, pts: 4, cout: [300, 500, 200], min: 20, texte: "Débloque le frondeur." },
-    archerie:     { nom: "Archer", aca: 1, pts: 8, cout: [550, 100, 400], min: 20, texte: "Débloque l'archer." },
-    garde:        { nom: "Garde de la ville", aca: 1, pts: 3, cout: [400, 300, 300], min: 20, texte: "+5 miliciens par niveau de ferme." },
-    hoplite:      { nom: "Hoplite", aca: 4, pts: 8, cout: [600, 200, 850], min: 45, texte: "Débloque l'hoplite." },
-    diplomatie:   { nom: "Diplomatie", aca: 4, pts: 3, cout: [100, 400, 200], min: 45, texte: "+15 % de ressources sur les demandes et les pillages dans les villages." },
-    meteo:        { nom: "Météorologie", aca: 4, pts: 4, cout: [2500, 1700, 6500], min: 45, texte: "Les troupes de la caserne se déplacent 10 % plus vite." },
-    espionnage:   { nom: "Espionnage", aca: 7, pts: 3, cout: [900, 900, 1100], min: 90, texte: "Tes espions sont 20 % plus forts." },
-    butin:        { nom: "Butin", aca: 7, pts: 3, cout: [1200, 1200, 1200], min: 90, texte: "8 demandes et 8 pillages au choix dans les villages, au lieu de 4." },
-    ceramique:    { nom: "Céramique", aca: 7, pts: 4, cout: [700, 1500, 900], min: 90, texte: "L'entrepôt contient 2 500 de plus de chaque ressource." },
-    loyaute:      { nom: "Loyauté des villageois", aca: 7, pts: 6, cout: [1300, 1300, 1300], min: 90, texte: "+115 % de ressources sur les demandes et les pillages, mais les villages mettent deux fois plus de temps à se remettre." },
-    equitation:   { nom: "Cavalier", aca: 10, pts: 8, cout: [1400, 700, 1800], min: 150, texte: "Débloque le cavalier." },
-    architecture: { nom: "Architecture", aca: 10, pts: 6, cout: [1900, 2100, 1300], min: 150, texte: "Les bâtiments coûtent 15 % de ressources en moins." },
-    instructeur:  { nom: "Instructeur", aca: 10, pts: 4, cout: [800, 1300, 1600], min: 150, texte: "Troupes de la caserne formées 10 % plus vite, sauf les unités mythiques." },
-    colonisation: { nom: "Navire de colonisation", aca: 4, pts: 0, cout: [7500, 7500, 9500], min: 300, texte: "Débloque le navire de colons, qui fonde des villes sur les terrains libres." },
-    bireme:       { nom: "Birème", aca: 13, pts: 8, cout: [2800, 1300, 2200], min: 300, texte: "Débloque la birème." },
-    grue:         { nom: "Grue", aca: 13, pts: 4, cout: [3000, 1800, 1400], min: 300, texte: "Constructions 15 % plus rapides." },
-    chantier:     { nom: "Charpentier naval", aca: 13, pts: 6, cout: [5000, 2000, 3900], min: 400, texte: "Navires construits 10 % plus vite, sauf les unités mythiques." },
-    char:         { nom: "Char de guerre", aca: 16, pts: 8, cout: [3700, 1900, 2800], min: 400, texte: "Débloque le char de guerre." },
-    bateaufeu:    { nom: "Bateau-feu", aca: 16, pts: 8, cout: [4400, 2000, 2400], min: 400, texte: "Débloque le bateau-feu, le navire d'attaque." },
-    conscription: { nom: "Conscription", aca: 16, pts: 4, cout: [3800, 4200, 6000], min: 400, texte: "Les troupes de la caserne coûtent 10 % de ressources en moins, sauf les unités mythiques." },
-    brulot:       { nom: "Navire incendiaire", aca: 19, pts: 8, cout: [5300, 2600, 2700], min: 600, texte: "Débloque le navire incendiaire." },
-    catapulte:    { nom: "Catapulte", aca: 19, pts: 8, cout: [5500, 2900, 3600], min: 600, texte: "Débloque la catapulte." },
-    cryptographie:{ nom: "Cryptographie", aca: 19, pts: 6, cout: [2500, 3000, 5100], min: 600, texte: "La grotte résiste 10 % mieux aux espions ennemis." },
-    democratie:   { nom: "Démocratie", aca: 19, pts: 6, cout: [3100, 3100, 4100], min: 600, texte: "Il faut 10 % de temps en plus pour renverser la ville.", attente: "Une ville se prend en une seule bataille, sans siège : rien à rallonger" },
-    rapide:       { nom: "Transport rapide", aca: 22, pts: 8, cout: [6500, 2800, 3200], min: 850, texte: "Débloque le transport rapide." },
-    charrue:      { nom: "Charrue", aca: 22, pts: 4, cout: [3000, 3300, 2100], min: 850, texte: "La ferme nourrit 200 habitants de plus." },
-    couchettes:   { nom: "Couchettes", aca: 22, pts: 6, cout: [8900, 5200, 7800], min: 850, texte: "Chaque navire de transport embarque 6 habitants de plus." },
-    triere:       { nom: "Trière", aca: 25, pts: 8, cout: [6500, 3800, 4700], min: 1200, texte: "Débloque la trière." },
-    phalange:     { nom: "Phalange", aca: 25, pts: 9, cout: [4000, 4000, 15000], min: 1200, texte: "Les troupes à terre sont 10 % plus fortes, en attaque et en défense, sauf les unités mythiques." },
-    percee:       { nom: "Percée", aca: 25, pts: 6, cout: [8000, 8000, 9000], min: 1200, texte: "Permet d'attaquer par percée : même si la bataille navale est perdue, une partie des transports passe. Les navires se battent alors deux fois moins bien." },
-    maths:        { nom: "Mathématiques", aca: 25, pts: 6, cout: [7100, 4400, 8600], min: 1200, texte: "Les navires coûtent 10 % de ressources en moins, sauf les unités mythiques." },
-    belier:       { nom: "Bélier", aca: 28, pts: 10, cout: [7900, 9200, 14000], min: 1650, texte: "Les navires sont 10 % plus forts, en attaque et en défense, sauf les unités mythiques." },
-    cartographie: { nom: "Cartographie", aca: 28, pts: 8, cout: [10000, 6700, 12500], min: 1650, texte: "Les navires se déplacent 10 % plus vite." },
-    conquete:     { nom: "Conquête", aca: 28, pts: 0, cout: [12000, 12000, 16000], min: 1650, texte: "Permet de prendre la cité d'un autre joueur avec un navire de colons. Les villes tenues par un personnage, comme Phorbas, se prennent sans elle." },
-    grele:        { nom: "Grêle de pierres", aca: 31, pts: 4, cout: [8500, 5900, 6600], min: 1900, texte: "Après une victoire, chaque catapulte survivante ajoute 10 % de chances d'abattre un niveau d'un bâtiment." },
-    pillage:      { nom: "Pillage de temple", aca: 31, pts: 6, cout: [9200, 5300, 10000], min: 1900, texte: "Après une victoire, chaque unité mythique survivante vole 5 de faveur, sauf l'hydre." },
-    divine:       { nom: "Sélection divine", aca: 31, pts: 10, cout: [10000, 8000, 12000], min: 1900, texte: "Les unités mythiques sont 10 % plus fortes, en attaque et en défense." },
-    experience:   { nom: "Expérience de combat", aca: 34, pts: 6, cout: [9800, 11400, 14200], min: 2200, texte: "Points de combat en plus : 10 % des unités perdues.", attente: "Les points de combat n'existent pas encore dans le jeu" },
-    vin:          { nom: "Vin fort", aca: 34, pts: 4, cout: [8000, 6500, 11000], min: 2200, texte: "Festivals et Jeux olympiques durent 10 h au lieu de 12.", attente: "Les festivals n'existent pas encore dans le jeu" },
-    voiles:       { nom: "Mettre les voiles", aca: 34, pts: 8, cout: [13000, 9700, 15500], min: 2200, texte: "Les navires de colons se déplacent 10 % plus vite." },
+    fronde:       { nom: "Frondeur", aca: 1, cout: [300, 500, 200], min: 20, texte: "Débloque le frondeur." },
+    archerie:     { nom: "Archer", aca: 1, cout: [550, 100, 400], min: 20, texte: "Débloque l'archer." },
+    garde:        { nom: "Garde de la ville", aca: 1, cout: [400, 300, 300], min: 20, texte: "+5 miliciens par niveau de ferme." },
+    hoplite:      { nom: "Hoplite", aca: 4, cout: [600, 200, 850], min: 45, texte: "Débloque l'hoplite." },
+    diplomatie:   { nom: "Diplomatie", aca: 4, cout: [100, 400, 200], min: 45, texte: "+15 % de ressources sur les demandes et les pillages dans les villages." },
+    meteo:        { nom: "Météorologie", aca: 4, cout: [2500, 1700, 6500], min: 45, texte: "Les troupes de la caserne se déplacent 10 % plus vite." },
+    espionnage:   { nom: "Espionnage", aca: 7, cout: [900, 900, 1100], min: 90, texte: "Tes espions sont 20 % plus forts." },
+    butin:        { nom: "Butin", aca: 7, cout: [1200, 1200, 1200], min: 90, texte: "8 demandes et 8 pillages au choix dans les villages, au lieu de 4." },
+    ceramique:    { nom: "Céramique", aca: 7, cout: [700, 1500, 900], min: 90, texte: "L'entrepôt contient 2 500 de plus de chaque ressource." },
+    loyaute:      { nom: "Loyauté des villageois", aca: 7, cout: [1300, 1300, 1300], min: 90, texte: "+115 % de ressources sur les demandes et les pillages, mais les villages mettent deux fois plus de temps à se remettre." },
+    equitation:   { nom: "Cavalier", aca: 10, cout: [1400, 700, 1800], min: 150, texte: "Débloque le cavalier." },
+    architecture: { nom: "Architecture", aca: 10, cout: [1900, 2100, 1300], min: 150, texte: "Les bâtiments coûtent 15 % de ressources en moins." },
+    instructeur:  { nom: "Instructeur", aca: 10, cout: [800, 1300, 1600], min: 150, texte: "Troupes de la caserne formées 10 % plus vite, sauf les unités mythiques." },
+    colonisation: { nom: "Navire de colonisation", aca: 4, cout: [7500, 7500, 9500], min: 300, texte: "Débloque le navire de colons, qui fonde des villes sur les terrains libres." },
+    bireme:       { nom: "Birème", aca: 13, cout: [2800, 1300, 2200], min: 300, texte: "Débloque la birème." },
+    grue:         { nom: "Grue", aca: 13, cout: [3000, 1800, 1400], min: 300, texte: "Constructions 15 % plus rapides." },
+    chantier:     { nom: "Charpentier naval", aca: 13, cout: [5000, 2000, 3900], min: 400, texte: "Navires construits 10 % plus vite, sauf les unités mythiques." },
+    char:         { nom: "Char de guerre", aca: 16, cout: [3700, 1900, 2800], min: 400, texte: "Débloque le char de guerre." },
+    bateaufeu:    { nom: "Bateau-feu", aca: 16, cout: [4400, 2000, 2400], min: 400, texte: "Débloque le bateau-feu, le navire d'attaque." },
+    conscription: { nom: "Conscription", aca: 16, cout: [3800, 4200, 6000], min: 400, texte: "Les troupes de la caserne coûtent 10 % de ressources en moins, sauf les unités mythiques." },
+    brulot:       { nom: "Navire incendiaire", aca: 19, cout: [5300, 2600, 2700], min: 600, texte: "Débloque le navire incendiaire." },
+    catapulte:    { nom: "Catapulte", aca: 19, cout: [5500, 2900, 3600], min: 600, texte: "Débloque la catapulte." },
+    cryptographie:{ nom: "Cryptographie", aca: 19, cout: [2500, 3000, 5100], min: 600, texte: "La grotte résiste 10 % mieux aux espions ennemis." },
+    democratie:   { nom: "Démocratie", aca: 19, cout: [3100, 3100, 4100], min: 600, texte: "Il faut 10 % de temps en plus pour renverser la ville.", attente: "Une ville se prend en une seule bataille, sans siège : rien à rallonger" },
+    rapide:       { nom: "Transport rapide", aca: 22, cout: [6500, 2800, 3200], min: 850, texte: "Débloque le transport rapide." },
+    charrue:      { nom: "Charrue", aca: 22, cout: [3000, 3300, 2100], min: 850, texte: "La ferme nourrit 200 habitants de plus." },
+    couchettes:   { nom: "Couchettes", aca: 22, cout: [8900, 5200, 7800], min: 850, texte: "Chaque navire de transport embarque 6 habitants de plus." },
+    triere:       { nom: "Trière", aca: 25, cout: [6500, 3800, 4700], min: 1200, texte: "Débloque la trière." },
+    phalange:     { nom: "Phalange", aca: 25, cout: [4000, 4000, 15000], min: 1200, texte: "Les troupes à terre sont 10 % plus fortes, en attaque et en défense, sauf les unités mythiques." },
+    percee:       { nom: "Percée", aca: 25, cout: [8000, 8000, 9000], min: 1200, texte: "Permet d'attaquer par percée : même si la bataille navale est perdue, une partie des transports passe. Les navires se battent alors deux fois moins bien." },
+    maths:        { nom: "Mathématiques", aca: 25, cout: [7100, 4400, 8600], min: 1200, texte: "Les navires coûtent 10 % de ressources en moins, sauf les unités mythiques." },
+    belier:       { nom: "Bélier", aca: 28, cout: [7900, 9200, 14000], min: 1650, texte: "Les navires sont 10 % plus forts, en attaque et en défense, sauf les unités mythiques." },
+    cartographie: { nom: "Cartographie", aca: 28, cout: [10000, 6700, 12500], min: 1650, texte: "Les navires se déplacent 10 % plus vite." },
+    conquete:     { nom: "Conquête", aca: 28, cout: [12000, 12000, 16000], min: 1650, texte: "Permet de prendre la cité d'un autre joueur avec un navire de colons. Les villes tenues par un personnage, comme Phorbas, se prennent sans elle." },
+    grele:        { nom: "Grêle de pierres", aca: 31, cout: [8500, 5900, 6600], min: 1900, texte: "Après une victoire, chaque catapulte survivante ajoute 10 % de chances d'abattre un niveau d'un bâtiment." },
+    pillage:      { nom: "Pillage de temple", aca: 31, cout: [9200, 5300, 10000], min: 1900, texte: "Après une victoire, chaque unité mythique survivante vole 5 de faveur, sauf l'hydre." },
+    divine:       { nom: "Sélection divine", aca: 31, cout: [10000, 8000, 12000], min: 1900, texte: "Les unités mythiques sont 10 % plus fortes, en attaque et en défense." },
+    experience:   { nom: "Expérience de combat", aca: 34, cout: [9800, 11400, 14200], min: 2200, texte: "Points de combat en plus : 10 % des unités perdues.", attente: "Les points de combat n'existent pas encore dans le jeu" },
+    vin:          { nom: "Vin fort", aca: 34, cout: [8000, 6500, 11000], min: 2200, texte: "Festivals et Jeux olympiques durent 10 h au lieu de 12.", attente: "Les festivals n'existent pas encore dans le jeu" },
+    voiles:       { nom: "Mettre les voiles", aca: 34, cout: [13000, 9700, 15500], min: 2200, texte: "Les navires de colons se déplacent 10 % plus vite." },
   },
   // Forces des recherches : tout se règle ici.
   effetsRecherche: { milice: 1.5, diplomatie: 0.15, loyaute: { gain: 1.15, delai: 2 }, marche: 0.1, espion: 1.2, contreEspion: 1.1, entrepot: 2500, prixBatiment: 0.85, dureeBatiment: 0.85,

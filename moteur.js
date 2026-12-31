@@ -49,7 +49,6 @@ const Moteur = (D => {
   }
   const tempsEtude = id => Math.round(60 * T[id].min / R.vitesseMonde);
   const requisUnite = (S, c, u) => { if (u !== "colon") return U[u].requis; const { port, academie } = exigeColon(S, c); return { port, academie }; };
-  const points = c => c.niv.academie * R.pointsParAcademie - [...c.tech, ...(c.etude ? [c.etude.id] : [])].reduce((s, t) => s + T[t].pts, 0);
 
   // ---------- Faveur divine ----------
   // Le joueur a une réserve par dieu, commune à ses cités ; chaque rival a la sienne.
@@ -194,26 +193,22 @@ const Moteur = (D => {
     plus(enGarnison(S, c), "dehors");
     return Object.fromEntries(Object.keys(U).filter(u => A[u]).map(u => [u, A[u]]));
   }
-  function refusRecherche(S, c, id) {
+  // Une recherche coûte des ressources, ou un point de savoir si le joueur le choisit (savoir = true). La durée est la même.
+  function refusRecherche(S, c, id, savoir = false) {
     const t = T[id];
     if (c.tech.includes(id)) return "Déjà étudié";
     if (t.attente) return t.attente;
     if (c.niv.academie < t.aca) return `Il faut : Académie ${t.aca}`;
     if (c.etude) return "Une étude est en cours";
-    if (points(c) < t.pts) return "Points de recherche insuffisants";
-    if (c.joueur ? S.savoir < R.savoirParRecherche : !peutPayer(c, t.cout)) return c.joueur ? "Il manque un point de savoir : termine une quête" : "Ressources insuffisantes";
-    return null;
+    if (savoir) return c.joueur && S.savoir >= R.savoirParRecherche ? null : "Il manque un point de savoir : termine une quête";
+    if (peutPayer(c, t.cout)) return null;
+    return Math.max(...t.cout) > capaciteDe(c) ? "Agrandis l'entrepôt" : "Il manque : " + RES.filter((r, i) => c.res[r] < t.cout[i]).map(r => D.ressources[r].toLowerCase()).join(", ");
   }
-  function etudier(S, c, id) {
-    const r = refusRecherche(S, c, id); if (r) return r;
-    if (c.joueur) S.savoir -= R.savoirParRecherche; else payer(c, T[id].cout); // les rivaux n'ont pas de quêtes : ils paient en ressources
+  function etudier(S, c, id, savoir = false) {
+    const r = refusRecherche(S, c, id, savoir); if (r) return r;
+    if (savoir) S.savoir -= R.savoirParRecherche; else payer(c, T[id].cout);
     c.etude = { id, deb: S.t, fin: S.t + tempsEtude(id) };
     return null;
-  }
-  // Oublier une recherche rend ses points de recherche, pas le point de savoir. Les unités déjà formées restent.
-  function oublier(c, id) {
-    if (!c.tech.includes(id)) return "Recherche pas encore étudiée";
-    c.tech = c.tech.filter(t => t !== id); return null;
   }
   function leverMilice(S, c) {
     if (c.miliceFin) return "La milice est déjà levée";
@@ -1340,9 +1335,9 @@ const Moteur = (D => {
         if (r === null) break;
       }
     }
-    if (!c.etude) { // d'abord les unités qu'il forme ; le reste seulement avec les points qu'elles ne prendront pas
-      const but = Object.keys(D.profils[c.profil] || {}).map(u => U[u].tech).filter(t => t && !sait(c, t)), garde = but.reduce((t, x) => t + T[x].pts, 0);
-      for (const id of [...but, ...Object.keys(T).filter(x => !but.includes(x) && !["colonisation", "conquete", "percee"].includes(x) && !Object.values(U).some(u => u.tech === x) && points(c) - T[x].pts >= garde)]) if (etudier(S, c, id) === null) break;
+    if (!c.etude) { // d'abord les unités qu'il forme ; les améliorations ensuite, s'il lui reste de quoi bâtir : plus tôt, il s'étend deux fois trop vite
+      const but = Object.keys(D.profils[c.profil] || {}).map(u => U[u].tech).filter(t => t && !sait(c, t));
+      for (const id of [...but, ...Object.keys(T).filter(x => !but.length && !["colonisation", "conquete", "percee"].includes(x) && !Object.values(U).some(u => u.tech === x) && T[x].cout.every((v, i) => c.res[RES[i]] >= v * R.aiseRecherche))]) if (etudier(S, c, id) === null) break;
     }
     const m = menace(S, c); // assaut du joueur en vue : il prie, une fois par sort et par attaque
     if (m && c.dieu) for (const s in D.sorts) { const x = D.sorts[s]; if (x.dieu !== c.dieu) continue;
@@ -1514,8 +1509,6 @@ const Moteur = (D => {
     if (S.avantTest && c.joueur && c.niv.academie === 25) { c.niv.academie = B.academie.max; c.tech = [...R.rechercheTest]; c.etude = null; c.file = c.file.filter(f => f.b !== "academie"); return; }
     const A = D.anciennesRecherches; c.tech = [...new Set(c.tech.map(t => A[t]).filter(Boolean))]; if (c.tech.includes("colonisation")) c.tech.push("conquete");
     if (c.etude) { const id = A[c.etude.id]; if (id && !c.tech.includes(id)) c.etude.id = id; else c.etude = null; }
-    const unite = t => Object.values(U).some(u => u.tech === t); // s'il manque des points, les améliorations partent avant les unités, qui restent toutes
-    while (points(c) < 0) { const t = c.tech.filter(x => !unite(x) && T[x].pts).sort((x, y) => T[y].pts - T[x].pts)[0]; if (!t) break; oublier(c, t); }
   }
   function nouvelleCarte(S) { // parties d'avant l'arc d'îles : chaque capitale reçoit son île, rien n'est perdu
     const avant = S.cites.map(c => c.ile), maisons = attribuer(MAISON_ANCIENNE), MERES = { 10: 7, 11: 4 }; S.maisons = maisons.iles; S.carte = 2; S.signets = [];
@@ -1616,7 +1609,7 @@ const Moteur = (D => {
     return S;
   }
 
-  return { commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, oublier, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, points, peutPayer, prochainNiveau, manque,
+  return { commencerRuee, commencerTemple, commencerPort, toucherVoyage, guideActif, sortRite, sortPrete, manqueBat, elan, etatDiscipline, assiege, relancerDiscipline, commencerTuto, etatTuto, suivreTuto, accelererTuto, passerTuto, aiderTuto, tutoActif, risqueRevolte, partNiveau, tempsEtude, conclure, refusOffre, maxOffre, renvoyerMarchand, appelerMarchand, saluerMarchand, rangVille, exigeColon, requisUnite, etatRecit, suivreRecit, ouvrirRecit, commencerBandits, pronostic, but, enMer, abordable, rejoindre, positionPirate, capPirate, defensePirates, partPillee, equipagePirate, ouvrirRepaires, appelerPirates, offreTribut, capaciteDe, forceTech, allure, sait, coutUnite, bonusIle, maitre, marcheOccupe, dureeConvoi, rangs, offrirFaveur, enGarnison, troupesHades, quitterHades, terrainLibre, terrainOuvert, proprietaire, maitres, TERRAINS, CONCOURS, RES, adminActif, placesFile, activerAdmin, negociantActif, activerNegociant, acheterOr, detailPop, coutChantier, protege, miliciens, pointsCite, classement, coutBat, popBat, tempsBat, capacite, popFerme, popMax, popLibre, popUtilisee, prodNiveau, production, cachetteProtege, tempsUnite, peutPayer, prochainNiveau, manque,
     refusBatiment, construire, annulerConstruction, verrouUnite, maxRecrues, limiteRecrues, recruter, annulerFormation, armee, refusRecherche, etudier, leverMilice, echanger, tauxMarche, capaciteMarche, deposerArgent,
     combattre, simuler, bonusCombat, bonusHeros, attaqueParType, somme, terre, mer, places, popTerre, popABord, lieu, position, distance, dureeTrajet, refusTrajet, envoyer, rappeler, espionner, ravitailler,
     heure, estNuit, jour, tribut, refusTribut, refusUnites, offreUnites, demanderUnites, resteVillage, developper, paireVillage, refusTroc, troquer, humeur, tauxVillage, recuVillage, donnerVillages, mesurer, seriesEnCours, bilanSeries, encaisserSerie, quetesEnCours, queteFaite, encaisserQuete, bilanQuetes, faveur, prodFaveur, fureur, donnerFureur, sortsCombat, assautVers, bonusSoif, bonusTribut, bonusMeute, pertesDieu, choisirDieu, ciblesSort, refusSort, lancerSort, moderniser, prochain, avancer, nouvelle, villeTest, remettreAZero, remplir };

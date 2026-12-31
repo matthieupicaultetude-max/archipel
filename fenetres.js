@@ -9,7 +9,7 @@ const Fenetres = X => {
   const S = () => X.S, sel = (k, d) => X.form[k] ?? d;
   const icone = b => B[b] ? Scene.url(`icones/bat_${b}.webp`) : Scene.url(`interface/bat_${b}.webp`);
   const coutU = (u, q = 1) => { const c = cite(), p = U[u].pop * q; const f = (U[u].faveur || 0) * q; return cout(c, M.coutUnite(S(), c, u).map(a => a * q), M.tempsUnite(S(), c, u) * q).replace(/<\/div>$/, `${f ? `<span class="fav ${f > M.faveur(S(), c) ? "non" : ""}">${pic("i_eclair")}${nb(f)}</span>` : ""}<span class="${p > M.popLibre(S(), c) ? "non" : ""}">${ic("pop")}${nb(p)}</span></div>`); };
-  const prixTech = t => cout(cite(), [], t.min * 60 / R.vitesseMonde).replace(">", `><span class="${S().savoir < R.savoirParRecherche ? "non" : ""}">${G.savoir()}${R.savoirParRecherche} point de savoir</span>`); // une recherche se paie en savoir, pas en ressources
+  const prixTech = t => cout(cite(), t.cout, t.min * 60 / R.vitesseMonde);
   const hms = s => { s = Math.max(0, Math.ceil(s)); return [s / 3600, s % 3600 / 60, s % 60].map(v => String(Math.floor(v)).padStart(2, "0")).join(":"); };
   const quand = t => { const h = M.heure(t); return `jour ${M.jour(t)} à ${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor(h * 60 % 60)).padStart(2, "0")} h`; };
 
@@ -34,7 +34,7 @@ const Fenetres = X => {
     const [g, b] = k.split(":"), c = cite();
     if (g === "futur") return `<b>${ech(FUTURS[b])}</b><br>N'existe pas encore dans le jeu.`;
     if (g === "sort") { const s = D.sorts[b]; return `<div class="fiche-u sortf">${G.sort(b)}<div><b>${s.nom}</b><br>${s.texte}</div></div><div>${quandSort(b)}</div><div class="cout">${prixSort(b, 1)}</div>`; }
-    if (g === "tech") { const t = T[b], r = M.refusRecherche(S(), c, b); return `<b>${t.nom}</b><br>${t.texte}<br>Académie niveau ${t.aca}, ${t.pts} ${t.pts > 1 ? "points" : "point"} de recherche${prixTech(t)}${r ? `<span class="non">${r}</span>` : ""}`; }
+    if (g === "tech") { const t = T[b], r = M.refusRecherche(S(), c, b); return `<b>${t.nom}</b><br>${t.texte}<br>Académie niveau ${t.aca}${c.tech.includes(b) ? "" : `${prixTech(t)}<span>ou ${R.savoirParRecherche} ${G.savoir()} point de savoir, même durée</span><br>`}${r ? `<span class="non">${r}</span>` : ""}`; }
     if (g === "armee") { const a = M.armee(S(), c)[b] || { ville: 0, formation: 0, dehors: 0 }; return `<b>${U[b].nom}</b><br>${U[b].texte}${statsUnite(b)}<div>En ville : <b>${nb(a.ville)}</b></div>${a.formation ? `<div>En formation : <b>${nb(a.formation)}</b></div>` : ""}${a.dehors ? `<div>Hors de la ville : <b>${nb(a.dehors)}</b></div>` : ""}<div>Population occupée : <b>${nb((a.ville + a.formation + a.dehors) * U[b].pop)}</b></div>`; }
     if (g === "combat") return `<div class="fiche-u">${G.portrait(b)}<div><b>${U[b].nom}</b><br>${U[b].texte}</div></div>${statsUnite(b)}${U[b].faveur ? `<div class="cout"><span class="fav">${pic("i_eclair")}${U[b].faveur} faveur</span></div><div>${U[b].dieu === "tous" ? "Accordé par toutes les divinités" : "Accordé par " + D.dieux[U[b].dieu]}</div>` : ""}`;
     if (g === "unite") return `<b>${U[b].nom}</b><br>${U[b].texte}${coutU(b)}${M.verrouUnite(S(), c, b) ? `<span class="non">${M.verrouUnite(S(), c, b)}</span>` : ""}`;
@@ -126,19 +126,20 @@ const Fenetres = X => {
 
   // ---------- Académie ----------
   const uniteDe = t => Object.keys(U).find(x => U[x].tech === t);
-  const imageTech = t => { const u = t === "garde" ? "milice" : uniteDe(t); return u ? G.portrait(u) : G.tech(t); };
+  const imageTech = t => `<img class="im-tech" src="${Scene.url(`recherches/${t}.webp`)}" alt="">`;
   function academie() {
     const c = cite(), n = c.niv.academie, N = [...new Set(Object.values(T).map(t => t.aca))].sort((a, b) => a - b), pas = 764 / N.length;
-    const choix = T[sel("sel-tech")] ? sel("sel-tech") : c.etude?.id || Object.keys(T).find(t => !M.refusRecherche(S(), c, t)) || Object.keys(T).find(t => !c.tech.includes(t) && !T[t].attente) || "fronde";
-    const t = T[choix], r = M.refusRecherche(S(), c, choix), fait = c.tech.includes(choix), ec = c.etude?.id === choix, conf = X.form["conf-tech"] === choix, pris = N.filter(x => x <= n).length, unite = uniteDe(choix);
+    const refusTout = t => M.refusRecherche(S(), c, t) && M.refusRecherche(S(), c, t, true); // ouverte dès qu'une des deux façons de payer convient
+    const choix = T[sel("sel-tech")] ? sel("sel-tech") : c.etude?.id || Object.keys(T).find(t => !refusTout(t)) || Object.keys(T).find(t => !c.tech.includes(t) && !T[t].attente) || "fronde";
+    const t = T[choix], r = M.refusRecherche(S(), c, choix), fait = c.tech.includes(choix), rs = M.refusRecherche(S(), c, choix, true), ec = c.etude?.id === choix, pris = N.filter(x => x <= n).length;
     const suivant = N[pris], avance = pris ? (pris - 1 + (suivant ? (n - N[pris - 1]) / (suivant - N[pris - 1]) : 1)) * pas + pas / 2 : 0, large = suivant ? avance : 764; // la barre suit le niveau exact, entre deux paliers
-    const bouton = x => { const f = c.tech.includes(x), q = M.refusRecherche(S(), c, x), etat = f ? "fait" : !q ? "ouverte" : c.etude?.id === x ? "encours" : "fermee"; return `<button class="tech ${etat}" data-act="choisir:sel-tech:${x}" data-fiche="tech:${x}" aria-label="${T[x].nom}" ${x === choix ? 'aria-current="true"' : ""}>${imageTech(x)}${f ? pic("t_ok") : !q ? pic("t_fleche") : ""}<b>${T[x].pts}</b></button>`; };
-    const pied = fait ? (conf ? `<span class="petit">Rend ${t.pts} ${t.pts > 1 ? "points" : "point"}. Le point de savoir est perdu${unite ? ", les unités déjà formées restent" : ""}.</span>${btn("reinit:" + choix, "Confirmer")}${btn("choisir:sel-tech:" + choix, "Garder")}` : `<b class="oui">Étudiée</b>${btn("reinit:" + choix, "Réinitialiser")}`)
-      : ec ? `<span>Étude en cours : ${minuterie(c.etude.deb, c.etude.fin)}</span>` : `${btn("etudier:" + choix, "Rechercher", r)}${r ? `<span class="petit">${r}</span>` : ""}`;
+    const bouton = x => { const f = c.tech.includes(x), q = refusTout(x), etat = f ? "fait" : !q ? "ouverte" : c.etude?.id === x ? "encours" : "fermee"; return `<button class="tech ${etat}" data-act="choisir:sel-tech:${x}" data-fiche="tech:${x}" aria-label="${T[x].nom}" ${x === choix ? 'aria-current="true"' : ""}>${imageTech(x)}${f ? pic("t_ok") : !q ? pic("t_fleche") : ""}</button>`; };
+    const pied = fait ? `<b class="oui">Étudiée</b>`
+      : ec ? `<span>Étude en cours : ${minuterie(c.etude.deb, c.etude.fin)}</span>` : `${btn("etudier:" + choix, "Rechercher", r)}${btn("etudier:" + choix + ":savoir", `Utiliser ${R.savoirParRecherche} point ${G.savoir()}`, rs, "sav")}${r ? `<span class="petit">${r}</span>` : ""}`;
     return croquis("academie") + `<div class="echelle" style="${pos(0, 4, 764, 24)}"><i style="width:${large}px"></i>${N.map((x, i) => `<b class="${x <= n ? "atteint" : ""}" style="left:${i * pas}px;width:${pas}px">${x}</b>`).join("")}</div>`
       + N.map((x, i) => `<div class="colonne ${x <= n ? "" : "haute"}" style="${pos(Math.round(i * pas) + 2, 32, Math.round(pas) - 4, 202)}">${Object.keys(T).filter(k => T[k].aca === x).map(bouton).join("")}</div>`).join("")
-      + cadre([0, 240, 490, 146], t.nom, `<div class="unite-f"><div class="port carre">${imageTech(choix)}</div><div><p>${t.texte}</p><p class="petit">Académie niveau ${t.aca}, ${t.pts} ${t.pts > 1 ? "points" : "point"} de recherche</p>${prixTech(t)}</div></div>`, pied, "aca-d")
-      + cadre([504, 240, 260, 146], "Académie", lignes([[`Niveau ${n}`], ["Points de recherche :", `${nb(Math.max(0, M.points(c)))} / ${nb(n * R.pointsParAcademie)}`], [`${G.savoir()} Points de savoir :`, nb(S().savoir)], ["Recherches étudiées :", `${c.tech.length} / ${Object.keys(T).length}`]]), agrandir("academie"), "serre tasse")
+      + cadre([0, 240, 490, 146], t.nom, `<div class="unite-f"><div class="port carre">${imageTech(choix)}</div><div><p>${t.texte}</p><p class="petit">Académie niveau ${t.aca}</p>${prixTech(t)}</div></div>`, pied, "aca-d")
+      + cadre([504, 240, 260, 146], "Académie", lignes([[`Niveau ${n}`], [`${G.savoir()} Points de savoir :`, nb(S().savoir)], ["Recherches étudiées :", `${c.tech.length} / ${Object.keys(T).length}`]]), agrandir("academie"), "serre tasse")
       + `<h3 class="titrefile" style="${pos(0, 390, 500)}">File de recherche (${c.etude ? 1 : 0} /1)</h3>` + cadre([0, 410, 517, 64], "", c.etude ? `<div class="chantier ordre suivi" style="left:14px"><span class="vign" data-bulle="${T[c.etude.id].nom}">${imageTech(c.etude.id)}</span></div><div class="etude suivi"><p><b>${T[c.etude.id].nom}</b><span>Encore ${minuterie(c.etude.deb, c.etude.fin)}</span></p><i class="jauge"><i class="rempli"></i></i></div>` : `<i class="libre" style="left:14px"></i><p class="vide">Aucune recherche en cours.</p>`, undefined, "file aca");
   }
 
@@ -281,7 +282,7 @@ const Fenetres = X => {
       + colB(pic("t_casque"), "Force à terre, tous bonus compris sauf ceux propres à une unité (héros, unités de jet, ladons, créatures mythiques)", total(kA * M.forceTech(o.att.tech, "hoplite") * bo.att.terre), total(M.forceTech(o.def.tech, "hoplite") * (1 + R.rempartParNiveau * murE) * kD * bo.def.terre))
       + colB(G.portrait("bireme"), "Force en mer, tous bonus compris sauf ceux du héros", total(kA * M.forceTech(o.att.tech, "bireme") * (o.att.percee ? D.effetsRecherche.percee : 1) * bo.att.mer), total(kD * M.forceTech(o.def.tech, "bireme") * bo.def.mer))
       + colB(dessinB("trefle"), `Chance de l'attaquant, de -${R.chance * 100} à +${R.chance * 100} %. Elle est tirée au hasard dans les vrais combats.`, champS("sm-chance", "Chance en %", 'inputmode="text"').replace('inputmode="numeric" ', ""))
-      + TS.a.map(t => colB(G.tech(t), `${T[t].nom} : ${T[t].texte}`, coche("sm-a-t-" + t, `${T[t].nom}, attaquant`), TS.d.includes(t) ? coche("sm-d-t-" + t, `${T[t].nom}, défenseur`) : "").replace("col-s", "col-s fine")).join("") + colB(G.tech("percee"), `${T.percee.nom} : ${T.percee.texte}`, coche("sm-percee", T.percee.nom)).replace("col-s", "col-s fine")
+      + TS.a.map(t => colB(imageTech(t), `${T[t].nom} : ${T[t].texte}`, coche("sm-a-t-" + t, `${T[t].nom}, attaquant`), TS.d.includes(t) ? coche("sm-d-t-" + t, `${T[t].nom}, défenseur`) : "").replace("col-s", "col-s fine")).join("") + colB(imageTech("percee"), `${T.percee.nom} : ${T.percee.texte}`, coche("sm-percee", T.percee.nom)).replace("col-s", "col-s fine")
       + colB(`<img src="${icone("muraille")}" alt="">`, `Niveau des remparts, de 0 à ${B.muraille.max} : +${pct(R.rempartParNiveau)} de défense par niveau`, "", champS("sm-mur", "Niveau des remparts"), r && r.rempart < o.rempart ? `-${o.rempart - r.rempart}` : "")
       + colB(dessinB("lune"), `Combat de nuit (0 h à 6 h) : +${pct(R.nuit.bonus)} de défense`, "", coche("sm-nuit", "Combat de nuit")) + `</div>`;
     const H = D.heros.liste, NC = { a: "Attaquant", d: "Défenseur" };
