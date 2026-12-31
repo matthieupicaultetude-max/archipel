@@ -64,7 +64,7 @@ const Rapports = X => {
   const perdu = (av, ap) => { const P = { b: 0, p: 0, a: 0, f: 0, pop: 0 }; for (const [u, n] of compte(av)) { const k = n - (ap[u] || 0), x = U[u]; if (k > 0) { M.RES.forEach((r, i) => { P[r] += k * (x.cout?.[i] || 0); }); P.f += k * (x.faveur || 0); P.pop += k * x.pop; } } return P; };
   function combat(r) {
     const A = perdu(r.attAvant, r.attApres), Z = r.aveugle ? null : perdu(r.defAvant, r.defApres), points = r.offensif ? Z?.pop : A.pop, total = o => M.RES.reduce((s, k) => s + (o[k] || 0), 0), mur0 = r.murAvant || 0, ch = Math.round(r.chance * 100);
-    const sorts = L => (L || []).length ? `<div class="sorts-r">${L.map(s => `<span data-fiche="sort:${s}" role="img" aria-label="${ech(D.sorts[s].nom)}">${G.sort(s)}</span>`).join("")}</div>` : "";
+    const sorts = (L = [], O = []) => (L || []).length || O.length ? `<div class="sorts-r">${(L || []).map(s => `<span data-fiche="sort:${s}" role="img" aria-label="${ech(D.sorts[s].nom)}">${G.sort(s)}</span>`).join("")}${O.map(o => `<span data-fiche="objet:${o}:1" role="img" aria-label="${ech(D.objets[o].nom)}">${X.objet(o, 1)}</span>`).join("")}</div>` : "";
     const essai = p => `<button class="essai-r" data-act="simulerC:${r.id}:${p}" data-bulle="Reprendre ces troupes dans le simulateur" aria-label="Reprendre ces troupes dans le simulateur">${mur("simuler")}</button>`;
     const rang = (k, i) => `<span>${nb(A[k])}</span><i>${i}</i><span>${Z ? nb(Z[k]) : "?"}</span>`;
     const mots = [
@@ -77,10 +77,10 @@ const Rapports = X => {
       r.reste && ["", `Il reste ${nb(total(r.reste))} ressources dans le repaire. Reviens les chercher avant les autres.`],
       r.grele && ["oui", `Grêle de pierres. ${r.grele}`],
     ].filter(Boolean);
-    return `<div class="combat-r"><div class="camp-r">${sorts(r.sortsAtt)}<p>${mur("trefle")}Chance : ${ch > 0 ? "+" : ch < 0 ? "−" : ""}${Math.abs(ch)} %</p>${troupes(r.attAvant, r.attApres)}${essai("a")}</div>
+    return `<div class="combat-r"><div class="camp-r">${sorts(r.sortsAtt, r.objetsAtt)}<p>${mur("trefle")}Chance : ${ch > 0 ? "+" : ch < 0 ? "−" : ""}${Math.abs(ch)} %</p>${troupes(r.attAvant, r.attApres)}${essai("a")}</div>
       <div class="bilan-r"><h4 class="${r.bon ? "oui" : "non"}">${r.siege ? "Victoire : le siège commence" : issue(r)}</h4>${r.butin ? `<h4>${r.offensif ? "Ressources reçues" : "Ressources volées"} :</h4>${caisses(r.butin, r.vol ? `<span><i data-bulle="Faveur volée">${pic("i_eclair")}</i><b>${nb(r.vol)}</b></span>` : "")}<h4 class="trait-r">Butin : ${nb(total(r.butin))}${r.cap ? ` / ${nb(r.cap)}` : ""}</h4>` : ""}
         <h4>Pertes :</h4><div class="pertes-r" role="group" aria-label="Valeur des troupes perdues, attaquant puis défenseur">${M.RES.map(k => rang(k, ic(k))).join("")}${A.f || Z?.f ? rang("f", pic("i_eclair")) : ""}${rang("pop", mur("peuple"))}</div><h4 class="trait-r">Points de combat reçus :</h4><p class="points-r">${points === undefined ? "inconnus" : nb(points)}</p></div>
-      <div class="camp-r droite">${r.aveugle ? `<p class="vide-r2">Aucun survivant n'est revenu décrire les défenses.</p>` : `${sorts(r.sortsDef)}${r.nuit ? `<p>Bonus de nuit</p>` : ""}${mur0 ? `<p>Remparts : ${mur0}${r.murApres < mur0 ? ` <b class="non">(-${mur0 - r.murApres})</b>` : ""}${mur("ruine")}</p>` : ""}${troupes(r.defAvant, r.defApres)}${essai("d")}`}</div></div>${mots.length ? `<div class="mots-r">${mots.map(([c, t]) => `<p class="${c}">${ech(t)}</p>`).join("")}</div>` : ""}`;
+      <div class="camp-r droite">${r.aveugle ? `<p class="vide-r2">Aucun survivant n'est revenu décrire les défenses.</p>` : `${sorts(r.sortsDef, r.objetsDef)}${r.nuit ? `<p>Bonus de nuit</p>` : ""}${mur0 ? `<p>Remparts : ${mur0}${r.murApres < mur0 ? ` <b class="non">(-${mur0 - r.murApres})</b>` : ""}${mur("ruine")}</p>` : ""}${troupes(r.defAvant, r.defApres)}${essai("d")}`}</div></div>${mots.length ? `<div class="mots-r">${mots.map(([c, t]) => `<p class="${c}">${ech(t)}</p>`).join("")}</div>` : ""}`;
   }
   const CORPS = {
     combat, soutien: r => `<div class="simple-r">${troupes(r.unites)}</div>`,
@@ -101,11 +101,11 @@ const Rapports = X => {
   // Une icône tombe en fondu sur la pile, en bas à droite. Son intitulé reste quelques secondes, puis revient au passage du curseur.
   // Celle d'un rapport attend d'être ouverte ; les autres s'effacent seules. S.avis : derniers numéros déjà annoncés (m : messages, r : rapports).
   const pile = [], LISIBLE = 7000, RESTE = 20000; let vue = null;
-  const IMAGES_M = { convoi: "i_commerce", offrande: "i_olympe", podium: "i_rang", siege: "i_epee", assaut: "i_epee", revolte: "i_bourse", quete: "i_drapeau", recit: "i_drapeau", tuto: "i_drapeau", travaux: "i_ville", etude: "e_etude", sort: "i_eclair" };
+  const IMAGES_M = { convoi: "i_commerce", offrande: "i_olympe", podium: "i_rang", siege: "i_epee", assaut: "i_epee", revolte: "i_ile", objet: "i_bourse", quete: "i_drapeau", recit: "i_drapeau", tuto: "i_drapeau", travaux: "i_ville", etude: "e_etude", sort: "i_eclair" };
   function image(e) {
     if (e.titreR) return `${mur("rouleau")}<i class="sujet-n" style="background-image:${sujet(e.r)}"></i>`;
     const m = e.m, f = m.b ? `icones/bat_${m.b}.webp` : m.tech ? `recherches/${m.tech}.webp` : m.genre === "marchand" ? "marchand/buste.webp" : m.genre === "pirates" ? "carte/drapeau_pirate.webp" : m.genre === "troupes" && !m.u ? "carte/marqueurs/retour.webp" : "";
-    return f ? `<img src="${Scene.url(f)}" alt="">` : m.u ? G.portrait(m.u) : m.sort ? G.sort(m.sort) : pic(IMAGES_M[m.genre] || "i_message");
+    return f ? `<img src="${Scene.url(f)}" alt="">` : m.u ? G.portrait(m.u) : m.sort ? G.sort(m.sort) : m.objet ? X.objet(m.objet, m.niv) : pic(IMAGES_M[m.genre] || "i_message");
   }
   const oter = e => { const i = pile.indexOf(e); if (i < 0) return; pile.splice(i, 1); e.el.classList.add("part"); setTimeout(() => e.el.remove(), 350); };
   function notifier(boite, places, muet) { // muet : une histoire guidée est en cours, ses rapports attendront la fin

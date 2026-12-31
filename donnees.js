@@ -105,6 +105,40 @@ const DONNEES = {
       rude:      { nom: "Rude",      rythme: 1.9, attaque: 0.1 },
     },
   },
+  // ---------- Bonus journalier et inventaire ----------
+  // Un bonus par jour réel : ressources, faveur, ou un objet tiré au sort dans la liste du jour. Jours 2 à 7 : captures de Matthieu ; jour 1 : aide officielle de Grepolis, article 3584.
+  // Après le septième jour, la liste du jour 7 revient tant que la série n'est pas rompue. coupe : [objet, niveau], même chance pour tous.
+  bonusJour: [
+    { res: 2000, faveur: 60, coupe: [["frondeur", 5], ["hoplite", 4], ["architectes", 2]] },
+    { res: 2500, faveur: 80, coupe: [["frondeur", 5], ["hoplite", 4], ["architectes2", 3], ["recrutement", 3]] },
+    { res: 3000, faveur: 100, coupe: [["frondeur", 5], ["hoplite", 4], ["epeiste", 5], ["architectes2", 3], ["recrutement2", 3]] },
+    { res: 3500, faveur: 125, coupe: [["frondeur", 6], ["hoplite", 5], ["epeiste", 6], ["archer", 6], ["architectes2", 6], ["recrutement2", 6]] },
+    { res: 4000, faveur: 150, coupe: [["frondeur", 6], ["hoplite", 6], ["epeiste", 6], ["archer", 6], ["architectes2", 6], ["motivation", 1]] },
+    { res: 4500, faveur: 180, coupe: [["frondeur", 7], ["hoplite", 6], ["epeiste", 7], ["archer", 7], ["architectes2", 6], ["motivation", 1], ["troie", 1], ["encouragement", 1]] },
+    { res: 6000, faveur: 280, coupe: [["frondeur", 8], ["hoplite", 7], ["epeiste", 8], ["archer", 8], ["architectes2", 9], ["motivation", 1], ["troie", 1], ["illumination", 1], ["encouragement", 1], ["benediction", 1], ["fete", 1]] },
+  ],
+  inventaire: { cases: 10, prix: [50, 50, 50, 50, 50, 100, 100, 100, 100, 100] }, // cases gratuites, puis prix en or de chaque case suivante
+  // Objets. renfort : unité envoyée, « niveau » par heure pendant renfortHeures. heures : durée, fixe ; heuresParNiveau : durée qui dépend du niveau.
+  // chantier, formation : part de la durée qui reste. effet : comme celui d'un sort, dans le camp « camp ». genre : deux objets du même genre ne s'ajoutent pas.
+  // Chiffres de Grepolis : Tyché (aide officielle, article 3212), +30 % du recrutement accéléré, +1 rempart et 5 miliciens de la Défense troyenne.
+  // Choisis ici, faute de source : quantités des renforts, effet des architectes et de la réduction épique, durées en heures, 50 or de la bénédiction (l'aide cite 50 or au jour 7).
+  renfortHeures: 5,
+  objets: {
+    frondeur:      { nom: "Renforts de Frondeurs", renfort: "frondeur" },
+    hoplite:       { nom: "Renforts d'Hoplites", renfort: "hoplite" },
+    epeiste:       { nom: "Renforts de Combattants à l'épée", renfort: "epeiste" },
+    archer:        { nom: "Renforts d'Archers", renfort: "archer" },
+    architectes:   { nom: "Architectes efficaces (rare)", genre: "chantier", chantier: 0.8, heuresParNiveau: 2, texte: "Les chantiers lancés durent 20 % de moins." },
+    architectes2:  { nom: "Architectes efficaces (épique)", genre: "chantier", chantier: 0.7, heuresParNiveau: 2, texte: "Les chantiers lancés durent 30 % de moins." },
+    recrutement:   { nom: "Recrutement accéléré", genre: "formation", formation: 1 / 1.3, heuresParNiveau: 2, texte: "Troupes et navires commandés : formation 30 % plus rapide." },
+    recrutement2:  { nom: "Réduction de la durée de recrutement (épique)", genre: "formation", formation: 0.6, heuresParNiveau: 2, texte: "Troupes et navires commandés : formation 40 % plus courte." },
+    motivation:    { nom: "Motivation de Tyché", formation: 1 / 1.2, heures: 168, texte: "Troupes et navires commandés : formation 20 % plus rapide." },
+    encouragement: { nom: "Encouragement de Tyché", camp: "def", effet: { terre: 0.05, mer: 0.05 }, heures: 168, texte: "Les unités qui défendent la ville sont 5 % plus efficaces." },
+    illumination:  { nom: "Illumination de Tyché", camp: "att", effet: { terre: 0.1, mer: 0.1 }, heures: 168, texte: "Les unités de la ville attaquent avec 10 % de force en plus." },
+    troie:         { nom: "Défense troyenne", rempart: 1, milice: 5, heures: 12, texte: "Remparts : un niveau de plus. Milice : 5 hommes de plus par niveau de ferme, jusqu'au niveau 25." },
+    benediction:   { nom: "Bénédiction dorée", or: 50, texte: "Tu reçois 50 pièces d'or." },
+    fete:          { nom: "Fête de la Fortune de Tyché", heures: 168, texte: "Les festivals coûtent 20 % de moins.", attente: "Les festivals n'existent pas encore dans le jeu" },
+  },
   ressources: { b: "Bois", p: "Pierre", a: "Argent" },
   types: { c: "Contondant", t: "Tranchant", j: "Jet" },
 

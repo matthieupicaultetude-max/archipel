@@ -177,9 +177,9 @@ const Fenetres = X => {
       + cadre([384, y + 118, 380], "En déplacement ou à la Cité d'Hadès", `<div class="texte">${dehors ? `<div class="pertes">${dehors}</div>` : `<p class="vide">Aucune troupe hors de la ville.</p>`}</div>`);
   }
   function remparts() {
-    const c = cite(), n = c.niv.muraille, suiv = M.prochainNiveau(c, "muraille"), bonus = 1 + R.rempartParNiveau * n, somme = k => M.somme(M.terre(c.unites), u => u.def[k]) * bonus;
+    const c = cite(), n = M.murDe(c), pret = n - c.niv.muraille, suiv = M.prochainNiveau(c, "muraille"), bonus = 1 + R.rempartParNiveau * n, somme = k => M.somme(M.terre(c.unites), u => u.def[k]) * bonus;
     if (sel("o-muraille", "defense") === "combats") return combats();
-    return croquis("muraille") + cadre([0, 4, 366], "Remparts", lignes([[`Niveau ${n}`], ["Bonus de défense des troupes :", `+${pct(bonus - 1)}`], ["Défense de base de la ville :", nb(R.defenseBase[0] + R.defenseBase[1] * n)], suiv <= B.muraille.max && [`Bonus au niveau ${suiv} :`, `+${pct(R.rempartParNiveau * suiv)}`], suiv <= B.muraille.max && [`Défense de base au niveau ${suiv} :`, nb(R.defenseBase[0] + R.defenseBase[1] * suiv)]]), agrandir("muraille"))
+    return croquis("muraille") + cadre([0, 4, 366], "Remparts", lignes([[`Niveau ${n}${pret ? ` (dont ${pret} grâce à la Défense troyenne)` : ""}`], ["Bonus de défense des troupes :", `+${pct(bonus - 1)}`], ["Défense de base de la ville :", nb(R.defenseBase[0] + R.defenseBase[1] * n)], suiv <= B.muraille.max && [`Bonus au niveau ${suiv} :`, `+${pct(R.rempartParNiveau * suiv)}`], suiv <= B.muraille.max && [`Défense de base au niveau ${suiv} :`, nb(R.defenseBase[0] + R.defenseBase[1] * suiv)]]), agrandir("muraille"))
       + cadre([384, 4, 380], "Troupes qui défendent la ville", lignes([...["c", "t", "j"].map(k => [`${ic(k)} Contre ${{ c: "les armes contondantes", t: "les armes tranchantes", j: "les projectiles" }[k]} :`, nb(somme(k))]), ["Défense navale :", nb(M.somme(M.mer(c.unites), u => u.defMer))], ["Bonus de nuit (0 h à 6 h) :", `+${pct(R.nuit.bonus)}`]]))
       + troupesVille(204);
   }
@@ -244,10 +244,11 @@ const Fenetres = X => {
   const CAMPS = { a: "att", d: "def" }, entier = (k, a, z) => Math.max(a, Math.min(z, parseInt(X.form[k], 10) || 0));
   const cleSimu = () => JSON.stringify(Object.keys(X.form).filter(k => /^sm-/.test(k) && k !== "sm-inserer").sort().map(k => [k, X.form[k]]));
   const TS = { a: ["phalange", "belier", "divine", "couchettes"], d: ["phalange", "belier", "divine"] }; // recherches qui comptent dans un combat
+  const OS = { a: ["illumination"], d: ["encouragement"] }; // objets de l'inventaire qui comptent dans un combat
   const campSimu = p => { const dieu = X.form[`sm-${p}-dieu`], heros = X.form[`sm-${p}-heros`];
-    return { unites: Object.fromEntries(Object.keys(U).filter(u => p === "d" || u !== "milice").map(u => [u, entier(`sm-${p}-${u}`, 0, 99999)]).filter(([, n]) => n)), sorts: (X.form[`sm-${p}-sorts`] || []).filter(s => D.sorts[s].dieu === dieu && D.sorts[s].effet), fureur: entier(`sm-${p}-fureur`, 0, R.fureurMax), heros, niveau: entier(`sm-${p}-niv`, 1, D.heros.niveauMax),
+    return { objets: OS[p].filter(k => X.form[`sm-${p}-o-${k}`]), unites: Object.fromEntries(Object.keys(U).filter(u => p === "d" || u !== "milice").map(u => [u, entier(`sm-${p}-${u}`, 0, 99999)]).filter(([, n]) => n)), sorts: (X.form[`sm-${p}-sorts`] || []).filter(s => D.sorts[s].dieu === dieu && D.sorts[s].effet), fureur: entier(`sm-${p}-fureur`, 0, R.fureurMax), heros, niveau: entier(`sm-${p}-niv`, 1, D.heros.niveauMax),
       tech: TS[p].filter(t => X.form[`sm-${p}-t-${t}`]), percee: p === "a" && !!X.form["sm-percee"] }; };
-  const lireSimu = () => ({ att: campSimu("a"), def: campSimu("d"), rempart: entier("sm-mur", 0, B.muraille.max), chance: entier("sm-chance", -R.chance * 100, R.chance * 100) / 100, nuit: !!X.form["sm-nuit"] });
+  const lireSimu = () => ({ att: campSimu("a"), def: campSimu("d"), rempart: entier("sm-mur", 0, B.muraille.max + 1), /* 26 avec la Défense troyenne */ chance: entier("sm-chance", -R.chance * 100, R.chance * 100) / 100, nuit: !!X.form["sm-nuit"] });
   function simuler() {
     const o = lireSimu(); // ramène les valeurs hors limites dans les bornes, pour que l'écran montre ce qui est calculé
     for (const [k, v] of [["sm-mur", o.rempart], ["sm-chance", Math.round(o.chance * 100)]]) if (X.form[k] !== undefined && X.form[k] !== "") X.form[k] = v;
@@ -259,7 +260,8 @@ const Fenetres = X => {
     if (p === "a") {
       delete us.milice; delete us.colon; delete us.brulot; if (mode === "terre") us = M.terre(us);
       const k = M.places(us, c.tech) / (M.popABord(us) || 1); if (mode === "mer" && k > 0 && k < 1) { reduit = true; for (const u in M.terre(us)) if (!U[u].vol) us[u] = Math.floor(us[u] * k); }
-    } else X.form["sm-mur"] = c.niv.muraille;
+    } else X.form["sm-mur"] = M.murDe(c);
+    for (const k of OS[p]) X.form[`sm-${p}-o-${k}`] = M.objetsCombat(c, CAMPS[p]).includes(k);
     for (const t of TS[p]) X.form[`sm-${p}-t-${t}`] = c.tech.includes(t);
     X.form[`sm-${p}-dieu`] = c.dieu || ""; X.form[`sm-${p}-sorts`] = []; X.form[`sm-${p}-fureur`] = M.fureur(S(), c) || "";
     for (const u in U) { delete X.form[`sm-${p}-${u}`]; if (us[u] > 0) X.form[`sm-${p}-${u}`] = us[u]; }
@@ -283,7 +285,8 @@ const Fenetres = X => {
       + colB(G.portrait("bireme"), "Force en mer, tous bonus compris sauf ceux du héros", total(kA * M.forceTech(o.att.tech, "bireme") * (o.att.percee ? D.effetsRecherche.percee : 1) * bo.att.mer), total(kD * M.forceTech(o.def.tech, "bireme") * bo.def.mer))
       + colB(dessinB("trefle"), `Chance de l'attaquant, de -${R.chance * 100} à +${R.chance * 100} %. Elle est tirée au hasard dans les vrais combats.`, champS("sm-chance", "Chance en %", 'inputmode="text"').replace('inputmode="numeric" ', ""))
       + TS.a.map(t => colB(imageTech(t), `${T[t].nom} : ${T[t].texte}`, coche("sm-a-t-" + t, `${T[t].nom}, attaquant`), TS.d.includes(t) ? coche("sm-d-t-" + t, `${T[t].nom}, défenseur`) : "").replace("col-s", "col-s fine")).join("") + colB(imageTech("percee"), `${T.percee.nom} : ${T.percee.texte}`, coche("sm-percee", T.percee.nom)).replace("col-s", "col-s fine")
-      + colB(`<img src="${icone("muraille")}" alt="">`, `Niveau des remparts, de 0 à ${B.muraille.max} : +${pct(R.rempartParNiveau)} de défense par niveau`, "", champS("sm-mur", "Niveau des remparts"), r && r.rempart < o.rempart ? `-${o.rempart - r.rempart}` : "")
+      + colB(X.objet("illumination", 1), `Objets de l'inventaire. Attaquant, ${D.objets.illumination.nom} : +10 % d'attaque. Défenseur, ${D.objets.encouragement.nom} : +5 % de défense.`, coche("sm-a-o-illumination", `${D.objets.illumination.nom}, attaquant`), coche("sm-d-o-encouragement", `${D.objets.encouragement.nom}, défenseur`)).replace("col-s", "col-s fine")
+      + colB(`<img src="${icone("muraille")}" alt="">`, `Niveau des remparts, de 0 à ${B.muraille.max}, ou un de plus avec la Défense troyenne : +${pct(R.rempartParNiveau)} de défense par niveau`, "", champS("sm-mur", "Niveau des remparts"), r && r.rempart < o.rempart ? `-${o.rempart - r.rempart}` : "")
       + colB(dessinB("lune"), `Combat de nuit (0 h à 6 h) : +${pct(R.nuit.bonus)} de défense`, "", coche("sm-nuit", "Combat de nuit")) + `</div>`;
     const H = D.heros.liste, NC = { a: "Attaquant", d: "Défenseur" };
     const heros = p => { const h = H[X.form[`sm-${p}-heros`]]; return `<div class="heros-s"><select id="sm-${p}-heros" aria-label="Héros, ${NC[p]}"><option value="">Aucun héros</option>${Object.entries(H).map(([k, x]) => `<option value="${k}" ${H[k] === h ? "selected" : ""}>${x[0]}</option>`).join("")}</select>${h ? `<label class="niv-h">Niv. <input id="sm-${p}-niv" inputmode="numeric" autocomplete="off" placeholder="1" value="${ech(X.form[`sm-${p}-niv`] ?? "")}"></label>` : ""}<p>${h ? `${plur(h[1], 2)} : +${pct(M.bonusHeros(o[CAMPS[p]].niveau))}` : "Un héros renforce une unité."}</p></div>`; };
