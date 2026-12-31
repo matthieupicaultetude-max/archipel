@@ -258,7 +258,7 @@ const Fenetres = X => {
   const CAMPS = { a: "att", d: "def" }, entier = (k, a, z) => Math.max(a, Math.min(z, parseInt(X.form[k], 10) || 0));
   const cleSimu = () => JSON.stringify(Object.keys(X.form).filter(k => /^sm-/.test(k) && k !== "sm-inserer").sort().map(k => [k, X.form[k]]));
   const TS = { a: ["phalange", "belier", "divine", "couchettes"], d: ["phalange", "belier", "divine"] }; // recherches qui comptent dans un combat
-  const OS = { a: ["illumination", "attaque", "attaque2"], d: ["encouragement", "defense", "defense2"] }; // objets de l'inventaire qui comptent dans un combat
+  const OS = { a: ["illumination", "attaque", "attaque2"], d: ["encouragement", "defense", "defense2", "zone", "colosse", "colosse1"] }; // objets de l'inventaire qui comptent dans un combat
   const campSimu = p => { const dieu = X.form[`sm-${p}-dieu`], heros = X.form[`sm-${p}-heros`];
     return { objets: OS[p].filter(k => X.form[`sm-${p}-o-${k}`]), unites: Object.fromEntries(Object.keys(U).filter(u => p === "d" || u !== "milice").map(u => [u, entier(`sm-${p}-${u}`, 0, 99999)]).filter(([, n]) => n)), sorts: (X.form[`sm-${p}-sorts`] || []).filter(s => D.sorts[s].dieu === dieu && D.sorts[s].effet), fureur: entier(`sm-${p}-fureur`, 0, R.fureurMax), heros, niveau: entier(`sm-${p}-niv`, 1, D.heros.niveauMax),
       tech: TS[p].filter(t => X.form[`sm-${p}-t-${t}`]), percee: p === "a" && !!X.form["sm-percee"] }; };
@@ -275,7 +275,7 @@ const Fenetres = X => {
       delete us.milice; delete us.colon; delete us.brulot; if (mode === "terre") us = M.terre(us);
       const k = M.places(us, c.tech) / (M.popABord(us) || 1); if (mode === "mer" && k > 0 && k < 1) { reduit = true; for (const u in M.terre(us)) if (!U[u].vol) us[u] = Math.floor(us[u] * k); }
     } else X.form["sm-mur"] = M.murDe(c);
-    for (const k of OS[p]) X.form[`sm-${p}-o-${k}`] = M.objetsCombat(c, CAMPS[p]).includes(k);
+    for (const k of OS[p]) X.form[`sm-${p}-o-${k}`] = [...M.objetsCombat(c, CAMPS[p]), ...(p === "d" ? M.gardesDe(S(), c) : [])].includes(k);
     for (const t of TS[p]) X.form[`sm-${p}-t-${t}`] = c.tech.includes(t);
     X.form[`sm-${p}-dieu`] = c.dieu || ""; X.form[`sm-${p}-sorts`] = []; X.form[`sm-${p}-fureur`] = M.fureur(S(), c) || "";
     for (const u in U) { delete X.form[`sm-${p}-${u}`]; if (us[u] > 0) X.form[`sm-${p}-${u}`] = us[u]; }
@@ -302,6 +302,7 @@ const Fenetres = X => {
       + TS.a.map(t => colB(imageTech(t), `${T[t].nom} : ${T[t].texte}`, coche("sm-a-t-" + t, `${T[t].nom}, attaquant`), TS.d.includes(t) ? coche("sm-d-t-" + t, `${T[t].nom}, défenseur`) : "").replace("col-s", "col-s fine")).join("") + colB(imageTech("percee"), `${T.percee.nom} : ${T.percee.texte}`, coche("sm-percee", T.percee.nom)).replace("col-s", "col-s fine")
       + colB(X.objet("illumination", 1), `Objets de l'inventaire. Attaquant, ${D.objets.illumination.nom} : +10 % d'attaque. Défenseur, ${D.objets.encouragement.nom} : +5 % de défense.`, coche("sm-a-o-illumination", `${D.objets.illumination.nom}, attaquant`), coche("sm-d-o-encouragement", `${D.objets.encouragement.nom}, défenseur`)).replace("col-s", "col-s fine")
       + colB(X.objet("attaque", 3), `Attaque ou Défense améliorée, objets de l'inventaire. Touche la case pour changer. Attaquant : +10 % (rare) ou +20 % (épique). Défenseur : +5 % ou +10 %.`, choixO("a"), choixO("d")).replace("col-s", "col-s fine")
+      + colB(`<svg viewBox="-34 -126 68 132">${Zones.colosse()}</svg>`, `Colosse de bronze : +${pct(D.gardes.colosse.effet.terre)} de défense, pour le Roi de son île`, "", coche("sm-d-o-colosse", "Colosse de bronze")).replace("col-s", "col-s fine") + colB(pic("i_drapeau"), `Ville dans la zone d'influence de son maître : +${pct(D.gardes.zone.effet.terre)} de défense`, "", coche("sm-d-o-zone", "Zone d'influence")).replace("col-s", "col-s fine")
       + colB(`<img src="${icone("muraille")}" alt="">`, `Niveau des remparts, de 0 à ${B.muraille.max}, ou un de plus avec la Défense troyenne : +${pct(R.rempartParNiveau)} de défense par niveau`, "", champS("sm-mur", "Niveau des remparts"), r && r.rempart < o.rempart ? `-${o.rempart - r.rempart}` : "")
       + colB(dessinB("lune"), `Combat de nuit (0 h à 6 h) : +${pct(R.nuit.bonus)} de défense`, "", coche("sm-nuit", "Combat de nuit")) + `</div>`;
     const H = D.heros.liste, NC = { a: "Attaquant", d: "Défenseur" };

@@ -64,7 +64,7 @@ const Rapports = X => {
   const perdu = (av, ap) => { const P = { b: 0, p: 0, a: 0, f: 0, pop: 0 }; for (const [u, n] of compte(av)) { const k = n - (ap[u] || 0), x = U[u]; if (k > 0) { M.RES.forEach((r, i) => { P[r] += k * (x.cout?.[i] || 0); }); P.f += k * (x.faveur || 0); P.pop += k * x.pop; } } return P; };
   function combat(r) {
     const A = perdu(r.attAvant, r.attApres), Z = r.aveugle ? null : perdu(r.defAvant, r.defApres), total = o => M.RES.reduce((s, k) => s + (o[k] || 0), 0), mur0 = r.murAvant || 0, ch = Math.round(r.chance * 100);
-    const sorts = (L = [], O = []) => (L || []).length || O.length ? `<div class="sorts-r">${(L || []).map(s => `<span data-fiche="sort:${s}" role="img" aria-label="${ech(D.sorts[s].nom)}">${G.sort(s)}</span>`).join("")}${O.map(o => `<span data-fiche="objet:${o}:0" role="img" aria-label="${ech(D.objets[o].nom)}">${X.objet(o, 1)}</span>`).join("")}</div>` : "";
+    const sorts = (L = [], O = []) => (L || []).length || O.length ? `<div class="sorts-r">${(L || []).map(s => `<span data-fiche="sort:${s}" role="img" aria-label="${ech(D.sorts[s].nom)}">${G.sort(s)}</span>`).join("")}${O.map(o => D.gardes[o] ? `<span data-bulle="${ech(`${D.gardes[o].nom} : défense +${Math.round(D.gardes[o].effet.terre * 100)} %`)}" role="img" aria-label="${ech(D.gardes[o].nom)}">${o === "zone" ? pic("i_drapeau") : `<svg viewBox="-34 -126 68 132" width="24" height="40">${Zones.colosse()}</svg>`}</span>` : `<span data-fiche="objet:${o}:0" role="img" aria-label="${ech(D.objets[o].nom)}">${X.objet(o, 1)}</span>`).join("")}</div>` : "";
     const essai = p => `<button class="essai-r" data-act="simulerC:${r.id}:${p}" data-bulle="Reprendre ces troupes dans le simulateur" aria-label="Reprendre ces troupes dans le simulateur">${mur("simuler")}</button>`;
     const rang = (k, i) => `<span>${nb(A[k])}</span><i>${i}</i><span>${Z ? nb(Z[k]) : "?"}</span>`;
     const mots = [
@@ -75,6 +75,7 @@ const Rapports = X => {
       r.navale && !r.aveugle && !r.navale.gagne && !r.navale.percee && ["", "La flotte d'attaque a été battue en mer : aucun soldat n'a débarqué."],
       compte(r.gain).length && ["oui", `Troupes gagnées : ${compte(r.gain).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ")}. Elles rentrent avec ta flotte.`],
       r.reste && ["", `Il reste ${nb(total(r.reste))} ressources dans le repaire. Reviens les chercher avant les autres.`],
+      r.vent && ["", "Le vent d'Éole a porté cette attaque : personne ne l'a vue venir."],
       compte(r.ames).length && ["oui", `Âmes recueillies : ${compte(r.ames).map(([u, n]) => `${nb(n)} ${plur(u, n)}`).join(", ")}.`],
       r.grele && ["oui", `Grêle de pierres. ${r.grele}`],
     ].filter(Boolean);
@@ -102,7 +103,7 @@ const Rapports = X => {
   // Une icône tombe en fondu sur la pile, en bas à droite. Son intitulé reste quelques secondes, puis revient au passage du curseur.
   // Celle d'un rapport attend d'être ouverte ; les autres s'effacent seules. S.avis : derniers numéros déjà annoncés (m : messages, r : rapports).
   const pile = [], LISIBLE = 7000, RESTE = 20000; let vue = null;
-  const IMAGES_M = { convoi: "i_commerce", offrande: "i_olympe", podium: "i_rang", siege: "i_epee", assaut: "i_epee", revolte: "i_ile", objet: "i_bourse", quete: "i_drapeau", recit: "i_drapeau", tuto: "i_drapeau", travaux: "i_ville", etude: "e_etude", sort: "i_eclair" };
+  const IMAGES_M = { convoi: "i_commerce", offrande: "i_olympe", podium: "i_rang", siege: "i_epee", assaut: "i_epee", revolte: "i_ile", objet: "i_bourse", quete: "i_drapeau", recit: "i_drapeau", tuto: "i_drapeau", titre: "i_rang", travaux: "i_ville", etude: "e_etude", sort: "i_eclair" };
   function image(e) {
     if (e.titreR) return `${mur("rouleau")}<i class="sujet-n" style="background-image:${sujet(e.r)}"></i>`;
     const m = e.m, f = m.b ? `icones/bat_${m.b}.webp` : m.tech ? `recherches/${m.tech}.webp` : m.genre === "marchand" ? "marchand/buste.webp" : m.genre === "pirates" ? "carte/drapeau_pirate.webp" : m.genre === "troupes" && !m.u ? "carte/marqueurs/retour.webp" : "";

@@ -103,6 +103,24 @@ const DONNEES = {
       // niveau de port à partir duquel il propose chaque unité ; les recherches ne sont pas nécessaires. Une offre sur trois est un navire.
       terre: { epeiste: 1, frondeur: 1, archer: 1, hoplite: 1, cavalier: 4, char: 8, catapulte: 14 }, mer: { transport: 1, bireme: 2, eperon: 5, rapide: 6, triere: 12 }, mythes: 10, // mythes : trois fois moins nombreux
     },
+    // ---------- Influence, titres et événements ----------
+    influence: {
+      grande: 2,                   // une ville compte double sur une grande île ; l'influence d'une ville : les points de ses bâtiments
+      rayon: { base: 55, racine: 2.2 }, // étendue sur la carte : base + racine × racine carrée de l'influence
+      zone: { vitesse: 0.1 },      // trajets vers une ville ou un village de sa zone ; défense : gardes.zone, plus bas
+      archonte: { seuil: 1500, production: 0.05 }, // influence qu'il faut sur son île de départ
+      stratege: { villes: 2 },     // villes sur une même grande île
+      roi: { seuil: 1500, points: 2 }, // être le plus influent d'une grande île, avec au moins cette influence ; points de victoire à minuit
+      hegemon: { iles: 3, jour: 15 },  // être Roi de tant de grandes îles, à partir de ce jour
+      // appel : heures pour se liguer contre un nouveau roi ; envie : chance qu'un rival voisin, puis lointain, le fasse ; combat : points de combat multipliés ; victoire : points de victoire de chaque membre si le roi tombe, tenue : du roi s'il tient ; prime : points de combat, pour le joueur ; repit : heures avant une nouvelle coalition contre lui
+      coalition: { appel: 24, heures: 72, envie: [0.6, 0.25], combat: 2, victoire: 2, tenue: 3, prime: 100, repit: 168 },
+      guerre: { heures: 72, attente: 6, repit: 120 }, // attente : heures avant qu'un rival Hégémon la déclenche
+      ebranle: 24,                 // heures pendant lesquelles une ville battue dans un événement ne compte plus
+      ardeur: 0.15, assautHeures: 4, porteeGuerre: 2, // rivaux ligués : envie d'attaquer à chaque réflexion, heures entre deux assauts contre le joueur, portée multipliée
+      querelle: 0.02,              // envie d'un rival d'attaquer un autre rival de la même grande île
+      // Pouvoirs des grandes îles. Deux valeurs : version réduite du stratège, puis celle du roi.
+      pouvoirs: { styx: 0.5, eole: [48, 24], oracle: { delai: 24, heures: [8, 24], memoire: 6 }, colosse: { delai: 24, repos: 168 } }, // styx : part des âmes du stratège ; eole : heures entre deux attaques invisibles ; oracle : heures de vision, et combats passés encore montrés ; repos : heures avant de revenir dans la même ville
+    },
     // ---------- Navire de colons ----------
     // Ce qu'il faut pour le construire, selon la ville qu'il doit fonder ou prendre : la 2e, la 3e, la 4e, la 5e... prix : de chaque ressource.
     // Au-delà de la liste, chaque ville ajoute « suite » à la précédente, dans la limite de « plafond ». Mêmes règles pour les rivaux.
@@ -116,6 +134,12 @@ const DONNEES = {
       equilibre: { nom: "Équilibré", rythme: 1.3, attaque: 0.05 },
       rude:      { nom: "Rude",      rythme: 1.9, attaque: 0.1 },
     },
+  },
+  // Défenses propres à une ville, comptées dans les combats comme un objet (voir gardesDe dans moteur.js)
+  gardes: {
+    zone:     { nom: "Zone d'influence", camp: "def", effet: { terre: 0.05, mer: 0.05 } },
+    colosse:  { nom: "Colosse de bronze", camp: "def", effet: { terre: 0.4, mer: 0.4 } },
+    colosse1: { nom: "Petit colosse de bronze", camp: "def", effet: { terre: 0.2, mer: 0.2 } },
   },
   // ---------- Bonus journalier et inventaire ----------
   // Un bonus par jour réel : ressources, faveur, ou un objet tiré au sort dans la liste du jour. Jours 2 à 7 : captures de Matthieu ; jour 1 : aide officielle de Grepolis, article 3584.
@@ -438,11 +462,11 @@ const DONNEES = {
     { nom: "Séléné", genre: "depart" },
     { nom: "Phocas", genre: "depart" },
     { nom: "Anthèle", genre: "depart" },
-    { nom: "Myrkonne", genre: "grande" },
-    { nom: "Ildre", genre: "grande" },
-    { nom: "Kérylos", genre: "grande" },
-    { nom: "Théraxe", genre: "grande" },
-    { nom: "Vareth", genre: "grande" },
+    { nom: "du Styx", genre: "grande", pouvoir: "styx" },
+    { nom: "d'Éole", genre: "grande", pouvoir: "eole" },
+    { nom: "de l'Oracle", genre: "grande", pouvoir: "oracle" },
+    { nom: "du Colosse", genre: "grande", pouvoir: "colosse" },
+    { nom: "des Sirènes", genre: "grande", pouvoir: "sirenes" },
     // bonus : pour toutes les villes de l'île. production, faveur = part en plus ; formation, prix = multiplicateurs de la durée et du prix des unités.
     { nom: "de Déméter", genre: "evenement", bonus: { production: 0.2 } },
     { nom: "d'Hadès", genre: "evenement", bonus: { formation: 0.7, prix: 0.8 } },
