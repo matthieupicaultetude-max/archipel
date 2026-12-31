@@ -646,7 +646,7 @@ const Moteur = (D => {
     const sortsAtt = [...(m.sorts || []), ...surVille.filter(aAtt)], sortsDef = [...(m.sortsDef || []), ...surVille.filter(s => !aAtt(s))], bo = bonusCombat({ sorts: sortsAtt, fureur: m.fureur }, { sorts: sortsDef });
     const chance = Math.round((alea(S) * 2 - 1) * R.chance * 100) / 100, nuit = estNuit(S.t);
     const avant = clone(village ? cible.garde : cible.unites);
-    const parMer = parLaMer(de, cible, m.unites), mur = village ? 0 : cible.niv.muraille;
+    const parMer = de.ile !== cible.ile || parLaMer(de, cible, m.unites) && !refusPlaces(m.unites, de.tech), mur = village ? 0 : cible.niv.muraille;
     const r = combattre({ att: { unites: m.unites, tech: de.tech, percee: m.percee, bonus: bo.att }, def: { unites: avant, tech: cible.tech || [], bonus: bo.def }, rempart: mur, chance, nuit, parMer });
     for (const s of sortsAtt) if (D.sorts[s].rendu) donnerFureur(S, de, D.sorts[s].rendu * (somme(m.unites, u => u.pop) - somme(r.att, u => u.pop)));
     let butin = null, cap = 0, conquete = false, grele = null, vol = 0; const siege = !village && r.gagne && r.att.colon > 0 && !!de.joueur;
