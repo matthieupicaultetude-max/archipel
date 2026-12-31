@@ -58,7 +58,7 @@ const DONNEES = {
       hades: { mur: 5, garde: { epeiste: 50, archer: 50, hoplite: 50, cerbere: 1 }, ouvertureRivaux: 24, parHeure: 60 }, // remparts fixes, premiers gardiens, heure du premier assaut rival, points par heure de règne
     },
     // Début du monde : les trois îles des divinités sont cachées et fermées à tous, pendant tant de jours
-    brouillard: { jours: 5 },
+    brouillard: { jours: 5, centre: true }, // centre : l'île centrale reste cachée, tant que l'événement de fin du monde n'a pas de règles
     // Courant divin : tout envoi vers ces îles (troupes, colons, espions, ressources) dure autant, quels que soient la cité, l'unité ou les bonus
     courant: { heures: 5 },
     // ---------- Pirates ----------
