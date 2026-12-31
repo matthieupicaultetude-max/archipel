@@ -178,7 +178,7 @@ const Fenetres = X => {
   }
   function remparts() {
     const c = cite(), n = M.murDe(c), pret = n - c.niv.muraille, suiv = M.prochainNiveau(c, "muraille"), bonus = 1 + R.rempartParNiveau * n, somme = k => M.somme(M.terre(c.unites), u => u.def[k]) * bonus;
-    if (sel("o-muraille", "defense") === "combats") return combats();
+    if (sel("o-muraille", "defense") === "combats") return combats(); if (sel("o-muraille", "defense") === "ames") return ames("muraille");
     return croquis("muraille") + cadre([0, 4, 366], "Remparts", lignes([[`Niveau ${n}${pret ? ` (dont ${pret} grâce à la Défense troyenne)` : ""}`], ["Bonus de défense des troupes :", `+${pct(bonus - 1)}`], ["Défense de base de la ville :", nb(R.defenseBase[0] + R.defenseBase[1] * n)], suiv <= B.muraille.max && [`Bonus au niveau ${suiv} :`, `+${pct(R.rempartParNiveau * suiv)}`], suiv <= B.muraille.max && [`Défense de base au niveau ${suiv} :`, nb(R.defenseBase[0] + R.defenseBase[1] * suiv)]]), agrandir("muraille"))
       + cadre([384, 4, 380], "Troupes qui défendent la ville", lignes([...["c", "t", "j"].map(k => [`${ic(k)} Contre ${{ c: "les armes contondantes", t: "les armes tranchantes", j: "les projectiles" }[k]} :`, nb(somme(k))]), ["Défense navale :", nb(M.somme(M.mer(c.unites), u => u.defMer))], ["Bonus de nuit (0 h à 6 h) :", `+${pct(R.nuit.bonus)}`]]))
       + troupesVille(204);
@@ -191,6 +191,20 @@ const Fenetres = X => {
     const troupes = (o, vide) => compte(o).length ? `<div class="pertes">${compte(o).map(([u, k]) => `<span class="vign" data-bulle="${nb(k)} ${plur(u, k)}">${G.portrait(u)}<b>${nb(k)}</b></span>`).join("")}</div>` : `<p class="vide">${vide}</p>`;
     return croquis("muraille") + cadre([0, 4, 366], "En défense", `<div class="texte"><b>Ennemis vaincus</b>${troupes(P.dv, "Aucun")}<b>Troupes perdues</b>${troupes(P.dp, "Aucune")}</div>`) + cadre([384, 4, 380], "En attaque", `<div class="texte"><b>Ennemis vaincus</b>${troupes(P.av, "Aucun")}<b>Troupes perdues</b>${troupes(P.ap, "Aucune")}</div>`)
       + `<p class="petit bas" style="${pos(0, 452, 764)}">D'après les combats de toutes tes cités encore présents dans tes rapports (${nb0}).</p>`;
+  }
+
+  // ---------- Âmes : la même page dans les Remparts et au Temple ----------
+  const titreAmes = () => { const n = M.totalAmes(cite()); return `Âmes${n ? ` (${nb(n)})` : ""}`; };
+  function ames(b) {
+    const c = cite(), L = Object.keys(U).filter(u => c.ames[u] > 0), P = M.planAmes(S(), c), t = compte(P).reduce((s, [, n]) => s + n, 0), k = R.faveurParAme, F = X.form, pret = c.dieu && c.niv.temple;
+    const rang = u => {
+      const id = "am-" + u, max = M.maxAmes(S(), c, u), r = M.refusAmes(S(), c, u); if (F[id] === undefined || F[id] === F["auto-" + id]) F[id] = F["auto-" + id] = String(max); // le maximum est proposé tant que le joueur n'a rien choisi
+      const n = Math.min(max, num(id));
+      return `<div class="rang-am"><span class="vign" data-fiche="combat:${u}">${G.portrait(u)}<b>${nb(c.ames[u])}</b></span><b class="nom-am">${U[u].nom}</b>${curseur(id, max, "Âmes à ressusciter, " + U[u].nom)}<span class="fav">${pic("i_eclair")}${nb(n * k)}</span><span ${r ? `data-bulle="${ech(r)}"` : ""}>${btn("ressusciter:" + u, "Ressusciter", r || !n)}</span></div>`; };
+    return croquis(b) + (pret ? `<div class="entete-s" style="${pos(0, 4, 764, 58)}">${G.dieu(c.dieu)}<div><b>Faveur ${de(D.dieux[c.dieu])}</b> <span class="petit">+${nb(M.prodFaveur(S(), c))} par heure</span>${jaugeFaveur(c)}</div></div>`
+      : cadre([0, 4, 764], "", `<div class="texte"><p>${c.niv.temple ? "Vénère une divinité : sa faveur ressuscite tes soldats." : "Il faut un temple et une divinité pour ressusciter tes soldats. Leurs âmes t'attendent sans limite de temps."}</p></div>`, c.niv.temple ? btn("temple:dieu", "Choisir une divinité", 0, "long") : btn("ouvrir:temple", "Voir le temple", 0, "long")))
+      + cadre([0, 82, 764], `Âmes de tes soldats : ${nb(M.totalAmes(c))}`, L.map(rang).join("") || `<div class="texte"><p class="vide">Aucune âme pour l'instant. Chaque soldat mort en défense en laisse une ici.</p></div>`,
+        L.length ? `${btn("ressusciterTout", t ? `Tout ressusciter (${nb(t)})` : "Tout ressusciter", !t, "long")}<span class="petit">${k} faveur par âme, retour immédiat. Population libre : ${nb(M.popLibre(S(), c))}.</span>` : undefined);
   }
 
   // ---------- Temple ----------
@@ -214,7 +228,7 @@ const Fenetres = X => {
     return `<div class="venerer-t">${btn("venerer:" + d, conf ? "Confirmer le changement" : "Vénérer " + D.dieux[d], 0, "long")}<p class="petit ${conf ? "non" : ""}">${perte}</p></div>`;
   }
   function temple() { // d'après la capture de Grepolis : colonne des dieux, portrait et faveur, forces divines et unités, prêtresse
-    const c = cite(); if (sel("o-temple", "dieu") === "sorts") return sorts();
+    const c = cite(); if (sel("o-temple", "dieu") === "sorts") return sorts(); if (sel("o-temple", "dieu") === "ames") return ames("temple");
     const d = D.dieux[X.form["sel-dieu"]] ? X.form["sel-dieu"] : c.dieu || "zeus", ici = c.dieu === d, [devise, histoire] = D.devises[d];
     const unites = Object.keys(U).filter(u => U[u].dieu === "tous" || U[u].dieu === d).sort((a, b) => (U[b].dieu === "tous") - (U[a].dieu === "tous"));
     return croquis("temple")
@@ -423,6 +437,6 @@ const Fenetres = X => {
   const VUES_ILES = { olympe, m0: offrandes, m1: hades, m2: sanctuaire };
   const fenetre = b => VUES_ILES[b] ? `<div class="toile">${VUES_ILES[b]()}</div>` : b === "agora" ? `<div class="toile">${simulateur()}</div>` : `<div class="toile">${b === "conseil" ? croquis(b) : ""}${cite().niv[b] || b === "conseil" ? VUES[b]() : chantier(b) + (b === "muraille" ? troupesVille(204) : "")}</div>`;
   const onglet = (t, act, actif) => `<button data-act="${act}" ${actif ? 'aria-current="page"' : ""}>${t}</button>`;
-  const onglets = b => ILES[b] ? [["olympe", "Victoire"], ...(voile() ? ["Île 1", "Île 2", "Île 3"] : ["Déméter", "Hadès", "Dieux"]).map((n, i) => ["m" + i, n])].map(([k, n]) => onglet(n, "ouvrir:" + k, k === b)).join("") : b === "agora" ? onglet("Simulateur", "ouvrir:agora", 1) : b === "conseil" ? onglet("Développement", "ouvrir:conseil", 1) : b === "temple" && cite().niv.temple ? [["dieu", "Temple"], ["sorts", "Sorts"]].map(([k, n]) => onglet(n, "temple:" + k, sel("o-temple", "dieu") === k)).join("") + `<span class="futur-o" data-bulle="Les artefacts n'existent pas encore dans le jeu"><button disabled>Artefacts</button></span>` : b === "marche" && cite().niv.marche ? [["echange", "Échange"], ["envoi", "Envoi"], ["convois", "Convois"]].map(([k, n]) => onglet(n, "choisir:o-marche:" + k, sel("o-marche", "echange") === k)).join("") : b === "muraille" && cite().niv.muraille ? [["defense", "Défense"], ["combats", "Combats"]].map(([k, n]) => onglet(n, "choisir:o-muraille:" + k, sel("o-muraille", "defense") === k)).join("") : "";
+  const onglets = b => ILES[b] ? [["olympe", "Victoire"], ...(voile() ? ["Île 1", "Île 2", "Île 3"] : ["Déméter", "Hadès", "Dieux"]).map((n, i) => ["m" + i, n])].map(([k, n]) => onglet(n, "ouvrir:" + k, k === b)).join("") : b === "agora" ? onglet("Simulateur", "ouvrir:agora", 1) : b === "conseil" ? onglet("Développement", "ouvrir:conseil", 1) : b === "temple" && cite().niv.temple ? [["dieu", "Temple"], ["sorts", "Sorts"], ["ames", titreAmes()]].map(([k, n]) => onglet(n, "temple:" + k, sel("o-temple", "dieu") === k)).join("") + `<span class="futur-o" data-bulle="Les artefacts n'existent pas encore dans le jeu"><button disabled>Artefacts</button></span>` : b === "marche" && cite().niv.marche ? [["echange", "Échange"], ["envoi", "Envoi"], ["convois", "Convois"]].map(([k, n]) => onglet(n, "choisir:o-marche:" + k, sel("o-marche", "echange") === k)).join("") : b === "muraille" && cite().niv.muraille ? [["defense", "Défense"], ["combats", "Combats"], ["ames", titreAmes()]].map(([k, n]) => onglet(n, "choisir:o-muraille:" + k, sel("o-muraille", "defense") === k)).join("") : "";
   return { voile, titreIles: b => voile() && ILES[b] && b !== "olympe" ? "Île inconnue" : ILES[b], village, titreV, ongletsV, crans, jaugeH, imageV, ILES, bonusTexte, fenetre, onglets, fiche, simuler, inserer };
 };

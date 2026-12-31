@@ -38,6 +38,7 @@ const DONNEES = {
     protectionHeures: 48,          // aucune attaque ennemie avant
     tauxMarche: 0.75,
     milice: { parNiveau: 10, niveauMax: 25, heures: 3, malusProduction: 0.5 },
+    faveurParAme: 1, // ressusciter un soldat mort en défense
     faveur: { max: 500, parNiveau: 1 }, // faveur divine : plafond par dieu, et gain par heure et par niveau de temple
     fureurMax: 5000,               // fureur : seconde réserve, propre à Arès
     // ---------- Vitesses du monde, comme dans Grepolis ----------
