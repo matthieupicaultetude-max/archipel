@@ -547,7 +547,7 @@ const DONNEES = {
     qui: "conseiller",
     troupe: 8, garde: { epeiste: 1 }, trajet: 12, chantier: 3, demande: { sec: 10, gain: 20 }, bonus: { heures: 6, production: 0.5, formation: 0.5 },
     etapes: [
-      { cle: "accueil", nom: "Bienvenue à {cite}", dit: "Te voilà enfin. Cette cité est modeste, mais elle est à toi désormais. J'ai conseillé ton père, je te conseillerai aussi. Viens, le travail nous attend.", bouton: "Commencer" },
+      { cle: "accueil", nom: "Bienvenue à {cite}", dit: "Te voilà enfin. Cette cité est modeste, mais elle est à toi désormais. J'ai conseillé ton père, je te conseillerai aussi. Viens, le travail nous attend.", info: "En suivant le conseiller : +50 % de production et de vitesse de formation, pendant 6 heures", bouton: "Commencer", passer: "Jouer sans tutoriel" },
       { cle: "senat", nom: "Le Sénat", dit: "Voici le Sénat. Ici, les anciens débattent, et toi, tu décides. Rien ne se bâtit dans la cité sans ta parole." },
       { cle: "visite", nom: "Le Sénat", dit: "Regarde ces plans. Chaque ouvrage demande du bois, de la pierre, de l'argent, et surtout de la patience. Plus le Sénat sera grand, plus nos ouvriers iront vite.", bouton: "Continuer" },
       { cle: "ferme", nom: "Du pain d'abord", dit: "Commençons par le pain. Un peuple qui a faim ne bâtit rien et ne se bat pour personne. Agrandissons la ferme.", bat: "ferme", niv: 2, lancer: true },

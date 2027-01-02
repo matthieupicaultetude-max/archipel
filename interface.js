@@ -182,7 +182,7 @@ const sonnerAlerte = () => { const m = S.messages[0]; dernierSon = Date.now(); S
 // Son d'un bouton quand l'action aboutit ; les autres ont le son des fenêtres ou un simple clic
 const SON_ACTION = { construire: "construire", remise: "construire", annuler: "annuler", annulerForme: "annuler", etudier: "etudier", milice: "milice", echanger: "pieces", deposer: "pieces", achatOr: "pieces", activer: "pieces", negociant: "pieces", troquer: "convoi", conclure: "pieces", marchand: "b_port", renvoyer: "voile", appelerMarchand: "voile",
   defiler: "marche", feter: "pieces", villeC: "onglet", culture: "b_agora", convoi: "convoi", offrande: "convoi", espionner: "espion", fonder: "voile", quitterHades: "marche", rappeler: "marche", developper: "convoi", simulation: "bataille", vue: "voyage", monde: "voyage", ile: "voyage", voisine: "voyage", diriger: "voyage", villeV: "voyage", voirile: "voyage", voirterre: "voyage", viser: "voyage", allera: "voyage", aller: "voyage",
-  bascule: "coche", objetSimu: "coche", sort: "coche", sortAttaque: "coche", marteau: "coche", pref: "coche", taille: "coche", choisir: "onglet", onglet: "onglet", ov: "onglet", temple: "onglet", max: "cran", pas: "cran", zoom: "cran", village: "village", remplir: "recolte", donnerVillages: "renfort", ecouter: "", ecouterVoix: "", redire: "", suiteTuto: "onglet", accelererTuto: "renfort", reprendreTuto: "onglet", essaiTuto: "onglet" };
+  bascule: "coche", objetSimu: "coche", sort: "coche", sortAttaque: "coche", marteau: "coche", pref: "coche", taille: "coche", choisir: "onglet", onglet: "onglet", ov: "onglet", temple: "onglet", max: "cran", pas: "cran", zoom: "cran", village: "village", remplir: "recolte", donnerVillages: "renfort", ecouter: "", ecouterVoix: "", redire: "", suiteTuto: "onglet", accelererTuto: "renfort", passerTuto: "fermer", reprendreTuto: "onglet", essaiTuto: "onglet" };
 const REPOND = ["lancer", "essayer", "simuler", "inserer"]; // leur texte n'est pas toujours un refus
 function sonnerAction(a, p, r, deja, avant) {
   if (Sons.joues !== deja || a === "ecouter") return; if (typeof r === "string" && !REPOND.includes(a)) return Sons.jouer("refus");
@@ -417,9 +417,9 @@ function cibleTuto(e) { // le bouton à toucher maintenant, selon la fenêtre et
   return M.RES.some(r => num("dv-" + r)) ? '#panneau [data-act^="developper:"]' : '#panneau [data-act^="max:dv-b"]';
 }
 let cibleT = null, vuT = "", essaiVoix = null;
-// La réplique va toujours à son terme : tant que le conseiller parle, rien n'est montré, rien ne répond, et l'étape ne change pas.
-let voixFinie = "", mueteVue = "", suiteApres = "", mueteAvant = false; const cleVoix = e => e.voyage ? `voyage:${e.i}` : e.bandits ? `bandits:${e.i}` : e.rites ? `rites:${e.i}` : `${e.v.id}:${e.i}`, voixGuide = e => e.voyage || e.bandits ? (VOIX.includes(e.etape.voix) ? e.etape.voix : null) : e.rites ? voixP(e.i + 3) : String(e.i).padStart(2, "0");
-Sons.quandFinie(n => { if (voixQ?.n === n) { if (voixQ.S === S && !(S.voixC ||= []).includes(n)) S.voixC.push(n); voixQ = null; sauver(); } const e = M.etatTuto(S); if (e && !essaiVoix) { voixFinie = cleVoix(e); if (suiteApres === voixFinie && e.etape.bouton) { suiteApres = ""; ACTIONS.suiteTuto(); sauver(); } } rendre(); });
+// Rien n'attend la voix : la cible est montrée tout de suite, et la toucher passe à la suite en coupant la réplique.
+let voixFinie = ""; const cleVoix = e => e.voyage ? `voyage:${e.i}` : e.bandits ? `bandits:${e.i}` : e.rites ? `rites:${e.i}` : `${e.v.id}:${e.i}`, voixGuide = e => e.voyage || e.bandits ? (VOIX.includes(e.etape.voix) ? e.etape.voix : null) : e.rites ? voixP(e.i + 3) : String(e.i).padStart(2, "0");
+Sons.quandFinie(n => { if (voixQ?.n === n) { if (voixQ.S === S && !(S.voixC ||= []).includes(n)) S.voixC.push(n); voixQ = null; sauver(); } const e = M.etatTuto(S); if (e && !essaiVoix) { voixFinie = cleVoix(e); } rendre(); });
 for (const t of ["pointerdown", "keydown"]) addEventListener(t, () => { mueteAvant = Sons.muette; }, true); // le premier toucher réveille le son : il lance la réplique au lieu de la sauter
 function direTuto() { // la voix de l'étape affichée ; sur la page « Écouter les sons », celle que le joueur a choisie
   if (essaiVoix && ouvert?.page !== "sons") essaiVoix = null; const e = bloque || pause ? null : M.etatTuto(S);
@@ -427,30 +427,42 @@ function direTuto() { // la voix de l'étape affichée ; sur la page « Écouter
 }
 function dessinerTuto() {
   if (!bloque && !pause) for (let i = 0; i < 20; i++) { // les étapes accomplies s'enchaînent
-    const e = M.etatTuto(S); if (!e?.fait || Sons.parle) break; M.suivreTuto(S); direTuto(); if (e.etape.gain) avis(`Reçu : ${e.etape.gain.map((n, k) => n ? `${nb(n)} ${D.ressources[M.RES[k]].toLowerCase()}` : "").filter(Boolean).join(", ")}`); if (Date.now() - dernierSon > 600) { dernierSon = Date.now(); Sons.jouer("quete"); }
+    const e = M.etatTuto(S); if (!e?.fait) break; M.suivreTuto(S); direTuto(); if (e.etape.gain) avis(`Reçu : ${e.etape.gain.map((n, k) => n ? `${nb(n)} ${D.ressources[M.RES[k]].toLowerCase()}` : "").filter(Boolean).join(", ")}`); if (Date.now() - dernierSon > 600) { dernierSon = Date.now(); Sons.jouer("quete"); }
   }
   if (!bloque && !pause && M.aiderTuto(S)) avis("Les anciens te font parvenir ce qui te manque");
   const e = M.etatTuto(S); if (!e) { poser("#h-tuto", ""); cibleT = null; return; }
-  if (e.etape.cle === "seuil" && ouvert?.bat === "temple" && !S.rites.vu) { S.rites.vu = true; if (!Sons.parle) return dessinerTuto(); }
-  if (e.voyage && S.voyage.touche !== e.etape.cle && (e.etape.cle === "quai" ? ouvert?.page === "marchand" : repaireLu(e))) { M.toucherVoyage(S, e.etape.cle); if (!Sons.parle) return dessinerTuto(); }
-  if (e.etape.cle === "senat" && ouvert?.bat === "conseil") { S.tuto.senat = true; if (!Sons.parle) return dessinerTuto(); }
+  if (e.etape.cle === "seuil" && ouvert?.bat === "temple" && !S.rites.vu) { S.rites.vu = true; return dessinerTuto(); }
+  if (e.voyage && S.voyage.touche !== e.etape.cle && (e.etape.cle === "quai" ? ouvert?.page === "marchand" : repaireLu(e))) { M.toucherVoyage(S, e.etape.cle); return dessinerTuto(); }
+  if (e.etape.cle === "senat" && ouvert?.bat === "conseil") { S.tuto.senat = true; return dessinerTuto(); }
   direTuto(); const parle = Sons.parle;
   const x = e.etape, suivi = suiviTuto(e), court = ouvert || cercle;
-  poser("#h-tuto", `<article class="tuto ${parle ? "parle" : ""} ${court ? "court" : ""} ${x.bouton || x.bouton2 ? "a-bouton" : ""}"><span class="buste">${portraitRecit(e.qui)}</span><div class="mots-t"><small>${NOMS_RECIT[e.qui] || D.personnages[e.qui]}<span>${e.i} / ${e.n}</span></small><h3>${texteTuto(x.nom, e)}</h3><p class="dit-t">${texteTuto(x.dit, e)}</p>${x.info || suivi ? `<p class="but-t">${x.info ? `<b>${texteTuto(x.info, e)}</b>` : ""}${x.info && suivi && e.bandits ? "<br>" : ""}${x.info && !e.bandits ? "" : suivi}</p>` : ""}</div>
-    <div class="rang-t">${x.bouton ? btn("suiteTuto", x.bouton, e.attend) : x.action ? btn(x.action, x.bouton2) : ""}</div></article>`);
+  poser("#h-tuto", `<article class="tuto ${parle ? "parle" : ""} ${court ? "court" : ""} ${x.bouton || x.bouton2 ? "a-bouton" : ""} ${x.passer ? "choix-t" : ""}"><span class="buste">${portraitRecit(e.qui)}</span><div class="mots-t"><small>${NOMS_RECIT[e.qui] || D.personnages[e.qui]}<span>${e.i} / ${e.n}</span></small><h3>${texteTuto(x.nom, e)}</h3><p class="dit-t">${texteTuto(x.dit, e)}</p>${x.info || suivi ? `<p class="but-t">${x.info ? `<b>${texteTuto(x.info, e)}</b>` : ""}${x.info && suivi && e.bandits ? "<br>" : ""}${x.info && !e.bandits ? "" : suivi}</p>` : ""}</div>
+    <div class="rang-t">${x.bouton ? btn("suiteTuto", x.bouton, e.attend) : x.action ? btn(x.action, x.bouton2) : ""}${x.passer ? btn("passerTuto", x.passer, 0, "sec") : ""}</div></article>`);
   $("#ihm").style.setProperty("--tuto", Math.ceil($("#h-tuto").getBoundingClientRect().height / echelle()) + "px"); // hauteur laissée libre sous les fenêtres du téléphone
-  cibleT = parle ? null : cibleTuto(e); const cle = `${x.cle} ${cibleT} ${vue}`;
+  cibleT = cibleTuto(e); const cle = `${x.cle} ${cibleT} ${vue}`;
   if (cle !== vuT) { vuT = cle; const b = cibleT && $(cibleT); if (b) { // une seule fois : amène la cible à l'écran, puis laisse le joueur bouger
     if (b.closest("#panneau")) { const r = b.getBoundingClientRect(), p = $("#panneau").getBoundingClientRect(); if (r.top < p.top || r.bottom > p.bottom) b.scrollIntoView({ block: "center" }); }
     else if (cibleT.startsWith("#vue")) { if (vue === "carte") { if (e.rites || e.voyage || e.bandits) { const p = Scene.place(e.v); Scene.allerA(p.x, p.y, .9); } else if (!cercle) degager(e.v); } else { const r = b.getBoundingClientRect(), X = r.left + r.width / 2, Y = r.top + r.height / 2; if (X < innerWidth * (couche() ? .28 : .12) || X > innerWidth * (couche() ? .5 : .8) || Y < innerHeight * .15 || Y > innerHeight * .6) Scene.viserBat(cibleT.match(/:(\w+)"/)?.[1] || "port"); } } } }
-  viserTuto();
+  placerTuto(e); viserTuto();
+}
+// Carte au centre de l'écran, décalée juste assez pour ne jamais couvrir ce qu'il faut toucher ; sous la fenêtre quand il y en a une (styles « bas »).
+let placeT = null, eviteT = "", clePl = "";
+function placerTuto(e) {
+  const h = $("#h-tuto"); h.classList.toggle("bas", !!ouvert); if (ouvert) { h.style.left = h.style.top = ""; placeT = null; return; } // avant de mesurer : la carte du bas est plus large
+  const k = echelle(), r = h.getBoundingClientRect(), w = r.width / k, ht = r.height / k, W = innerWidth / k, H = innerHeight / k, cle = `${cleVoix(e)} ${vue} ${k} ${innerWidth}x${innerHeight}`;
+  if (cle !== clePl) { clePl = cle; placeT = null; eviteT = ""; } if (cibleT && !cibleT.startsWith("#h-tuto")) eviteT = cibleT;
+  const zones = [eviteT && $(eviteT), $("#vue .cercle")].filter(Boolean).map(b => { const q = b.getBoundingClientRect(); return [q.left / k - 14, q.top / k - 62, q.right / k + 14, q.bottom / k + 14]; }).filter(z => z[2] > 0 && z[3] > 0 && z[0] < W && z[1] < H);
+  const couvre = (x, y) => zones.reduce((n, z) => n + Math.max(0, Math.min(x + w, z[2]) - Math.max(x, z[0])) * Math.max(0, Math.min(y + ht, z[3]) - Math.max(y, z[1])), 0);
+  const X0 = (W - w) / 2, Y0 = (H - ht) / 2; if (!placeT || couvre(...placeT) || placeT[1] + ht > H - 4) { // ne bouge que s'il le faut
+    let m = null; const pas = (c, max) => { const L = [c]; for (let d = 10; d < max; d += 10) for (const v of [c - d, c + d]) if (v >= 6 && v <= max - 6) L.push(v); return L; };
+    for (const y of pas(Y0, H - ht)) for (const x of pas(X0, W - w)) { const n = couvre(x, y) * 1e3 + Math.hypot(x - X0, y - Y0); if (!m || n < m[0]) m = [n, x, y]; } placeT = [m[1], m[2]];
+  }
+  h.style.left = placeT[0] + "px"; h.style.top = placeT[1] + "px";
 }
 // Pendant le tutoriel, seuls répondent le bouton montré, les réglages de quantité de sa fenêtre, et ce qui permet de revenir ou de régler le jeu.
-const TOUJOURS_TUTO = ["suiteTuto", "accelererTuto", "fermer", "quitter", "reprendre", "vitesse", "zoom", "pref", "oter"], PAGES_LIBRES = ["reglages", "essais", "sons", "aide"];
+const TOUJOURS_TUTO = ["suiteTuto", "passerTuto", "accelererTuto", "fermer", "quitter", "reprendre", "vitesse", "zoom", "pref", "oter"], PAGES_LIBRES = ["reglages", "essais", "sons", "aide"];
 function permisTuto(b) {
-  const e = M.etatTuto(S); if (!e) return true; const act = b.dataset.act, [a, p] = act.split(":"), k = e.etape.cle, c = cibleTuto(e), v = e.v.id, cleV = cleVoix(e);
-  const reglage = ["quitter", "reprendre", "vitesse", "zoom", "pref"].includes(a) || a === "page" && PAGES_LIBRES.includes(p) || b.closest("#fen") && PAGES_LIBRES.includes(ouvert?.page);
-  if (!reglage && (Sons.parle || Sons.muette && mueteVue !== cleV)) { if (Sons.muette) mueteVue = cleV; if (a === "suiteTuto" && mueteAvant) suiteApres = cleV; return false; }
+  const e = M.etatTuto(S); if (!e) return true; const act = b.dataset.act, [a, p] = act.split(":"), k = e.etape.cle, c = cibleTuto(e), v = e.v.id;
   if (TOUJOURS_TUTO.includes(a) || a === "page" && PAGES_LIBRES.includes(p) || c && b.matches(c)) return true;
   if (b.closest("#fen") && PAGES_LIBRES.includes(ouvert?.page)) return true;
   if (e.voyage && b.closest("#fen")) return k === "echange" && ouvert?.page === "marchand" && a === "pas" || k === "poursuite" && ouvert?.pirate === v && ["pas", "max", "toutes"].includes(a);
@@ -461,7 +473,7 @@ function permisTuto(b) {
   if (["attaque", "demande", "pillage", "ameliorer"].includes(k) && ouvert?.village === v) return ["pas", "max", "toutes"].includes(a);
   return false;
 }
-function refuserTuto() { if (Sons.parle || Sons.muette) { rendre(); $("#h-tuto .buste")?.animate?.([{ scale: 1.12 }, { scale: 1 }], 300); return; } vuT = ""; Sons.jouer("refus"); rendre(); $("#t-cible").getAnimations?.().forEach(a => a.id === "appel" && a.cancel()); const a = $("#t-cible").animate?.([{ scale: 1.5, filter: "brightness(1.6)" }, { scale: 1, filter: "none" }], { duration: 450, easing: "ease-out" }); if (a) a.id = "appel"; } // la vue revient sur la cible, et l'anneau attire l'œil
+function refuserTuto() { vuT = ""; Sons.jouer("refus"); rendre(); $("#t-cible").getAnimations?.().forEach(a => a.id === "appel" && a.cancel()); const a = $("#t-cible").animate?.([{ scale: 1.5, filter: "brightness(1.6)" }, { scale: 1, filter: "none" }], { duration: 450, easing: "ease-out" }); if (a) a.id = "appel"; } // la vue revient sur la cible, et l'anneau attire l'œil
 function viserTuto() { // anneau et flèche sur la cible, qui bouge avec la carte
   const z = $("#t-cible"), b = cibleT && !pause && !bloque ? $(cibleT) : null; if (!b || b.disabled) { z.hidden = true; return; }
   let r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2, sur = document.elementFromPoint(x, y), zone = b.closest("#fen,#vue,#h-tuto,#h-gauche");
@@ -496,9 +508,15 @@ function pageMarchand() {
     <div class="quai-m">${ic("temps")}<div><b>${ech(h.nom)}</b><br>Temps restant : <b>${minuterie(0, Q.fin)}</b></div>${ailleurs ? btn("marchand", "Diriger cette ville") : btn("renvoyer", form.renvoi ? "Confirmer le départ" : "Renvoyer le marchand", 0, form.renvoi ? "" : "sec")}</div></div>
     <div class="offres-m"><h4>Offre</h4>${Q.offres.map(ligne).join("")}</div></div>`;
 }
+// Le bonus du jour ne s'ouvre seul qu'une fois le tutoriel fini ou passé. Dans la ville de test, c'est celui de la partie mise de côté qui compte, sauf si on l'a fini sur place.
+let gardeVue = null, gardeReglee = true;
+function tutoRegle() {
+  if (M.tutoActif(S)) return false; if (!S.avantTest || S.elanFin) return true;
+  if (gardeVue !== S.avantTest) { gardeVue = S.avantTest; try { gardeReglee = !M.tutoActif(JSON.parse(S.avantTest)); } catch { gardeReglee = true; } } return gardeReglee;
+}
 function conter() { // une nouvelle étape, ou une étape accomplie, s'ouvre d'elle-même dès qu'aucune fenêtre ne gêne
   if (M.etatTuto(S)) return;
-  if (S.bonus.vu !== BON.jour() && BON.etat().pret && !ouvert && !cercle && !pause && !chantiers && !bloque) { S.bonus.vu = BON.jour(); ouvrir({ page: "bonus" }); dernierSon = Date.now(); Sons.jouer("recit"); return; } // une fois par jour
+  if (tutoRegle() && S.bonus.vu !== BON.jour() && BON.etat().pret && !ouvert && !cercle && !pause && !chantiers && !bloque) { S.bonus.vu = BON.jour(); ouvrir({ page: "bonus" }); dernierSon = Date.now(); Sons.jouer("recit"); return; } // une fois par jour
   if (S.recit.attend && !ouvert && !cercle && !pause && !chantiers && !bloque && !voixQ && M.ouvrirRecit(S)) { vuT = ""; dernierSon = Date.now(); Sons.jouer("alerte"); return; }
   if (S.finPartie && !S.finPartie.vu && !ouvert && !pause && !bloque) { S.finPartie.vu = true; ouvrir({ page: "fin" }); dernierSon = Date.now(); Sons.jouer("recit"); return; }
   if (S.large && !S.large.vu && !ouvert && !pause && !chantiers) { S.large.vu = true; ouvrir({ page: "large" }); dernierSon = Date.now(); Sons.jouer("recit"); return; }
@@ -816,6 +834,7 @@ vue: v => { vue = v; ouvert = cercle = null; liste = ""; delete form["co-x"]; de
       if (cle === "depart") Sons.jouer("pirates"); if (cle === "cadeau") { Sons.jouer("renfort"); avis(`${troupeV(Y.navires)} pour ${c.nom}`); } if (cle === "pret") Sons.jouer("renfort"); if (cle === "fin") { ouvert = cercle = null; vue = "cite"; Sons.jouer("quete"); avis(`Reçu : ${nb(Y.gain[0])} de chaque ressource et ${Y.or} or`); } return; }
     if (S.rites) { const fin = M.etatTuto(S).etape.cle === "fin", r = M.suivreTuto(S); if (r) return r; if (fin) { ouvert = cercle = null; vue = "cite"; Sons.jouer("quete"); avis(`Reçu : ${nb(D.rites.gain[0])} de chaque ressource et ${D.rites.faveur} de faveur`); } return; } const fin = M.etatTuto(S)?.etape.cle === "fin", g = M.etatTuto(S)?.etape.gain, r = M.suivreTuto(S); if (r) return r; if (g) avis(`Reçu : ${nb(g[0])} de chaque ressource`); if (fin) { cercle = null; avis(""); ouvrir({ page: "elan" }); } },
   accelererTuto: () => { const r = M.accelererTuto(S); if (r) return r; avis("Ta troupe est prête"); },
+  passerTuto: () => { if (!M.etatTuto(S)?.etape.passer) return "Le tutoriel est déjà commencé"; M.passerTuto(S, true); ouvert = cercle = null; sauver(true); avis("Tu peux faire le tutoriel plus tard, depuis les Réglages ou l'Aide"); },
   reprendreTuto: () => { M.passerTuto(S, false); vuT = ""; ouvert = null; },
   essaiTuto: () => { if (!S.avantTest) return "Ce bouton sert dans la ville de test"; if (!form.essaiT) { form.essaiT = 1; return; } const c = S.cites.find(x => x.joueur && S.maisons[x.ile] === "moi"); if (!c) return "Il faut une cité sur ton île de départ"; courante = c.id; M.remettreAZero(S, c); M.commencerTuto(S, c); S.vitesse = 1; form = {}; reduites = []; vuT = ""; vue = "cite"; chantiers = false; ouvert = null; Scene.recentrer(); sauver(true); avisFin = 0; },
   essaiRuee: () => { if (!form.essaiR) { form.essaiR = 1; return; } if (!S.avantTest) ouvrirTest(); const r = M.commencerRuee(S); if (r) return r; courante = S.cites.findIndex(x => x.joueur && S.maisons[x.ile] === "moi"); S.vitesse = 1; form = {}; reduites = []; vue = "cite"; chantiers = false; Scene.recentrer(); ouvrir({ page: "quete" }); choixQ = "s_argent"; ficheQ = true; groupesQ.architecte = true; if (S.discipline) S.discipline.montre = cleD(); sauver(true); avis("Ta ville est prête pour la ruée vers l'argent"); },
