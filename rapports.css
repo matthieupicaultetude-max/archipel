@@ -52,3 +52,10 @@
 #ihm .oter-n{position:absolute;right:44px;top:1px;width:18px;height:18px;color:#f3e3bb;font:700 13px/18px var(--texte);transition:opacity .5s}#ihm .oter-n:hover{color:#fff}
 #ihm .muette:not(:hover,:focus-within) :is(.mot-n,.oter-n){opacity:0;pointer-events:none}.muette:not(:hover,:focus-within){pointer-events:none}
 @media(prefers-reduced-motion:reduce){.notif>div{animation-name:paraitre}.notif{transition:opacity .3s}}@keyframes paraitre{from{opacity:0}}
+/* Rapport d'espion, d'après une capture de Grepolis : unités et bâtiments à gauche, argent et ressources à droite */
+.espion-r{display:grid;grid-template-columns:minmax(0,1fr) 236px}.espion-r>div{padding:9px 11px 11px}.espion-r>aside{padding:9px 11px 11px;border-left:1px solid #b98b3d80}#panneau .espion-r h4{margin:0 0 7px}#panneau .espion-r h4:not(:first-child){margin-top:12px}
+.mise-r{display:flex;align-items:center;justify-content:center;gap:10px;font-size:21px}.mise-r i{width:46px;height:40px;background:center/contain no-repeat}
+.oracle-r section+section{border-top:1px solid #b98b3d80}#panneau .ville-o{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0;padding:6px 11px;background:#c9963a30}.ville-o small{font-weight:400}
+.etroit .espion-r{grid-template-columns:minmax(0,1fr)}.etroit .espion-r>aside{border-left:0;border-top:1px solid #b98b3d80}
+.espion-r.seul{grid-template-columns:minmax(0,1fr)}.espion-r.seul>aside{display:none}
+.etroit .fiche-rap footer{flex-wrap:wrap;height:auto;gap:6px}.etroit .fiche-rap footer .tout-r{flex-wrap:wrap}.etroit .fiche-rap footer>b{white-space:nowrap}

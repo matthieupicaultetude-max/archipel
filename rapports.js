@@ -11,16 +11,16 @@ const Rapports = X => {
   const TYPES = { tout: "Tout", attaque: "Attaques", defense: "Défenses", soutien: "Soutiens", espion: "Espionnage", pillage: "Pirates", sort: "Sorts" };
   const typeDe = r => r.genre === "combat" ? r.offensif ? "attaque" : "defense" : r.genre;
   const titre = r => ({
-    combat: () => `${r.de} ${verbe(r.de, "attaque", "attaquent")} ${r.defSiege ? "ton siège " + de(r.vers) : minus(r.vers)}`,
+    combat: () => r.cachette ? `${r.de} pille la cachette pirate` : `${r.de} ${verbe(r.de, "attaque", "attaquent")} ${r.defSiege ? "ton siège " + de(r.vers) : minus(r.vers)}`,
     soutien: () => `${r.de} soutient ${r.siege ? "le siège " + de(r.vers) : minus(r.vers)}`,
-    espion: () => r.assaut ? `${r.de} observe ${r.vers}` : `${r.de} espionne ${minus(r.vers)}`,
+    espion: () => r.oracle || r.assaut ? `${r.de} observe ${r.vers}` : `${r.de} espionne ${r.ref === "k" ? "la cachette pirate" : minus(r.vers)}`,
     pillage: () => r.bon ? `${r.vers} repousse ${minus(r.de)}` : `${r.de} pille ${r.vers}`,
     sort: () => `${D.sorts[r.sort]?.nom || "Sort divin"} sur ${r.vers}`,
     commerce: () => r.troc ? `Échange de ${r.de} avec ${r.vers}` : `${r.de} ravitaille ${r.vers}`,
   }[r.genre]?.() || "Rapport");
   const issue = r => ({ combat: r.siege ? "Siège" : r.bon ? "Victoire" : "Défaite", espion: r.bon ? "Réussi" : "Échec", pillage: r.bon ? "Repoussés" : "Pillage" }[r.genre] || "");
   // Image du milieu, reprise en petit dans la liste et sur les notifications
-  const sujet = r => { const f = { soutien: "interface/rap_soutien.webp", combat: "interface/rap_attaque.webp", espion: "recherches/espionnage.webp", pillage: "carte/drapeau_pirate.webp", commerce: "recherches/butin.webp", sort: D.sorts[r.sort] ? `mythes/sort_${r.sort}.webp` : "interface/i_eclair.webp" }[r.genre]; return im(r.pirate ? "carte/drapeau_pirate.webp" : f); };
+  const sujet = r => { const f = { soutien: "interface/rap_soutien.webp", combat: "interface/rap_attaque.webp", espion: r.oracle ? "icones/bat_temple.webp" : "recherches/espionnage.webp", pillage: "carte/drapeau_pirate.webp", commerce: "recherches/butin.webp", sort: D.sorts[r.sort] ? `mythes/sort_${r.sort}.webp` : "interface/i_eclair.webp" }[r.genre]; return im(r.pirate || r.cachette ? "carte/drapeau_pirate.webp" : f); };
 
   // ---------- Liste ----------
   const commerce = () => X.ouvert?.x === "commerce";
@@ -43,16 +43,16 @@ const Rapports = X => {
   const camp = (r, i) => { const nom = i ? r.vers : r.de, c = S().cites.find(x => x.nom === nom), k = r.camps?.[i] || (r.camps ? null : c && { moi: !!c.joueur, m: M.maitre(c), n: c.niv.conseil }); return { nom, c, k }; };
   function vignette({ k }, r, i) { // la ville telle qu'elle était, posée sur son rivage, avec son étendard
     const nom = i ? r.vers : r.de, ref = i || r.genre === "pillage" ? String(r.ref || "") : "", pirate = /irate|andits|^Une bande/.test(nom) || /^[bp]\d/.test(ref) && (i || r.genre === "pillage"), v = ref[0] === "v" && i;
-    const f = k ? `carte/villes/ville_1_${Math.max(1, Scene.stade(k.n))}_jour.webp` : v ? "carte/villages/village_2_jour.webp" : ref === "m1" ? "carte/monument_hades_jour.webp" : ref[0] === "p" ? "carte/avantposte_pirate_jour.webp" : pirate ? "carte/bateau_pirate_jour.webp" : "";
+    const f = k ? `carte/villes/ville_1_${Math.max(1, Scene.stade(k.n))}_jour.webp` : v ? "carte/villages/village_2_jour.webp" : ref === "m1" ? "carte/monument_hades_jour.webp" : ref === "k" ? "carte/cachette_pirate_jour.webp" : ref[0] === "p" ? "carte/avantposte_pirate_jour.webp" : pirate ? "carte/bateau_pirate_jour.webp" : "";
     return `<i class="vue-r"><i style="background-image:${f ? im(f) : sujet(r)}"></i>${k || v ? `<i class="fanion-r" style="background-image:${im(`carte/marqueurs/drapeau_${k?.moi || v && r.genre !== "combat" ? "bleu" : "rouge"}.webp`)}"></i>` : ""}</i>`;
   }
   function maitre({ nom, k }, r, i) {
     if (k) return k.moi ? X.joueur() : k.pnj ? `Bandits de ${D.recit.chef}` : `Maître ${de(S().cites[k.m]?.nom || nom)}`;
-    const ref = i || r.genre === "pillage" ? String(r.ref || "") : ""; return ref[0] === "v" ? "Village de paysans" : ref === "m1" ? "Île d'Hadès" : /^[bp]\d/.test(ref) ? "Pirates" : "";
+    const ref = i || r.genre === "pillage" ? String(r.ref || "") : ""; return ref[0] === "v" ? "Village de paysans" : ref === "m1" ? "Île d'Hadès" : /^[bp]\d|^k$/.test(ref) ? "Pirates" : "";
   }
   function entete(r) {
     const cote = i => { const q = camp(r, i), siege = i && r.defSiege, nom = siege ? "Ton siège" : q.nom, sous = siege ? "devant " + q.nom : maitre(q, r, i); return `<div class="ville-r ${i ? "droite" : ""}">${vignette(q, r, i)}<span>${q.c && !siege ? `<button class="lien" data-act="lieu:${q.c.id}">${ech(nom)}</button>` : `<b>${ech(nom)}</b>`}${sous ? `<small>${ech(sous)}</small>` : ""}</span></div>`; };
-    const seul = r.genre === "sort" || r.assaut; // la cible n'est pas toujours une ville
+    const seul = r.genre === "sort" || r.assaut || r.oracle; // la cible n'est pas toujours une ville
     return `<div class="tete-r">${cote(0)}<div class="milieu-r"><i style="background-image:${sujet(r)}"></i></div>${seul && !camp(r, 1).k ? `<div class="ville-r droite"><span><b>${ech(r.vers.replace(/^./, x => x.toUpperCase()))}</b></span></div>` : cote(1)}</div>`;
   }
   const tuile = (u, n, perte) => `<span class="unite-r" data-fiche="combat:${u}"><span class="vign" role="img" aria-label="${nb(n)} ${ech(plur(u, n))}${perte === undefined ? "" : `, ${nb(perte)} perdus`}">${G.portrait(u)}<b>${nb(n)}</b></span>${perte === undefined ? "" : `<small class="${perte ? "non" : ""}">-${nb(perte)}</small>`}</span>`;
@@ -68,6 +68,7 @@ const Rapports = X => {
     const essai = p => `<button class="essai-r" data-act="simulerC:${r.id}:${p}" data-bulle="Reprendre ces troupes dans le simulateur" aria-label="Reprendre ces troupes dans le simulateur">${mur("simuler")}</button>`;
     const rang = (k, i) => `<span>${nb(A[k])}</span><i>${i}</i><span>${Z ? nb(Z[k]) : "?"}</span>`;
     const mots = [
+      r.cachette && ["oui", "Personne ne gardait la cachette. Tes soldats rapportent tout le trésor."],
       r.conquete && ["oui", r.ref === "m1" ? "Tu tiens la Cité d'Hadès. Tes survivants y restent en garnison." : `${r.vers} t'appartient désormais.`],
       r.siege && ["oui", `Les défenseurs sont battus. Le siège commence : si ton navire de colons tient ${D.reglages.siege.heures} heures, ${r.vers} sera à toi.`],
       r.defSiege && (r.bon ? ["oui", "Le navire de colons a tenu : le siège continue."] : ["non", "Le navire de colons a coulé : le siège est rompu."]),
@@ -84,17 +85,22 @@ const Rapports = X => {
         <h4>Pertes :</h4><div class="pertes-r" role="group" aria-label="Valeur des troupes perdues, attaquant puis défenseur">${M.RES.map(k => rang(k, ic(k))).join("")}${A.f || Z?.f ? rang("f", pic("i_eclair")) : ""}${rang("pop", mur("peuple"))}</div>${r.pc === undefined ? "" : `<h4 class="trait-r">Points de combat reçus :</h4><p class="points-r" data-bulle="Un point par unité tuée à un autre joueur. Ils paient les marches de la victoire, à l'agora.">${r.pc === null ? "aucun" : nb(r.pc)}</p>`}</div>
       <div class="camp-r droite">${r.aveugle ? `<p class="vide-r2">Aucun survivant n'est revenu décrire les défenses.</p>` : `${sorts(r.sortsDef, r.objetsDef)}${r.nuit ? `<p>Bonus de nuit</p>` : ""}${mur0 ? `<p>Remparts : ${mur0}${r.murApres < mur0 ? ` <b class="non">(-${mur0 - r.murApres})</b>` : ""}${mur("ruine")}</p>` : ""}${troupes(r.defAvant, r.defApres)}${essai("d")}`}</div></div>${mots.length ? `<div class="mots-r">${mots.map(([c, t]) => `<p class="${c}">${ech(t)}</p>`).join("")}</div>` : ""}${compte(r.ames).length ? `<div class="rang ames-r">${btn("voirAmes:" + (S().cites.find(x => x.joueur && x.nom === r.vers)?.id ?? ""), "Voir les âmes")}</div>` : ""}`;
   }
+  const batiments = niv => `<div class="bats-r">${Object.entries(niv).filter(([, n]) => n).map(([b, n]) => `<span data-bulle="${B[b].nom}, niveau ${n}" role="img" aria-label="${B[b].nom}, niveau ${n}" style="background-image:${im(`icones/bat_${b}.webp`)}"><b>${n}</b></span>`).join("")}</div>`;
+  function ileVue(r) { // l'Oracle : une île entière, ville par ville
+    const nomM = v => v.pnj ? `Bandits de ${D.recit.chef}` : `Maître ${de(S().cites[v.m]?.nom || v.nom)}`, bande = (t, droite) => `<h4 class="ville-o">${t}<small>${droite}</small></h4>`;
+    return `<div class="oracle-r">${r.villes.map(v => `<section>${bande(`<button class="lien" data-act="lieu:${v.id}">${ech(v.nom)}</button>`, `${ech(nomM(v))}${v.dieu && v.niv.temple ? `, ${D.dieux[v.dieu]}` : ""}`)}<div class="espion-r"><div><h4>Unités :</h4>${troupes(v.unites)}<h4>Bâtiments :</h4>${batiments(v.niv)}</div><aside><h4>Argent dans la grotte :</h4><p class="mise-r"><i style="background-image:var(--g-g_a)"></i><b>${nb(v.coffre)}</b></p><h4>Ressources :</h4>${caisses(v.res)}</aside></div></section>`).join("")}${r.hades ? `<section>${bande("Cité d'Hadès", "Garnison")}<div class="simple-r">${troupes(r.hades)}</div></section>` : ""}${r.villages.map(v => `<section>${bande(ech(v.nom), "Village libre")}<div class="simple-r">${troupes(v.unites)}</div></section>`).join("")}</div>`;
+  }
   const CORPS = {
     combat, soutien: r => `<div class="simple-r">${troupes(r.unites)}</div>`,
     commerce: r => `<div class="simple-r">${r.troc ? `<h4>Tu as donné</h4>${caisses(r.donne)}<h4>Tu as reçu</h4>${caisses(r.recu)}` : `<h4>Ressources livrées</h4>${caisses(r.donne)}`}</div>`,
     sort: r => `<div class="simple-r"><p>${ech(r.texte)}</p></div>`,
-    espion: r => !r.vu ? `<div class="simple-r"><p>L'espion a été démasqué : la grotte adverse contenait plus d'argent. Le montant investi est perdu.</p></div>`
-      : `<div class="simple-r">${r.vu.res ? `<h4>Ressources</h4>${caisses(r.vu.res)}` : ""}<h4>Troupes</h4>${troupes(r.vu.unites)}${r.vu.niv ? `<h4>Bâtiments</h4><div class="bats-r">${Object.entries(r.vu.niv).filter(([, n]) => n).map(([b, n]) => `<span data-bulle="${B[b].nom}, niveau ${n}" role="img" aria-label="${B[b].nom}, niveau ${n}" style="background-image:${im(`icones/bat_${b}.webp`)}"><b>${n}</b></span>`).join("")}</div>` : ""}<div class="rang">${btn("simuler:" + r.id, "Essayer dans le simulateur")}</div></div>`,
+    espion: r => r.oracle ? ileVue(r) : !r.vu ? `<div class="simple-r"><p>L'espion a été démasqué : la grotte adverse contenait plus d'argent.${r.argent ? ` Tes ${nb(r.argent)} pièces sont perdues, et sa grotte en perd autant.` : " Le montant investi est perdu."}</p></div>`
+      : `<div class="espion-r${r.argent || r.vu.res ? "" : " seul"}"><div><h4>Unités :</h4>${troupes(r.vu.unites)}${r.vu.niv ? `<h4>Bâtiments :</h4>${batiments(r.vu.niv)}` : ""}</div><aside>${r.argent ? `<h4>Pièces d'argent utilisées :</h4><p class="mise-r"><i style="background-image:var(--g-g_a)"></i><b>${nb(r.argent)}</b></p>` : ""}${r.vu.res ? `<h4>Ressources :</h4>${caisses(r.vu.res)}` : ""}</aside></div>`,
     pillage: r => `<div class="simple-r"><p>${r.butin ? `Les pirates ont emporté ${Math.max(1, Math.round(r.part * 100))} % des ressources à découvert. Aucune troupe n'est perdue.` : r.part ? "Les pirates n'ont rien trouvé à emporter : tout était caché ou dépensé." : "Tes défenseurs étaient trop nombreux : les pirates repartent les mains vides."}</p>${r.butin ? `<h4>Ressources volées</h4>${caisses(r.butin)}` : ""}<div class="effet"><span>Défense de la ville</span><b>${nb(r.defense)}</b><span>Défense qui les repousse tout à fait</span><b>${nb(r.equipage * D.reglages.pirates.tenue)}</b><span>À l'abri, de chaque ressource</span><b>${nb(r.garde)}</b></div>${r.butin && S().pirates.bateaux.some(b => b.id === r.ref) ? `<p>Le butin est à bord du bateau. Coule-le pour le reprendre.</p><div class="rang">${btn("voirpirate:" + r.ref, "Voir le bateau")}</div>` : ""}</div>`,
   };
   function vueFiche(r) {
     const L = liste(), i = L.indexOf(r), av = L[i - 1], ap = i < 0 ? null : L[i + 1], fl = (x, cl, nom) => `<button class="tourner-r ${cl}" ${x ? `data-act="rapport:${x.id}"` : "disabled"} aria-label="${nom}">${mur("avant")}</button>`;
-    return `<div class="page-r fiche-rap" data-defile="fiche-r"><section class="boite-r"><header>${fl(av, "", "Rapport plus récent")}<b>${ech(titre(r))}</b>${fl(ap, "suivant", "Rapport plus ancien")}</header>${entete(r)}${CORPS[r.genre](r)}<footer><b>${moment(r.t)}</b><span class="tout-r">${btn("rapport:" + r.id, "Retour à la liste")}${btn("effacerR:" + r.id, "Supprimer")}</span></footer></section></div>`;
+    return `<div class="page-r fiche-rap" data-defile="fiche-r"><section class="boite-r"><header>${fl(av, "", "Rapport plus récent")}<b>${ech(titre(r))}</b>${fl(ap, "suivant", "Rapport plus ancien")}</header>${entete(r)}${CORPS[r.genre](r)}<footer><b>${moment(r.t)}</b><span class="tout-r">${r.genre === "espion" && r.vu ? btn("simuler:" + r.id, "Simulateur") : ""}${btn("rapport:" + r.id, "Retour à la liste")}${btn("effacerR:" + r.id, "Supprimer")}</span></footer></section></div>`;
   }
   const page = () => { const r = S().rapports.find(x => x.id === X.rapportOuvert); return r ? vueFiche(r) : vueListe(); };
   const onglets = () => [["", X.debout() ? "Reçus" : "Boîte de réception"], ["commerce", "Commerce"]].map(([k, n]) => { const u = S().rapports.filter(r => !r.lu && (r.genre === "commerce") === !!k).length; return `<button data-act="ongletR:${k}" ${commerce() === !!k ? 'aria-current="page"' : ""}>${n}${u ? ` (${u})` : ""}</button>`; }).join("");

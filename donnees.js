@@ -119,7 +119,7 @@ const DONNEES = {
       ardeur: 0.15, assautHeures: 4, porteeGuerre: 2, // rivaux ligués : envie d'attaquer à chaque réflexion, heures entre deux assauts contre le joueur, portée multipliée
       querelle: 0.02,              // envie d'un rival d'attaquer un autre rival de la même grande île
       // Pouvoirs des grandes îles. Deux valeurs : version réduite du stratège, puis celle du roi.
-      pouvoirs: { styx: 0.5, eole: [48, 24], oracle: { delai: 24, heures: [8, 24], memoire: 6 }, colosse: { delai: 24, repos: 168 } }, // styx : part des âmes du stratège ; eole : heures entre deux attaques invisibles ; oracle : heures de vision, et combats passés encore montrés ; repos : heures avant de revenir dans la même ville
+      pouvoirs: { styx: 0.5, eole: [48, 24], oracle: [48, 24], colosse: { delai: 24, repos: 168 } }, // styx : part des âmes du stratège ; eole : heures entre deux attaques invisibles ; oracle : heures entre deux rapports sur une île entière ; repos : heures avant de revenir dans la même ville
     },
     // ---------- Navire de colons ----------
     // Ce qu'il faut pour le construire, selon la ville qu'il doit fonder ou prendre : la 2e, la 3e, la 4e, la 5e... prix : de chaque ressource.
@@ -614,6 +614,9 @@ const DONNEES = {
   // Une étape { cle } est une scène jouée sur la carte (« La discipline d'abord ») : règles dans la section « Discipline » de moteur.js. dit : avant ; reussi : une fois accomplie ; attente : consigne quand aucun village ne convient. {village}, {soldats}, {frondeurs}, {garde} : remplacés à l'affichage, dans consigne seulement. dit et reussi sont lus par la voix du capitaine (voix/C01.mp3 à C11.mp3 : avant puis après pour chaque scène, puis un par chantier) : garder les mêmes mots, sans valeur qui change, comme le nom d'un village ; « six » et « trente » sont écrits en toutes lettres dans les textes.
   // Réglages des scènes. soldats : renfort minimal au village encerclé ; frondeurs : ceux qui se rendent ; garde : défense du deuxième village ; trajet : durée maximale de la marche, en secondes, aller comme retour.
   discipline: { serie: "s_academie", soldats: 5, frondeurs: 6, garde: { frondeur: 30 }, trajet: 30 },
+  // Espionnage (règles de l'aide officielle de Grepolis, articles 3305 et 3554). mise : somme minimale ; parNiveau : argent que garde la grotte à chaque niveau, sans limite au dernier.
+  // Série de l'éclaireur, « La cachette pirate » : argent : mise demandée et trésor de la cachette, la même somme ; trajet : durée maximale de la marche et de l'espion, en secondes ; places : où la cachette apparaît sur chaque île de départ, dans l'ordre de « iles », loin des villes et des villages de carte.js.
+  espionnage: { mise: 1000, parNiveau: 1000, serie: "s_espion", nom: "Cachette pirate", argent: 3000, trajet: 30, places: [[-42.2, 32.5], [55.3, -27.5], [-0.2, 26.6], [-28.1, 9.1], [2.8, 21.4], [-5.6, -25.5], [42.8, 32.5], [34.4, -35.9], [-57.2, -27.5], [0.3, 13.9]] },
   series: [
     { id: "s_production", nom: "Lancer la production", etapes: [
       ["De la place pour demain", "entrepot", 2, [200, 180, 140]],
@@ -638,6 +641,18 @@ const DONNEES = {
       "Une ville riche attire les ambitieux. Il lui faut un Sénat solide pour décider où va chaque pièce.",
       "Tant de ressources qui dorment, c'est du gâchis. Agrandis le marché, et faisons-les circuler.",
       "Tout le monde sait que nous sommes riches, maintenant. J'ai trouvé une grotte sèche, avec une seule entrée. Mettons l'argent à l'abri.",
+    ] },
+    { id: "s_espion", nom: "La cachette pirate", apres: "s_argent", qui: "eclaireur", etapes: [
+      { cle: "magot", nom: "Le prix du silence", gain: [300, 300, 0], consigne: "Entrepose {argent} pièces d'argent dans ta grotte.", bouton: "Aller à la grotte",
+        reussi: ["Trois mille pièces, bien rangées dans le noir. J'ai trouvé quelqu'un qui connaît l'entrée de la cachette, et il adore ce bruit-là."] },
+      { cle: "espion", nom: "Une ombre chez les pirates", gain: [300, 300, 0], or: 10, consigne: "Espionne la cachette pirate avec {argent} pièces d'argent.", bouton: "Voir la cachette",
+        reussi: ["Personne ! Ils sont tous partis en mer. Et au fond, sous une bâche, il y a trois mille pièces d'argent. Tout pile.", "Lis le rapport : un espion te dit combien ils sont, ce qu'ils ont bâti et ce qu'ils possèdent. Plus jamais tu n'attaqueras les yeux fermés."] },
+      { cle: "pillage", nom: "La porte est ouverte", gain: [600, 600, 0], or: 20, consigne: "Pille la cachette pirate : personne ne la défend.", bouton: "Préparer le pillage",
+        reussi: ["Trois mille pièces dépensées, trois mille pièces reprises. L'espion ne t'a rien coûté, et les pirates ont payé la leçon.", "Chez un vrai rival, l'espion ne passe que si tu mises plus que ce qu'il garde dans sa grotte. Alors garde toujours la tienne bien remplie."] },
+    ], dit: [
+      "Des pirates se cachent sur notre île ! J'ai vu leur drapeau, mais pas ce qu'il y a derrière. Un espion coûte cher : mets trois mille pièces dans la grotte, et je m'occupe du reste.",
+      "La cachette est juste là, sur la carte. Donne-moi les trois mille pièces. J'y entre de nuit, je compte, et je reviens.",
+      "Ils seront rentrés demain. Envoie des soldats ce soir, même une poignée : il n'y a qu'à se baisser pour ramasser.",
     ] },
     { id: "s_marche", bat: "marche", apres: "s_production", etapes: [
       ["De la place pour les stocks", "entrepot", 3, [200, 200, 100]],

@@ -37,7 +37,7 @@ const Influence = X => {
   const POUVOIRS = {
     styx: ["Les âmes du Styx", "Tes soldats morts en attaque laissent aussi une âme, à ressusciter contre de la faveur.", "La moitié de tes morts laissent une âme."],
     eole: ["Le vent d'Éole", "Une fois par jour, une attaque que sa victime ne voit pas venir. Sans navire de colons.", "Une attaque invisible tous les deux jours."],
-    oracle: ["L'œil de l'Oracle", "Chaque jour, choisis une zone d'influence : tu y vois tous les combats en temps réel pendant 24 h.", `La vision dure ${V.oracle.heures[0]} h.`],
+    oracle: ["L'œil de l'Oracle", "Une fois par jour, un rapport d'espion sur une île entière : troupes, bâtiments et réserves de chaque ville. Personne ne le sait, aucune grotte ne l'arrête.", "Un rapport tous les deux jours."],
     colosse: ["Le colosse de bronze", `Il garde une de tes villes : défense +${pct(D.gardes.colosse.effet.terre)}. Il marche une fois par jour, et ne revient pas dans une ville avant une semaine. Tes rivaux le voient.`, `Un colosse plus petit : défense +${pct(D.gardes.colosse1.effet.terre)}.`],
     sirenes: ["Le chant des Sirènes", "Tu vois les navires qui composent chaque attaque lancée contre toi.", "Tu vois les types de navires, sans leur nombre."],
   };
@@ -48,10 +48,9 @@ const Influence = X => {
     const s = S(); if (!niv) return "";
     if (cle === "eole") { const t = M.pretVent(s, "moi"); return `<p>${t <= s.t ? `<b class="oui">Prêt.</b> Coche « Portée par Éole » en lançant une attaque contre un joueur.` : `Prochain vent dans <b>${minuterie(0, t)}</b>.`}</p>`; }
     if (cle === "oracle") {
-      const O = s.oracle, C = M.conflits(s), t = O && O.deb + V.oracle.delai * 3600; let h = "";
-      if (C) h += `<p>${puce(O.k)}Zone observée : <b>${O.k === "moi" ? "la tienne" : ech(nomK(O.k))}</b>, encore ${minuterie(0, O.fin)}.</p>${C.attaques.map(m => `<p class="fait-i"><span>${ech(s.cites[m.de].nom)} attaque ${ech(M.but(s, m).nom)}</span><b>${minuterie(m.dep, m.arr)}</b></p>`).join("")}${C.batailles.map(b => `<p class="fait-i"><span>${ech(b.de)} ${b.gagne ? "a battu" : "a échoué contre"} ${ech(b.vers)}</span><small>${X.moment(b.t)}</small></p>`).join("")}${C.attaques.length + C.batailles.length ? "" : `<p class="note">Aucun combat pour l'instant.</p>`}`;
-      if (t > s.t) return h + `<p class="note">Nouveau choix dans ${minuterie(0, t)}.</p>`;
-      return h + `<p>Quelle zone veux-tu observer ?</p><div class="rang choix-i">${["moi", ...M.maitres(s)].map(k => `<button class="btn sec" data-act="observer:${k}">${puce(k)}${k === "moi" ? "La mienne" : ech(s.cites[k].nom)}</button>`).join("")}</div>`;
+      const t = M.pretOracle(s), L = M.ilesOracle(s), vu = s.rapports.find(r => r.oracle), i = L.includes(+X.form["o-ile"]) ? +X.form["o-ile"] : L[0], revoir = vu ? btn("voirRapport:" + vu.id, "Dernier rapport", 0, "sec") : "", nom = i => { const k = M.proprietaire(s, i), q = D.iles[i]; return ile(i) + (q.genre === "depart" && k ? k === "moi" ? " (la tienne)" : ` (${s.cites[k].nom})` : ""); };
+      if (t > s.t) return `<p>Prochain rapport dans <b>${minuterie(0, t)}</b>.</p>${revoir ? `<div class="rang choix-i">${revoir}</div>` : ""}`;
+      return L.length ? `<p><b class="oui">L'Oracle est prêt.</b> Quelle île veux-tu espionner ?</p><div class="rang choix-i"><select id="o-ile" aria-label="Île à espionner">${L.map(x => `<option value="${x}" ${x === i ? "selected" : ""}>${ech(nom(x))}</option>`).join("")}</select>${btn("observer:" + i, "Espionner l'île")}${revoir}</div>` : `<p>Aucun rival à espionner.</p>`;
     }
     if (cle === "colosse") {
       const Q = s.colosses.moi, c = Q && s.cites[Q.c], la = c?.joueur && M.colosseSur(s, c);
