@@ -126,5 +126,5 @@ const Rapports = X => {
     pile.forEach((e, i) => e.el.style.setProperty("--i", i));
   }
   const prendre = id => { const e = pile.find(x => x.id === +id); if (e) oter(e); return e; };
-  return { page, onglets, liste, choisis, titre, notifier, prendre };
+  return { page, onglets, liste, choisis, titre, notifier, prendre, imageM: m => image({ m }) };
 };

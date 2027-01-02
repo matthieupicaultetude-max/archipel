@@ -28,7 +28,7 @@ input,select{min-height:44px;padding:6px 10px;border:1.5px solid #9c9681;border-
 .route{stroke-width:4;stroke-dasharray:4 14;stroke-linecap:round;fill:none;opacity:.85}
 .flotte{animation:houle 4s ease-in-out infinite alternate}@keyframes houle{to{transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){.flotte{animation:none}}
-.vignette{width:40px;height:40px;border-radius:4px;box-shadow:0 0 0 2px var(--or);vertical-align:middle;margin-right:10px;flex:none}.tete .titre{flex:1}.tete .vignette{margin:2px 4px 0 2px}
+.vignette{width:40px;height:40px;border-radius:4px;box-shadow:0 0 0 2px var(--or);vertical-align:middle;margin-right:10px;flex:none}
 
 .niv{font-size:15px;color:var(--doux);font-weight:600}
 .effet{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:12px 0;padding:10px 0;border-block:1.5px solid var(--trait)}.effet b{font-variant-numeric:tabular-nums}
@@ -36,23 +36,12 @@ input,select{min-height:44px;padding:6px 10px;border:1.5px solid #9c9681;border-
 .note{color:var(--doux);font-size:15px}.non{color:#b02a10}.oui{color:var(--bon)}
 .rang{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}.rang input{width:92px}
 
-.unite{display:grid;grid-template-columns:84px 1fr;gap:4px 12px;padding:12px 0;border-bottom:1.5px solid var(--trait)}
-.unite>svg{width:84px;height:92px;background:#8fb9cf;border-radius:8px;grid-row:span 2}.unite.verrou>svg{filter:grayscale(1);opacity:.55}
-.unite h3{margin:0;display:flex;justify-content:space-between;gap:8px}.unite h3 span,h3 .niv{word-spacing:0;font:600 15px Commissioner,sans-serif;color:var(--doux)}
+h3 .niv{word-spacing:0;font:600 15px Commissioner,sans-serif;color:var(--doux)}
 .stats{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;font-variant-numeric:tabular-nums}.stats span{white-space:nowrap}
-.unite .rang{margin-top:6px}
-.contenu{max-width:1180px;margin:auto;padding:22px 18px 40px}.contenu>p{max-width:70ch}
-.cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 28px}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--trait)}th:first-child,td:first-child{text-align:left}th{font-size:14px;color:var(--doux)}
-.scroll{overflow-x:auto}
-.troupes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
-.choix{display:grid;grid-template-columns:44px 1fr;gap:2px 8px;align-items:center;background:#fff;border-radius:8px;padding:6px 8px}.choix svg{width:44px;height:50px;grid-row:span 2}.choix label{font-size:14px;line-height:1.15}.choix div{display:flex;gap:4px}.choix input{width:100%;min-height:40px;padding:4px 8px}.choix .x{height:40px;width:44px;flex:none;font-size:14px;color:var(--bleu)}.choix .x:hover{background:var(--marbre2)}
-.bilan{display:grid;grid-template-columns:auto 1fr auto;gap:6px 10px;align-items:center;margin:12px 0}.bilan .barre{height:14px;background:#cfae6c;border-radius:3px;overflow:hidden}.bilan .barre i{display:block;height:100%;background:var(--terre)}.bilan .barre i.d{background:var(--bleu)}
-.rapport{border-bottom:1.5px solid var(--trait)}.rapport>button{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;width:100%;min-height:52px;text-align:left;padding:8px 4px}.rapport>button:hover{background:var(--marbre2)}
-.sceau{font-weight:700;color:#fff;background:var(--bon);border-radius:4px;padding:2px 9px;font-size:14px}.sceau.mal{background:var(--terre)}
-.nonlu{font-weight:700}.corps{padding:4px 4px 18px;max-width:760px}
-.deux{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:10px 32px;align-items:start}
 
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--trait)}th:first-child,td:first-child{text-align:left}th{font-size:14px;color:var(--doux)}
+
+.corps{padding:4px 4px 18px;max-width:760px}
 
 /* Cercle de boutons d'un village : taille constante à l'écran */
 .cercle{transform:scale(calc(var(--i,1)*var(--ech,1)*var(--rc,1)*1.08))}.cercle ellipse{fill:none;stroke:#14110ccc;stroke-width:2.5}.rb{cursor:pointer;outline:none}.rb:hover image,.rb:focus-visible image{filter:brightness(1.2) drop-shadow(0 0 4px #ffd766)}
